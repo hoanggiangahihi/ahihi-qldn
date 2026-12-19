@@ -15,6 +15,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import type { PortfolioKpi, ScopeMode, SyncMeta } from '../types/loan';
+import type { PostLoanSummary } from '../utils/postLoanEngine';
 import { formatDateVN, formatMillionOrBillion } from '../utils/vn';
 
 export type ActiveRoute = 'HOME' | 'BTN1' | 'BTN2' | 'BTN3' | 'BTN4' | 'BTN5' | 'BTN6';
@@ -38,6 +39,7 @@ interface HomeDashboardProps {
   todayISO: string;
   hasData: boolean;
   savedPlansCount: number;
+  postLoanSummary: PostLoanSummary;
 }
 
 export function HomeDashboard({
@@ -59,6 +61,7 @@ export function HomeDashboard({
   todayISO,
   hasData,
   savedPlansCount,
+  postLoanSummary,
 }: HomeDashboardProps) {
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -319,27 +322,53 @@ export function HomeDashboard({
             </div>
           </button>
 
-          {/* Nút 5 */}
+          {/* Nút 5 — ĐÃ HOÀN THIỆN */}
           <button
             type="button"
             onClick={() => onNavigate('BTN5')}
-            className="min-h-[144px] md:min-h-[164px] bg-white rounded-3xl border border-slate-200 p-4 text-left flex flex-col justify-between shadow-sm active:scale-[0.98] transition-transform"
+            className="min-h-[144px] md:min-h-[164px] bg-gradient-to-br from-emerald-700 to-teal-800 text-white rounded-3xl p-4 text-left flex flex-col justify-between shadow-md ring-2 ring-emerald-200 active:scale-[0.98] transition-transform"
           >
             <div className="flex items-start justify-between">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+              <div className="w-12 h-12 rounded-2xl bg-white/15 text-amber-300 flex items-center justify-center">
                 <ShieldCheck className="w-6 h-6" />
               </div>
-              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">
-                Giai đoạn 2
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[11px] font-extrabold">
+                Sẵn sàng
               </span>
             </div>
             <div>
-              <div className="font-bold text-sm md:text-base text-slate-900 leading-snug">
+              <div className="font-bold text-sm md:text-base leading-snug">
                 5. Việc sau cho vay
               </div>
-              <div className="text-xs text-slate-500 mt-1 line-clamp-2">
-                KT 30 ngày, ĐGL 12 tháng, BH TSBD & hồ sơ nợ
-              </div>
+              {postLoanSummary.totalUrgent > 0 ? (
+                <div className="flex flex-wrap gap-1 mt-1.5 text-[11px] font-bold tabular-nums">
+                  {postLoanSummary.check30Urgent > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">
+                      KT30d {postLoanSummary.check30Urgent}
+                    </span>
+                  )}
+                  {postLoanSummary.revalUrgent > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-red-500/90">
+                      ĐGL {postLoanSummary.revalUrgent}
+                    </span>
+                  )}
+                  {postLoanSummary.insuranceUrgent +
+                    postLoanSummary.periodicUrgent +
+                    postLoanSummary.pendingDocsUrgent >
+                    0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-white/20">
+                      Khác{' '}
+                      {postLoanSummary.insuranceUrgent +
+                        postLoanSummary.periodicUrgent +
+                        postLoanSummary.pendingDocsUrgent}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <div className="text-xs text-emerald-100 mt-1 line-clamp-2">
+                  KT 30 ngày, ĐGL 12 tháng, BH TSBD & hồ sơ nợ
+                </div>
+              )}
             </div>
           </button>
 

@@ -10,8 +10,11 @@ import {
 } from './types/loan';
 import {
   loadAllLocalState,
+  loadPostLoanLocal,
   loadSavedPlansLocal,
+  saveCollateralsLocal,
   saveLoansLocal,
+  savePostLoanStateLocal,
   saveRemindersLocal,
   saveSavedPlansLocal,
   saveSettingsLocal,
@@ -20,9 +23,20 @@ import {
   createDefaultFinancialPlan,
   type FinancialPlanInput,
 } from './types/planner';
+import {
+  DEFAULT_POST_LOAN_STATE,
+  type CollateralRecord,
+  type PostLoanState,
+} from './types/postLoan';
 import { calculateFinancialPlan } from './utils/loanCalculator';
-import { buildPlannerAiContext } from './utils/aiContext';
+import {
+  computeCheck30List,
+  computePostLoanSummary,
+  computeRevaluationList,
+} from './utils/postLoanEngine';
+import { buildPlannerAiContext, buildPostLoanAiContext } from './utils/aiContext';
 import { LoanPlannerView } from './components/LoanPlannerView';
+import { PostLoanView } from './components/PostLoanView';
 import { mergeLoansWithLnma, parseXlsBuffer } from './utils/xlsParser';
 import {
   computeKpi,
@@ -31,7 +45,7 @@ import {
   filterByScope,
 } from './utils/loanEngine';
 import { getDeviceTodayISO } from './utils/vn';
-import { saveReminderToGas, scanDriveAndSync } from './utils/gasClient';
+import { savePostLoanToGas, saveReminderToGas, scanDriveAndSync } from './utils/gasClient';
 import { PinLock } from './components/PinLock';
 import { HomeDashboard, type ActiveRoute } from './components/HomeDashboard';
 import { LoanManagementView } from './components/LoanManagementView';
@@ -40,7 +54,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { ComingSoonView } from './components/ComingSoonView';
 
 const COMING_SOON_INFO: Record<
-  Exclude<ActiveRoute, 'HOME' | 'BTN1' | 'BTN4'>,
+  Exclude<ActiveRoute, 'HOME' | 'BTN1' | 'BTN4' | 'BTN5'>,
   { title: string; phaseLabel: string; highlights: string[] }
 > = {
   BTN2: {
@@ -59,16 +73,6 @@ const COMING_SOON_INFO: Record<
       'Sắp xếp đúng thứ tự 5 → 2 → 1 → 3 → 4 → 6 → 7 → 8 → 9 Bạn đã chọn.',
       'Mỗi bước có bộ checklist giấy tờ/khâu làm chi tiết, cho phép làm dở từng phần rồi quay lại bổ sung dần.',
       'Tự gợi ý tạo mốc Kiểm tra sử dụng vốn 30 ngày ở Nút 5 khi hoàn tất Giải ngân.',
-    ],
-  },
-  BTN5: {
-    title: '5. Theo dõi công việc sau cho vay',
-    phaseLabel: 'Giai đoạn 2',
-    highlights: [
-      'Kiểm tra sử dụng vốn sau giải ngân 30 ngày (tự tính từ cột Ngày LDS trong SK DN).',
-      'Định giá lại TSBD chu kỳ 12 tháng/lần (tự tính từ ngày định giá trong SK TSBD).',
-      'Theo dõi gia hạn Bảo hiểm TSBD, kiểm tra định kỳ 6T/12T và hồ sơ nợ sau giải ngân.',
-      'Tự động gửi báo cáo nhắc việc mỗi sáng 07:30 qua Telegram Bot.',
     ],
   },
   BTN6: {
@@ -102,22 +106,28 @@ export function App() {
     createDefaultFinancialPlan()
   );
   const [savedPlans, setSavedPlans] = useState<FinancialPlanInput[]>([]);
+  const [collaterals, setCollaterals] = useState<CollateralRecord[]>([]);
+  const [postLoanState, setPostLoanState] = useState<PostLoanState>(DEFAULT_POST_LOAN_STATE);
 
   const todayISO = getDeviceTodayISO();
 
   useEffect(() => {
-    Promise.all([loadAllLocalState(), loadSavedPlansLocal()]).then(([state, plans]) => {
-      setLoans(state.loans);
-      setLnmaRecords(state.lnmaRecords);
-      setReminders(state.reminders);
-      setSettings(state.settings);
-      setSyncMeta(state.syncMeta);
-      setSavedPlans(plans);
-      if (state.settings.pinEnabled && /^\d{6}$/.test(state.settings.pinCode)) {
-        setLocked(true);
+    Promise.all([loadAllLocalState(), loadSavedPlansLocal(), loadPostLoanLocal()]).then(
+      ([state, plans, postLoan]) => {
+        setLoans(state.loans);
+        setLnmaRecords(state.lnmaRecords);
+        setReminders(state.reminders);
+        setSettings(state.settings);
+        setSyncMeta(state.syncMeta);
+        setSavedPlans(plans);
+        setCollaterals(postLoan.collaterals);
+        setPostLoanState(postLoan.postLoanState);
+        if (state.settings.pinEnabled && /^\d{6}$/.test(state.settings.pinCode)) {
+          setLocked(true);
+        }
+        setReady(true);
       }
-      setReady(true);
-    });
+    );
   }, []);
 
   const plannerResult = useMemo(() => calculateFinancialPlan(currentPlan), [currentPlan]);
@@ -147,9 +157,26 @@ export function App() {
     [scoped.loans, table1Rows, table2Rows]
   );
 
+  const check30List = useMemo(
+    () => computeCheck30List(scoped.loans, postLoanState, todayISO),
+    [scoped.loans, postLoanState, todayISO]
+  );
+
+  const revalList = useMemo(
+    () =>
+      computeRevaluationList(collaterals, scoped.loans, scope, postLoanState, todayISO, false),
+    [collaterals, scoped.loans, scope, postLoanState, todayISO]
+  );
+
+  const postLoanSummary = useMemo(
+    () => computePostLoanSummary(check30List, revalList, postLoanState, todayISO),
+    [check30List, revalList, postLoanState, todayISO]
+  );
+
   const handleImportLocalFiles = async (fileList: FileList): Promise<string> => {
     let nextLoans = loans;
     let nextLnma = lnmaRecords;
+    let nextCollaterals = collaterals;
     const loadedNames: string[] = [];
 
     for (let i = 0; i < fileList.length; i++) {
@@ -168,6 +195,8 @@ export function App() {
           parsed.reportType === 'GOC_DEN_HAN' ? x.type !== 'GOC' : x.type !== 'LAI'
         );
         nextLnma = [...keepOther, ...parsed.lnmaRecords];
+      } else if (parsed.reportType === 'SK_TSBD' && parsed.collaterals.length > 0) {
+        nextCollaterals = parsed.collaterals;
       }
     }
 
@@ -180,10 +209,14 @@ export function App() {
 
     setLoans(nextLoans);
     setLnmaRecords(nextLnma);
+    setCollaterals(nextCollaterals);
     setSyncMeta(meta);
-    await saveLoansLocal(nextLoans, nextLnma, meta);
+    await Promise.all([
+      saveLoansLocal(nextLoans, nextLnma, meta),
+      saveCollateralsLocal(nextCollaterals),
+    ]);
 
-    return `Đã nạp thành công ${loadedNames.length} file (${nextLoans.length} dòng LDS).`;
+    return `Đã nạp thành công ${loadedNames.length} file (${nextLoans.length} LDS, ${nextCollaterals.length} TSBD).`;
   };
 
   const handleSyncDrive = async (): Promise<string> => {
@@ -195,7 +228,22 @@ export function App() {
       const res = await scanDriveAndSync(settings.gasUrl, settings.gasApiKey);
       const nextLoans = res.loans || loans;
       const nextLnma = res.lnmaRecords || lnmaRecords;
+      const nextCollaterals = res.collaterals || collaterals;
       const nextReminders = { ...(res.reminders || {}), ...reminders };
+      const nextPostLoan = res.postLoanState
+        ? {
+            ...DEFAULT_POST_LOAN_STATE,
+            ...res.postLoanState,
+            check30Records: {
+              ...res.postLoanState.check30Records,
+              ...postLoanState.check30Records,
+            },
+            revalOverrides: {
+              ...res.postLoanState.revalOverrides,
+              ...postLoanState.revalOverrides,
+            },
+          }
+        : postLoanState;
       const meta: SyncMeta = res.syncMeta || {
         lastSyncedAt: new Date().toISOString(),
         source: 'GOOGLE_DRIVE',
@@ -205,15 +253,22 @@ export function App() {
 
       setLoans(nextLoans);
       setLnmaRecords(nextLnma);
+      setCollaterals(nextCollaterals);
       setReminders(nextReminders);
+      setPostLoanState(nextPostLoan);
       setSyncMeta(meta);
 
       await Promise.all([
         saveLoansLocal(nextLoans, nextLnma, meta),
+        saveCollateralsLocal(nextCollaterals),
         saveRemindersLocal(nextReminders),
+        savePostLoanStateLocal(nextPostLoan),
       ]);
 
-      return res.message || `Đã đồng bộ từ Drive (${nextLoans.length} dòng LDS).`;
+      return (
+        res.message ||
+        `Đã đồng bộ từ Drive (${nextLoans.length} LDS, ${nextCollaterals.length} TSBD).`
+      );
     } finally {
       setSyncing(false);
     }
@@ -250,6 +305,14 @@ export function App() {
     await saveSavedPlansLocal(next);
   };
 
+  const handleUpdatePostLoanState = async (next: PostLoanState) => {
+    setPostLoanState(next);
+    await savePostLoanStateLocal(next);
+    if (settings.gasUrl) {
+      savePostLoanToGas(settings.gasUrl, settings.gasApiKey, next).catch(() => {});
+    }
+  };
+
   if (!ready) {
     return (
       <div className="min-h-screen bg-[#8B1D3B] text-white flex items-center justify-center text-sm font-semibold">
@@ -269,7 +332,9 @@ export function App() {
         ? '1. Dự kiến khoản vay & Tài chính trả nợ'
         : route === 'BTN4'
           ? '4. Quản lý toàn bộ khoản vay'
-          : COMING_SOON_INFO[route].title;
+          : route === 'BTN5'
+            ? '5. Theo dõi công việc sau cho vay'
+            : COMING_SOON_INFO[route].title;
 
   return (
     <>
@@ -297,6 +362,7 @@ export function App() {
           todayISO={todayISO}
           hasData={loans.length > 0}
           savedPlansCount={savedPlans.length}
+          postLoanSummary={postLoanSummary}
         />
       )}
 
@@ -340,7 +406,31 @@ export function App() {
         />
       )}
 
-      {route !== 'HOME' && route !== 'BTN1' && route !== 'BTN4' && (
+      {route === 'BTN5' && (
+        <PostLoanView
+          scope={scope}
+          onChangeScope={setScope}
+          privacyMode={privacyMode}
+          onTogglePrivacy={() => setPrivacyMode((v) => !v)}
+          scopedLoans={scoped.loans}
+          collaterals={collaterals}
+          postLoanState={postLoanState}
+          onUpdatePostLoanState={handleUpdatePostLoanState}
+          onImportLocalFiles={async (files) => {
+            await handleImportLocalFiles(files);
+          }}
+          onSyncDrive={async () => {
+            await handleSyncDrive();
+          }}
+          hasGasConfigured={Boolean(settings.gasUrl)}
+          syncing={syncing}
+          todayISO={todayISO}
+          onBack={() => setRoute('HOME')}
+          onOpenAi={() => setAiOpen(true)}
+        />
+      )}
+
+      {route !== 'HOME' && route !== 'BTN1' && route !== 'BTN4' && route !== 'BTN5' && (
         <ComingSoonView
           title={COMING_SOON_INFO[route].title}
           phaseLabel={COMING_SOON_INFO[route].phaseLabel}
@@ -366,7 +456,17 @@ export function App() {
         customContextBuilder={
           route === 'BTN1'
             ? (anon) => buildPlannerAiContext(currentPlan, plannerResult, anon)
-            : undefined
+            : route === 'BTN5'
+              ? (anon) =>
+                  buildPostLoanAiContext(
+                    postLoanSummary,
+                    check30List,
+                    revalList,
+                    postLoanState,
+                    anon,
+                    todayISO
+                  )
+              : undefined
         }
         customPrompts={
           route === 'BTN1'
@@ -376,7 +476,14 @@ export function App() {
                 'Viết giúp tôi tin nhắn Zalo ngắn gọn, lịch sự giải thích phương án vay này cho khách.',
                 'Kiểm tra nhanh xem còn cần lưu ý giấy tờ chứng minh thu nhập hoặc mục đích vay nào không.',
               ]
-            : undefined
+            : route === 'BTN5'
+              ? [
+                  'Lập thứ tự ưu tiên xử lý các việc sau cho vay (KT 30 ngày & ĐGL 12 tháng) trong tuần này.',
+                  'Soạn mẫu tin nhắn Zalo hẹn khách hàng đi kiểm tra sử dụng vốn sau giải ngân 30 ngày.',
+                  'Soạn mẫu tin nhắn hẹn khách hàng phối hợp định giá lại TSBD định kỳ 12 tháng.',
+                  'Gợi ý quy trình kiểm tra nhanh hồ sơ nợ sau giải ngân để tránh sót chứng từ khi kiểm toán.',
+                ]
+              : undefined
         }
       />
 

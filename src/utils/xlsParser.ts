@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import type { CustomerType, LnmaRecord, LoanRecord } from '../types/loan';
+import type { CollateralRecord } from '../types/postLoan';
 import { excelSerialToISO } from './vn';
 
 export type DetectedReportType = 'SK_DN' | 'GOC_DEN_HAN' | 'LAI_DEN_HAN' | 'SK_TSBD' | 'UNKNOWN';
@@ -9,6 +10,7 @@ export interface ParsedWorkbookResult {
   reportType: DetectedReportType;
   loans: LoanRecord[];
   lnmaRecords: LnmaRecord[];
+  collaterals: CollateralRecord[];
 }
 
 function toNum(v: unknown): number {
@@ -86,13 +88,13 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
   const wb = XLSX.read(buffer, { type: 'array', cellDates: false });
   const firstSheetName = wb.SheetNames[0];
   if (!firstSheetName) {
-    return { fileName, reportType: 'UNKNOWN', loans: [], lnmaRecords: [] };
+    return { fileName, reportType: 'UNKNOWN', loans: [], lnmaRecords: [], collaterals: [] };
   }
 
   const sheet = wb.Sheets[firstSheetName];
   const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '' });
   if (rows.length < 2) {
-    return { fileName, reportType: 'UNKNOWN', loans: [], lnmaRecords: [] };
+    return { fileName, reportType: 'UNKNOWN', loans: [], lnmaRecords: [], collaterals: [] };
   }
 
   const headers = (rows[0] || []).map((h) => toStr(h));
@@ -169,7 +171,7 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
       });
     }
 
-    return { fileName, reportType: 'SK_DN', loans, lnmaRecords: [] };
+    return { fileName, reportType: 'SK_DN', loans, lnmaRecords: [], collaterals: [] };
   }
 
   if (reportType === 'GOC_DEN_HAN') {
@@ -210,10 +212,73 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
       });
     }
 
-    return { fileName, reportType: detectedType, loans: [], lnmaRecords };
+    return { fileName, reportType: detectedType, loans: [], lnmaRecords, collaterals: [] };
   }
 
-  return { fileName, reportType, loans: [], lnmaRecords: [] };
+  if (reportType === 'SK_TSBD') {
+    const iClno = col('clno');
+    const iCltpcdnm = col('cltpcdnm');
+    const iOwnerCif = col('custseqownrno');
+    const iOwnerName = col('ownr');
+    const iApprVlu = col('apprvlu');
+    const iAprdt = col('aprdt');
+    const iExprdt = col('exprdt');
+    const iInsramt = col('insramt');
+    const iInsrdt = col('insrdt');
+    const iPlgno = col('plgno');
+    const iClloc = col('clloc');
+    const iBorrowerName = col('custnm');
+    const iBorrowerCif = col('custseqclcustno');
+    const iStatusName = col('clstscdnm');
+
+    const byClno = new Map<string, CollateralRecord>();
+    for (let r = 1; r < rows.length; r++) {
+      const row = rows[r];
+      if (!row || row.length === 0) continue;
+      const clno = toStr(row[iClno]);
+      if (!clno) continue;
+
+      const borrowerCif = toStr(row[iBorrowerCif]);
+      const existing = byClno.get(clno);
+      if (existing) {
+        if (
+          borrowerCif &&
+          borrowerCif !== existing.borrowerCif &&
+          !(existing.extraBorrowerCifs || []).includes(borrowerCif)
+        ) {
+          existing.extraBorrowerCifs = [...(existing.extraBorrowerCifs || []), borrowerCif];
+        }
+        continue;
+      }
+
+      byClno.set(clno, {
+        clno,
+        collateralType: toStr(row[iCltpcdnm]),
+        ownerCif: toStr(row[iOwnerCif]),
+        ownerName: toStr(row[iOwnerName]),
+        borrowerCif,
+        borrowerName: toStr(row[iBorrowerName]),
+        appraisedValue: toNum(row[iApprVlu]),
+        appraisedDate: excelSerialToISO(row[iAprdt]),
+        expiryDate: excelSerialToISO(row[iExprdt]),
+        insuranceAmount: toNum(row[iInsramt]),
+        insuranceDate: excelSerialToISO(row[iInsrdt]),
+        location: toStr(row[iClloc]),
+        statusName: toStr(row[iStatusName]),
+        pledgeNo: toStr(row[iPlgno]),
+      });
+    }
+
+    return {
+      fileName,
+      reportType: 'SK_TSBD',
+      loans: [],
+      lnmaRecords: [],
+      collaterals: Array.from(byClno.values()),
+    };
+  }
+
+  return { fileName, reportType, loans: [], lnmaRecords: [], collaterals: [] };
 }
 
 /**

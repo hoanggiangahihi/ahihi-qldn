@@ -1,11 +1,14 @@
 import type { LnmaRecord, LoanRecord, ReminderStatus, SyncMeta } from '../types/loan';
+import type { CollateralRecord, PostLoanState } from '../types/postLoan';
 
 export interface GasSyncResponse {
   ok: boolean;
   message?: string;
   loans?: LoanRecord[];
   lnmaRecords?: LnmaRecord[];
+  collaterals?: CollateralRecord[];
   reminders?: Record<string, ReminderStatus>;
+  postLoanState?: PostLoanState;
   syncMeta?: SyncMeta;
 }
 
@@ -59,4 +62,12 @@ export async function saveReminderToGas(
   reminder: ReminderStatus
 ): Promise<{ ok: boolean }> {
   return postToGas(gasUrl, apiKey, 'saveReminder', reminder);
+}
+
+export async function savePostLoanToGas(
+  gasUrl: string,
+  apiKey: string,
+  state: PostLoanState
+): Promise<{ ok: boolean }> {
+  return postToGas(gasUrl, apiKey, 'savePostLoan', state);
 }

@@ -8,6 +8,11 @@ import {
   type SyncMeta,
 } from '../types/loan';
 import type { FinancialPlanInput } from '../types/planner';
+import {
+  DEFAULT_POST_LOAN_STATE,
+  type CollateralRecord,
+  type PostLoanState,
+} from '../types/postLoan';
 
 const KEYS = {
   LOANS: 'ahihi_loans_v1',
@@ -16,6 +21,8 @@ const KEYS = {
   SETTINGS: 'ahihi_settings_v1',
   SYNC_META: 'ahihi_sync_meta_v1',
   SAVED_PLANS: 'ahihi_saved_plans_v1',
+  COLLATERALS: 'ahihi_collaterals_v1',
+  POST_LOAN: 'ahihi_post_loan_v1',
 };
 
 export async function loadAllLocalState(): Promise<{
@@ -70,4 +77,26 @@ export async function loadSavedPlansLocal(): Promise<FinancialPlanInput[]> {
 
 export async function saveSavedPlansLocal(plans: FinancialPlanInput[]): Promise<void> {
   await set(KEYS.SAVED_PLANS, plans);
+}
+
+export async function loadPostLoanLocal(): Promise<{
+  collaterals: CollateralRecord[];
+  postLoanState: PostLoanState;
+}> {
+  const [collaterals, postLoanState] = await Promise.all([
+    get<CollateralRecord[]>(KEYS.COLLATERALS),
+    get<PostLoanState>(KEYS.POST_LOAN),
+  ]);
+  return {
+    collaterals: collaterals || [],
+    postLoanState: { ...DEFAULT_POST_LOAN_STATE, ...(postLoanState || {}) },
+  };
+}
+
+export async function saveCollateralsLocal(collaterals: CollateralRecord[]): Promise<void> {
+  await set(KEYS.COLLATERALS, collaterals);
+}
+
+export async function savePostLoanStateLocal(state: PostLoanState): Promise<void> {
+  await set(KEYS.POST_LOAN, state);
 }

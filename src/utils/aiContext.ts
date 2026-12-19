@@ -1,5 +1,7 @@
 import type { PortfolioKpi, Table1Row, Table2Row } from '../types/loan';
 import type { FinancialPlanInput, FinancialPlanResult } from '../types/planner';
+import type { PostLoanState } from '../types/postLoan';
+import type { Check30Item, PostLoanSummary, RevaluationItem } from './postLoanEngine';
 import { formatDateVN, formatVND } from './vn';
 
 export interface AiContextOptions {
@@ -84,6 +86,57 @@ export function buildPlannerAiContext(
     `- Hệ số trả nợ: ${result.coverageRatioPromo.toFixed(2)}x | DTI trong ƯĐ: ${result.dtiPromo.toFixed(1)}% | DTI sau ƯĐ: ${result.dtiAfter.toFixed(1)}%`,
     `- Còn lại cho sinh hoạt gia đình: Trong ƯĐ ${formatVND(result.remainingLivingPromo)} | Sau ƯĐ ${formatVND(result.remainingLivingAfter)}`,
     `- Đánh giá hệ thống: ${result.assessment} (${result.assessmentReasons.join('; ')})`,
+  ].join('\n');
+}
+
+export function buildPostLoanAiContext(
+  summary: PostLoanSummary,
+  check30: Check30Item[],
+  revals: RevaluationItem[],
+  state: PostLoanState,
+  anonymize: boolean,
+  todayISO: string
+): string {
+  let seq = 1;
+  const aliasMap = new Map<string, string>();
+  const who = (cif: string, name: string) => {
+    if (!anonymize) return `${name} (${cif})`;
+    const key = cif || name;
+    if (!aliasMap.has(key)) aliasMap.set(key, `KH #${seq++}`);
+    return aliasMap.get(key) || 'KH';
+  };
+
+  const topCheck30 = check30
+    .filter((x) => !x.done)
+    .slice(0, 10)
+    .map(
+      (x, i) =>
+        `${i + 1}. [${x.status}] Hạn ${formatDateVN(x.dueDate)} | ${who(x.cif, x.customerName)} | Dư nợ ${formatVND(x.balance)}`
+    );
+
+  const topReval = revals
+    .filter((x) => x.status === 'OVERDUE' || x.status === 'SOON')
+    .slice(0, 10)
+    .map(
+      (x, i) =>
+        `${i + 1}. [${x.status}] Hạn ĐGL ${formatDateVN(x.nextRevalDate)} | ${who(x.borrowerCif, x.borrowerName)} | ${x.collateralType}`
+    );
+
+  return [
+    `Ngữ cảnh màn hình: 5. Theo dõi công việc sau cho vay | Ngày hôm nay: ${formatDateVN(todayISO)}`,
+    `Chế độ ẩn danh PII: ${anonymize ? 'ĐANG BẬT' : 'ĐANG TẮT'}`,
+    `TỔNG QUAN 5 NHÓM VIỆC CẦN XỬ LÝ:`,
+    `- Kiểm tra sử dụng vốn 30 ngày (quá hạn/sắp hạn): ${summary.check30Urgent} món`,
+    `- Định giá lại TSBD 12 tháng (quá hạn/sắp hạn): ${summary.revalUrgent} tài sản`,
+    `- Gia hạn Bảo hiểm TSBD: ${summary.insuranceUrgent} cần xử lý (tổng ${state.insuranceTasks.length} theo dõi)`,
+    `- Kiểm tra định kỳ 6T/12T: ${summary.periodicUrgent} cần xử lý (tổng ${state.periodicTasks.length} theo dõi)`,
+    `- Hồ sơ nợ sau giải ngân: ${summary.pendingDocsUrgent} cần xử lý (tổng ${state.pendingDocs.length} theo dõi)`,
+    '',
+    'TOP KIỂM TRA 30 NGÀY CHƯA XONG:',
+    ...(topCheck30.length ? topCheck30 : ['(Không có)']),
+    '',
+    'TOP TSBD QUÁ HẠN / SẮP HẠN ĐỊNH GIÁ LẠI:',
+    ...(topReval.length ? topReval : ['(Không có)']),
   ].join('\n');
 }
 
