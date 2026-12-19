@@ -40,6 +40,7 @@ interface LoanPlannerViewProps {
   onSaveCurrentPlan: () => Promise<void>;
   onLoadPlan: (p: FinancialPlanInput) => void;
   onDeletePlan: (id: string) => Promise<void>;
+  onCreateCaseFromPlan: () => Promise<void>;
   onBack: () => void;
   onOpenAi: () => void;
 }
@@ -94,6 +95,7 @@ export function LoanPlannerView({
   onSaveCurrentPlan,
   onLoadPlan,
   onDeletePlan,
+  onCreateCaseFromPlan,
   onBack,
   onOpenAi,
 }: LoanPlannerViewProps) {
@@ -834,14 +836,23 @@ export function LoanPlannerView({
                 <h2 className="text-sm font-extrabold text-slate-900">
                   Yêu cầu hồ sơ dự kiến (tự sinh theo phương án)
                 </h2>
-                <button
-                  type="button"
-                  onClick={handleSave}
-                  className="px-3.5 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold flex items-center gap-1.5"
-                >
-                  <Save className="w-4 h-4" />
-                  Lưu phương án này
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSave}
+                    className="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold flex items-center gap-1.5"
+                  >
+                    <Save className="w-4 h-4" />
+                    Lưu phương án
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onCreateCaseFromPlan}
+                    className="px-3.5 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold flex items-center gap-1.5"
+                  >
+                    Chốt & Tạo Hồ sơ (Nút 2/3)
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-3">

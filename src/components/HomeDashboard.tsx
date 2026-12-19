@@ -40,6 +40,9 @@ interface HomeDashboardProps {
   hasData: boolean;
   savedPlansCount: number;
   postLoanSummary: PostLoanSummary;
+  notesCount: number;
+  activeCasesCount: number;
+  promoCount: number;
 }
 
 export function HomeDashboard({
@@ -62,6 +65,9 @@ export function HomeDashboard({
   hasData,
   savedPlansCount,
   postLoanSummary,
+  notesCount,
+  activeCasesCount,
+  promoCount,
 }: HomeDashboardProps) {
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -236,50 +242,54 @@ export function HomeDashboard({
             </div>
           </button>
 
-          {/* Nút 2 */}
+          {/* Nút 2 — ĐÃ HOÀN THIỆN */}
           <button
             type="button"
             onClick={() => onNavigate('BTN2')}
-            className="min-h-[144px] md:min-h-[164px] bg-white rounded-3xl border border-slate-200 p-4 text-left flex flex-col justify-between shadow-sm active:scale-[0.98] transition-transform"
+            className="min-h-[144px] md:min-h-[164px] bg-gradient-to-br from-amber-600 to-orange-700 text-white rounded-3xl p-4 text-left flex flex-col justify-between shadow-md ring-2 ring-amber-200 active:scale-[0.98] transition-transform"
           >
             <div className="flex items-start justify-between">
-              <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center">
+              <div className="w-12 h-12 rounded-2xl bg-white/15 text-amber-200 flex items-center justify-center">
                 <FileText className="w-6 h-6" />
               </div>
-              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">
-                Giai đoạn 4
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[11px] font-extrabold">
+                Sẵn sàng
               </span>
             </div>
             <div>
-              <div className="font-bold text-sm md:text-base text-slate-900 leading-snug">
+              <div className="font-bold text-sm md:text-base leading-snug">
                 2. Note đã chốt với khách hàng
               </div>
-              <div className="text-xs text-slate-500 mt-1 line-clamp-2">
-                Ghi chú nhanh & chốt điều kiện làm hồ sơ
+              <div className="text-xs text-amber-100 mt-1 line-clamp-2">
+                {notesCount > 0
+                  ? `${notesCount} ghi chú nhanh • Điều khoản theo hồ sơ`
+                  : 'Ghi chú nhanh & chốt điều kiện làm hồ sơ'}
               </div>
             </div>
           </button>
 
-          {/* Nút 3 */}
+          {/* Nút 3 — ĐÃ HOÀN THIỆN */}
           <button
             type="button"
             onClick={() => onNavigate('BTN3')}
-            className="min-h-[144px] md:min-h-[164px] bg-white rounded-3xl border border-slate-200 p-4 text-left flex flex-col justify-between shadow-sm active:scale-[0.98] transition-transform"
+            className="min-h-[144px] md:min-h-[164px] bg-gradient-to-br from-indigo-700 to-blue-800 text-white rounded-3xl p-4 text-left flex flex-col justify-between shadow-md ring-2 ring-indigo-200 active:scale-[0.98] transition-transform"
           >
             <div className="flex items-start justify-between">
-              <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+              <div className="w-12 h-12 rounded-2xl bg-white/15 text-amber-300 flex items-center justify-center">
                 <ListChecks className="w-6 h-6" />
               </div>
-              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">
-                Giai đoạn 4
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[11px] font-extrabold">
+                Sẵn sàng
               </span>
             </div>
             <div>
-              <div className="font-bold text-sm md:text-base text-slate-900 leading-snug">
+              <div className="font-bold text-sm md:text-base leading-snug">
                 3. Tiến độ cho vay (9 bước)
               </div>
-              <div className="text-xs text-slate-500 mt-1 line-clamp-2">
-                Theo dõi checklist từng bước & bổ sung dần
+              <div className="text-xs text-indigo-100 mt-1 line-clamp-2">
+                {activeCasesCount > 0
+                  ? `${activeCasesCount} hồ sơ đang chạy • Bổ sung dần`
+                  : 'Checklist 9 bước & nhắc giấy tờ Zalo'}
               </div>
             </div>
           </button>
@@ -372,26 +382,26 @@ export function HomeDashboard({
             </div>
           </button>
 
-          {/* Nút 6 */}
+          {/* Nút 6 — ĐÃ HOÀN THIỆN */}
           <button
             type="button"
             onClick={() => onNavigate('BTN6')}
-            className="min-h-[144px] md:min-h-[164px] bg-white rounded-3xl border border-slate-200 p-4 text-left flex flex-col justify-between shadow-sm active:scale-[0.98] transition-transform"
+            className="min-h-[144px] md:min-h-[164px] bg-gradient-to-br from-purple-700 to-fuchsia-800 text-white rounded-3xl p-4 text-left flex flex-col justify-between shadow-md ring-2 ring-purple-200 active:scale-[0.98] transition-transform"
           >
             <div className="flex items-start justify-between">
-              <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-700 flex items-center justify-center">
+              <div className="w-12 h-12 rounded-2xl bg-white/15 text-amber-300 flex items-center justify-center">
                 <Percent className="w-6 h-6" />
               </div>
-              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">
-                Giai đoạn 3
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[11px] font-extrabold">
+                Sẵn sàng
               </span>
             </div>
             <div>
-              <div className="font-bold text-sm md:text-base text-slate-900 leading-snug">
+              <div className="font-bold text-sm md:text-base leading-snug">
                 6. Gói vay ưu đãi & Lãi suất
               </div>
-              <div className="text-xs text-slate-500 mt-1 line-clamp-2">
-                Tra nhanh lãi suất, điều kiện & gửi Zalo khách
+              <div className="text-xs text-purple-100 mt-1 line-clamp-2">
+                {promoCount} gói đang lưu • Đưa thẳng vào Nút 1
               </div>
             </div>
           </button>

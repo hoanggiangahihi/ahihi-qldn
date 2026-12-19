@@ -12,12 +12,14 @@ import {
   loadAllLocalState,
   loadPostLoanLocal,
   loadSavedPlansLocal,
+  loadWorkspaceLocal,
   saveCollateralsLocal,
   saveLoansLocal,
   savePostLoanStateLocal,
   saveRemindersLocal,
   saveSavedPlansLocal,
   saveSettingsLocal,
+  saveWorkspaceLocal,
 } from './utils/storage';
 import {
   createDefaultFinancialPlan,
@@ -28,15 +30,31 @@ import {
   type CollateralRecord,
   type PostLoanState,
 } from './types/postLoan';
+import type { LoanCase, PromoPackage, QuickNote, WorkspaceData } from './types/workflow';
 import { calculateFinancialPlan } from './utils/loanCalculator';
 import {
+  addDaysISO,
   computeCheck30List,
   computePostLoanSummary,
   computeRevaluationList,
 } from './utils/postLoanEngine';
-import { buildPlannerAiContext, buildPostLoanAiContext } from './utils/aiContext';
+import {
+  createCaseFromPlan,
+  createCaseFromQuickNote,
+  createDefaultPromoPackages,
+} from './utils/workflowEngine';
+import {
+  buildNotesAiContext,
+  buildPipelineAiContext,
+  buildPlannerAiContext,
+  buildPostLoanAiContext,
+  buildPromoAiContext,
+} from './utils/aiContext';
 import { LoanPlannerView } from './components/LoanPlannerView';
 import { PostLoanView } from './components/PostLoanView';
+import { PromoPackagesView } from './components/PromoPackagesView';
+import { CustomerNotesView } from './components/CustomerNotesView';
+import { LoanPipelineView } from './components/LoanPipelineView';
 import { mergeLoansWithLnma, parseXlsBuffer } from './utils/xlsParser';
 import {
   computeKpi,
@@ -45,46 +63,17 @@ import {
   filterByScope,
 } from './utils/loanEngine';
 import { getDeviceTodayISO } from './utils/vn';
-import { savePostLoanToGas, saveReminderToGas, scanDriveAndSync } from './utils/gasClient';
+import {
+  savePostLoanToGas,
+  saveReminderToGas,
+  saveWorkspaceToGas,
+  scanDriveAndSync,
+} from './utils/gasClient';
 import { PinLock } from './components/PinLock';
 import { HomeDashboard, type ActiveRoute } from './components/HomeDashboard';
 import { LoanManagementView } from './components/LoanManagementView';
 import { AiAssistantDrawer } from './components/AiAssistantDrawer';
 import { SettingsModal } from './components/SettingsModal';
-import { ComingSoonView } from './components/ComingSoonView';
-
-const COMING_SOON_INFO: Record<
-  Exclude<ActiveRoute, 'HOME' | 'BTN1' | 'BTN4' | 'BTN5'>,
-  { title: string; phaseLabel: string; highlights: string[] }
-> = {
-  BTN2: {
-    title: '2. Note những việc đã chốt với khách hàng',
-    phaseLabel: 'Giai đoạn 4',
-    highlights: [
-      'Nhận sẵn phương án vay đã tính từ Nút 1 để ghi các điều khoản chốt với khách hàng.',
-      'Hỗ trợ nút Tạo ghi chú nhanh độc lập khi đang nghe điện thoại ngoài đường.',
-      'Cho phép đẩy thẳng từ Ghi chú sang Hồ sơ cho vay 9 bước (Nút 3).',
-    ],
-  },
-  BTN3: {
-    title: '3. Tiến độ thực hiện cho vay (9 bước)',
-    phaseLabel: 'Giai đoạn 4',
-    highlights: [
-      'Sắp xếp đúng thứ tự 5 → 2 → 1 → 3 → 4 → 6 → 7 → 8 → 9 Bạn đã chọn.',
-      'Mỗi bước có bộ checklist giấy tờ/khâu làm chi tiết, cho phép làm dở từng phần rồi quay lại bổ sung dần.',
-      'Tự gợi ý tạo mốc Kiểm tra sử dụng vốn 30 ngày ở Nút 5 khi hoàn tất Giải ngân.',
-    ],
-  },
-  BTN6: {
-    title: '6. Gói vay ưu đãi & Lãi suất',
-    phaseLabel: 'Giai đoạn 3',
-    highlights: [
-      'Thẻ tra cứu nhanh (Flashcard) theo nhóm gói Ngắn hạn, Trung dài hạn BĐS, NĐ55, Doanh nghiệp.',
-      'Hiển thị nhiều mốc lãi suất ưu đãi, lãi sau ưu đãi, phí trả nợ trước hạn và tự cảnh báo gói sắp hết hiệu lực.',
-      'Nút 1 chạm đẩy thẳng lãi suất vào Máy tính Nút 1 và Copy gửi Zalo cho khách.',
-    ],
-  },
-};
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -111,24 +100,37 @@ export function App() {
 
   const todayISO = getDeviceTodayISO();
 
+  const [promoPackages, setPromoPackages] = useState<PromoPackage[]>(() =>
+    createDefaultPromoPackages(todayISO)
+  );
+  const [quickNotes, setQuickNotes] = useState<QuickNote[]>([]);
+  const [loanCases, setLoanCases] = useState<LoanCase[]>([]);
+  const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
+
   useEffect(() => {
-    Promise.all([loadAllLocalState(), loadSavedPlansLocal(), loadPostLoanLocal()]).then(
-      ([state, plans, postLoan]) => {
-        setLoans(state.loans);
-        setLnmaRecords(state.lnmaRecords);
-        setReminders(state.reminders);
-        setSettings(state.settings);
-        setSyncMeta(state.syncMeta);
-        setSavedPlans(plans);
-        setCollaterals(postLoan.collaterals);
-        setPostLoanState(postLoan.postLoanState);
-        if (state.settings.pinEnabled && /^\d{6}$/.test(state.settings.pinCode)) {
-          setLocked(true);
-        }
-        setReady(true);
+    Promise.all([
+      loadAllLocalState(),
+      loadSavedPlansLocal(),
+      loadPostLoanLocal(),
+      loadWorkspaceLocal(todayISO),
+    ]).then(([state, plans, postLoan, ws]) => {
+      setLoans(state.loans);
+      setLnmaRecords(state.lnmaRecords);
+      setReminders(state.reminders);
+      setSettings(state.settings);
+      setSyncMeta(state.syncMeta);
+      setSavedPlans(plans);
+      setCollaterals(postLoan.collaterals);
+      setPostLoanState(postLoan.postLoanState);
+      setPromoPackages(ws.promoPackages);
+      setQuickNotes(ws.quickNotes);
+      setLoanCases(ws.loanCases);
+      if (state.settings.pinEnabled && /^\d{6}$/.test(state.settings.pinCode)) {
+        setLocked(true);
       }
-    );
-  }, []);
+      setReady(true);
+    });
+  }, [todayISO]);
 
   const plannerResult = useMemo(() => calculateFinancialPlan(currentPlan), [currentPlan]);
 
@@ -172,6 +174,13 @@ export function App() {
     () => computePostLoanSummary(check30List, revalList, postLoanState, todayISO),
     [check30List, revalList, postLoanState, todayISO]
   );
+
+  const persistWorkspace = async (nextWs: WorkspaceData) => {
+    await saveWorkspaceLocal(nextWs);
+    if (settings.gasUrl) {
+      saveWorkspaceToGas(settings.gasUrl, settings.gasApiKey, nextWs).catch(() => {});
+    }
+  };
 
   const handleImportLocalFiles = async (fileList: FileList): Promise<string> => {
     let nextLoans = loans;
@@ -244,6 +253,22 @@ export function App() {
             },
           }
         : postLoanState;
+
+      const nextWs: WorkspaceData = {
+        promoPackages:
+          res.workspace?.promoPackages && res.workspace.promoPackages.length > 0
+            ? res.workspace.promoPackages
+            : promoPackages,
+        quickNotes:
+          res.workspace?.quickNotes && res.workspace.quickNotes.length > 0
+            ? res.workspace.quickNotes
+            : quickNotes,
+        loanCases:
+          res.workspace?.loanCases && res.workspace.loanCases.length > 0
+            ? res.workspace.loanCases
+            : loanCases,
+      };
+
       const meta: SyncMeta = res.syncMeta || {
         lastSyncedAt: new Date().toISOString(),
         source: 'GOOGLE_DRIVE',
@@ -256,6 +281,9 @@ export function App() {
       setCollaterals(nextCollaterals);
       setReminders(nextReminders);
       setPostLoanState(nextPostLoan);
+      setPromoPackages(nextWs.promoPackages);
+      setQuickNotes(nextWs.quickNotes);
+      setLoanCases(nextWs.loanCases);
       setSyncMeta(meta);
 
       await Promise.all([
@@ -263,6 +291,7 @@ export function App() {
         saveCollateralsLocal(nextCollaterals),
         saveRemindersLocal(nextReminders),
         savePostLoanStateLocal(nextPostLoan),
+        saveWorkspaceLocal(nextWs),
       ]);
 
       return (
@@ -313,6 +342,32 @@ export function App() {
     }
   };
 
+  const handleSaveCase = async (updated: LoanCase) => {
+    const exists = loanCases.some((c) => c.id === updated.id);
+    const nextCases = exists
+      ? loanCases.map((c) => (c.id === updated.id ? updated : c))
+      : [updated, ...loanCases];
+    setLoanCases(nextCases);
+    await persistWorkspace({ promoPackages, quickNotes, loanCases: nextCases });
+  };
+
+  const handleDeleteCase = async (id: string) => {
+    const nextCases = loanCases.filter((c) => c.id !== id);
+    setLoanCases(nextCases);
+    if (selectedCaseId === id) setSelectedCaseId(null);
+    await persistWorkspace({ promoPackages, quickNotes, loanCases: nextCases });
+  };
+
+  const handleSaveQuickNotes = async (nextNotes: QuickNote[]) => {
+    setQuickNotes(nextNotes);
+    await persistWorkspace({ promoPackages, quickNotes: nextNotes, loanCases });
+  };
+
+  const handleSavePromos = async (nextPromos: PromoPackage[]) => {
+    setPromoPackages(nextPromos);
+    await persistWorkspace({ promoPackages: nextPromos, quickNotes, loanCases });
+  };
+
   if (!ready) {
     return (
       <div className="min-h-screen bg-[#8B1D3B] text-white flex items-center justify-center text-sm font-semibold">
@@ -325,16 +380,17 @@ export function App() {
     return <PinLock expectedPin={settings.pinCode} onUnlock={() => setLocked(false)} />;
   }
 
-  const activeTabLabel =
-    route === 'HOME'
-      ? 'Trang chủ'
-      : route === 'BTN1'
-        ? '1. Dự kiến khoản vay & Tài chính trả nợ'
-        : route === 'BTN4'
-          ? '4. Quản lý toàn bộ khoản vay'
-          : route === 'BTN5'
-            ? '5. Theo dõi công việc sau cho vay'
-            : COMING_SOON_INFO[route].title;
+  const routeTitles: Record<ActiveRoute, string> = {
+    HOME: 'Trang chủ',
+    BTN1: '1. Dự kiến khoản vay & Tài chính trả nợ',
+    BTN2: '2. Note những việc đã chốt với KH',
+    BTN3: '3. Tiến độ thực hiện cho vay (9 bước)',
+    BTN4: '4. Quản lý toàn bộ khoản vay',
+    BTN5: '5. Theo dõi công việc sau cho vay',
+    BTN6: '6. Thư viện gói vay ưu đãi & Lãi suất',
+  };
+
+  const activeCasesCount = loanCases.filter((c) => c.status === 'ACTIVE').length;
 
   return (
     <>
@@ -363,6 +419,9 @@ export function App() {
           hasData={loans.length > 0}
           savedPlansCount={savedPlans.length}
           postLoanSummary={postLoanSummary}
+          notesCount={quickNotes.length}
+          activeCasesCount={activeCasesCount}
+          promoCount={promoPackages.length}
         />
       )}
 
@@ -375,6 +434,62 @@ export function App() {
           onSaveCurrentPlan={handleSaveCurrentPlan}
           onLoadPlan={(p) => setCurrentPlan(p)}
           onDeletePlan={handleDeletePlan}
+          onCreateCaseFromPlan={async () => {
+            const newCase = createCaseFromPlan(currentPlan);
+            await handleSaveCase(newCase);
+            setSelectedCaseId(newCase.id);
+            setRoute('BTN2');
+          }}
+          onBack={() => setRoute('HOME')}
+          onOpenAi={() => setAiOpen(true)}
+        />
+      )}
+
+      {route === 'BTN2' && (
+        <CustomerNotesView
+          loanCases={loanCases}
+          quickNotes={quickNotes}
+          onSaveCase={handleSaveCase}
+          onSaveQuickNotes={handleSaveQuickNotes}
+          onConvertNoteToCase={async (note) => {
+            const newCase = createCaseFromQuickNote(note);
+            await handleSaveCase(newCase);
+            setSelectedCaseId(newCase.id);
+            setRoute('BTN3');
+          }}
+          onOpenPipelineForCase={(id) => {
+            setSelectedCaseId(id);
+            setRoute('BTN3');
+          }}
+          onBack={() => setRoute('HOME')}
+          onOpenAi={() => setAiOpen(true)}
+        />
+      )}
+
+      {route === 'BTN3' && (
+        <LoanPipelineView
+          loanCases={loanCases}
+          selectedCaseId={selectedCaseId}
+          onSelectCaseId={setSelectedCaseId}
+          onSaveCase={handleSaveCase}
+          onDeleteCase={handleDeleteCase}
+          onOpenNotes={() => setRoute('BTN2')}
+          onPushToPostLoan={async (c) => {
+            const nextDocs = [
+              {
+                id: `doc_${Date.now()}`,
+                customerName: c.customerName,
+                docName:
+                  c.agreedTerms.missingDocsNote ||
+                  'Kiểm tra sử dụng vốn sau giải ngân 30 ngày & hoàn thiện chứng từ',
+                dueDate: addDaysISO(todayISO, 30),
+                done: false,
+                updatedAt: new Date().toISOString(),
+              },
+              ...postLoanState.pendingDocs,
+            ];
+            await handleUpdatePostLoanState({ ...postLoanState, pendingDocs: nextDocs });
+          }}
           onBack={() => setRoute('HOME')}
           onOpenAi={() => setAiOpen(true)}
         />
@@ -430,11 +545,21 @@ export function App() {
         />
       )}
 
-      {route !== 'HOME' && route !== 'BTN1' && route !== 'BTN4' && route !== 'BTN5' && (
-        <ComingSoonView
-          title={COMING_SOON_INFO[route].title}
-          phaseLabel={COMING_SOON_INFO[route].phaseLabel}
-          highlights={COMING_SOON_INFO[route].highlights}
+      {route === 'BTN6' && (
+        <PromoPackagesView
+          packages={promoPackages}
+          onSavePackages={handleSavePromos}
+          onApplyToPlanner={(promoRate, promoMonths, regularRate) => {
+            setCurrentPlan((prev) => ({
+              ...prev,
+              promoRate,
+              promoMonths,
+              regularRate,
+              updatedAt: new Date().toISOString(),
+            }));
+            setRoute('BTN1');
+          }}
+          todayISO={todayISO}
           onBack={() => setRoute('HOME')}
           onOpenAi={() => setAiOpen(true)}
         />
@@ -443,7 +568,7 @@ export function App() {
       <AiAssistantDrawer
         open={aiOpen}
         onClose={() => setAiOpen(false)}
-        tabName={activeTabLabel}
+        tabName={routeTitles[route]}
         kpi={kpi}
         table1Rows={table1Rows}
         table2Rows={table2Rows}
@@ -456,17 +581,23 @@ export function App() {
         customContextBuilder={
           route === 'BTN1'
             ? (anon) => buildPlannerAiContext(currentPlan, plannerResult, anon)
-            : route === 'BTN5'
-              ? (anon) =>
-                  buildPostLoanAiContext(
-                    postLoanSummary,
-                    check30List,
-                    revalList,
-                    postLoanState,
-                    anon,
-                    todayISO
-                  )
-              : undefined
+            : route === 'BTN2'
+              ? (anon) => buildNotesAiContext(quickNotes, loanCases, anon)
+              : route === 'BTN3'
+                ? (anon) => buildPipelineAiContext(loanCases, anon)
+                : route === 'BTN5'
+                  ? (anon) =>
+                      buildPostLoanAiContext(
+                        postLoanSummary,
+                        check30List,
+                        revalList,
+                        postLoanState,
+                        anon,
+                        todayISO
+                      )
+                  : route === 'BTN6'
+                    ? () => buildPromoAiContext(promoPackages, todayISO)
+                    : undefined
         }
         customPrompts={
           route === 'BTN1'
@@ -476,14 +607,28 @@ export function App() {
                 'Viết giúp tôi tin nhắn Zalo ngắn gọn, lịch sự giải thích phương án vay này cho khách.',
                 'Kiểm tra nhanh xem còn cần lưu ý giấy tờ chứng minh thu nhập hoặc mục đích vay nào không.',
               ]
-            : route === 'BTN5'
+            : route === 'BTN2'
               ? [
-                  'Lập thứ tự ưu tiên xử lý các việc sau cho vay (KT 30 ngày & ĐGL 12 tháng) trong tuần này.',
-                  'Soạn mẫu tin nhắn Zalo hẹn khách hàng đi kiểm tra sử dụng vốn sau giải ngân 30 ngày.',
-                  'Soạn mẫu tin nhắn hẹn khách hàng phối hợp định giá lại TSBD định kỳ 12 tháng.',
-                  'Gợi ý quy trình kiểm tra nhanh hồ sơ nợ sau giải ngân để tránh sót chứng từ khi kiểm toán.',
+                  'Tóm tắt các đầu việc gấp cần nhắc khách hàng dựa trên ghi chú đã chốt.',
+                  'Soạn mẫu tin nhắn Zalo lịch sự xác nhận lại các điều khoản vay vừa chốt với khách.',
                 ]
-              : undefined
+              : route === 'BTN3'
+                ? [
+                    'Rà soát các hồ sơ đang chạy xem bước nào dễ bị ách tắc nhất để ưu tiên xử lý trước.',
+                    'Gợi ý checklist kiểm tra kỹ trước khi trình ký công chứng HĐTC và đăng ký GDBĐ.',
+                  ]
+                : route === 'BTN5'
+                  ? [
+                      'Lập thứ tự ưu tiên xử lý các việc sau cho vay (KT 30 ngày & ĐGL 12 tháng) trong tuần này.',
+                      'Soạn mẫu tin nhắn Zalo hẹn khách hàng đi kiểm tra sử dụng vốn sau giải ngân 30 ngày.',
+                      'Soạn mẫu tin nhắn hẹn khách hàng phối hợp định giá lại TSBD định kỳ 12 tháng.',
+                    ]
+                  : route === 'BTN6'
+                    ? [
+                        'So sánh ưu nhược điểm giữa các gói ưu đãi hiện có để tư vấn cho khách mua nhà.',
+                        'Viết đoạn giới thiệu ngắn gọn các gói lãi suất ưu đãi để đăng/gửi Zalo khách hàng.',
+                      ]
+                    : undefined
         }
       />
 

@@ -1,6 +1,8 @@
 import type { PortfolioKpi, Table1Row, Table2Row } from '../types/loan';
 import type { FinancialPlanInput, FinancialPlanResult } from '../types/planner';
 import type { PostLoanState } from '../types/postLoan';
+import type { LoanCase, PromoPackage, QuickNote } from '../types/workflow';
+import { computeCaseProgress } from './workflowEngine';
 import type { Check30Item, PostLoanSummary, RevaluationItem } from './postLoanEngine';
 import { formatDateVN, formatVND } from './vn';
 
@@ -137,6 +139,59 @@ export function buildPostLoanAiContext(
     '',
     'TOP TSBD QUÁ HẠN / SẮP HẠN ĐỊNH GIÁ LẠI:',
     ...(topReval.length ? topReval : ['(Không có)']),
+  ].join('\n');
+}
+
+export function buildPromoAiContext(packages: PromoPackage[], todayISO: string): string {
+  const lines = packages.map(
+    (p, idx) =>
+      `${idx + 1}. ${p.name} (${p.group}) | Các mức ƯĐ: ${p.tiers
+        .map((t) => `${t.months}T:${t.rate}%`)
+        .join(', ')} | Sau ƯĐ: ${p.regularRate}% | Phí tất toán: ${p.prepaymentFee} | Hạn: ${
+        p.validTo || 'Không giới hạn'
+      }`
+  );
+  return [
+    `Ngữ cảnh màn hình: 6. Thư viện gói vay ưu đãi & Lãi suất | Ngày hôm nay: ${formatDateVN(todayISO)}`,
+    `Tổng số gói đang lưu: ${packages.length}`,
+    ...lines,
+  ].join('\n');
+}
+
+export function buildNotesAiContext(
+  notes: QuickNote[],
+  cases: LoanCase[],
+  anonymize: boolean
+): string {
+  const activeCases = cases.filter((c) => c.status === 'ACTIVE');
+  return [
+    `Ngữ cảnh màn hình: 2. Note những việc đã chốt với khách hàng | Ẩn danh PII: ${
+      anonymize ? 'BẬT' : 'TẮT'
+    }`,
+    `Số hồ sơ đang chốt điều khoản: ${activeCases.length} | Số ghi chú nhanh: ${notes.length}`,
+    ...activeCases.slice(0, 8).map((c, i) => {
+      const who = anonymize ? `KH #${i + 1}` : c.customerName;
+      return `• ${who}: Vay ${formatVND(c.loanAmount)} (${c.termMonths}T, LS ${c.promoRate}%/${c.promoMonths}T) | Nợ giấy tờ: ${c.agreedTerms.missingDocsNote || 'Chưa ghi'}`;
+    }),
+    ...notes.slice(0, 6).map((n, i) => {
+      const who = anonymize ? `Note #${i + 1}` : n.customerName || 'Ghi chú';
+      return `• [Note] ${who}: ${anonymize ? '(Nội dung đã ẩn bớt PII)' : n.content}`;
+    }),
+  ].join('\n');
+}
+
+export function buildPipelineAiContext(cases: LoanCase[], anonymize: boolean): string {
+  const active = cases.filter((c) => c.status === 'ACTIVE');
+  return [
+    `Ngữ cảnh màn hình: 3. Tiến độ thực hiện cho vay (9 bước) | Ẩn danh PII: ${
+      anonymize ? 'BẬT' : 'TẮT'
+    }`,
+    `Hồ sơ đang làm: ${active.length} | Tổng hồ sơ: ${cases.length}`,
+    ...active.slice(0, 10).map((c, i) => {
+      const prog = computeCaseProgress(c);
+      const who = anonymize ? `Hồ sơ KH #${i + 1}` : c.customerName;
+      return `${i + 1}. ${who} | Vay ${formatVND(c.loanAmount)} | Tiến độ: ${prog.percent}% (${prog.completedSteps}/9 bước xong) | Còn thiếu: ${prog.missingItems.slice(0, 3).join(', ') || 'Đủ bước 1'}`;
+    }),
   ].join('\n');
 }
 

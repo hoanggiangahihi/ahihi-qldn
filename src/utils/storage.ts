@@ -13,6 +13,8 @@ import {
   type CollateralRecord,
   type PostLoanState,
 } from '../types/postLoan';
+import type { WorkspaceData } from '../types/workflow';
+import { createDefaultPromoPackages } from './workflowEngine';
 
 const KEYS = {
   LOANS: 'ahihi_loans_v1',
@@ -23,6 +25,7 @@ const KEYS = {
   SAVED_PLANS: 'ahihi_saved_plans_v1',
   COLLATERALS: 'ahihi_collaterals_v1',
   POST_LOAN: 'ahihi_post_loan_v1',
+  WORKSPACE: 'ahihi_workspace_v1',
 };
 
 export async function loadAllLocalState(): Promise<{
@@ -99,4 +102,20 @@ export async function saveCollateralsLocal(collaterals: CollateralRecord[]): Pro
 
 export async function savePostLoanStateLocal(state: PostLoanState): Promise<void> {
   await set(KEYS.POST_LOAN, state);
+}
+
+export async function loadWorkspaceLocal(todayISO: string): Promise<WorkspaceData> {
+  const stored = await get<Partial<WorkspaceData>>(KEYS.WORKSPACE);
+  return {
+    promoPackages:
+      stored?.promoPackages && stored.promoPackages.length > 0
+        ? stored.promoPackages
+        : createDefaultPromoPackages(todayISO),
+    quickNotes: stored?.quickNotes || [],
+    loanCases: stored?.loanCases || [],
+  };
+}
+
+export async function saveWorkspaceLocal(data: WorkspaceData): Promise<void> {
+  await set(KEYS.WORKSPACE, data);
 }

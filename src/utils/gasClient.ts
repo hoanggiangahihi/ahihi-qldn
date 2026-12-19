@@ -1,5 +1,6 @@
 import type { LnmaRecord, LoanRecord, ReminderStatus, SyncMeta } from '../types/loan';
 import type { CollateralRecord, PostLoanState } from '../types/postLoan';
+import type { WorkspaceData } from '../types/workflow';
 
 export interface GasSyncResponse {
   ok: boolean;
@@ -9,6 +10,7 @@ export interface GasSyncResponse {
   collaterals?: CollateralRecord[];
   reminders?: Record<string, ReminderStatus>;
   postLoanState?: PostLoanState;
+  workspace?: Partial<WorkspaceData>;
   syncMeta?: SyncMeta;
 }
 
@@ -70,4 +72,12 @@ export async function savePostLoanToGas(
   state: PostLoanState
 ): Promise<{ ok: boolean }> {
   return postToGas(gasUrl, apiKey, 'savePostLoan', state);
+}
+
+export async function saveWorkspaceToGas(
+  gasUrl: string,
+  apiKey: string,
+  workspace: WorkspaceData
+): Promise<{ ok: boolean }> {
+  return postToGas(gasUrl, apiKey, 'saveWorkspace', workspace);
 }
