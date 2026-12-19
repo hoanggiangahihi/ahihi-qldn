@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-ssr
+*.local
+*.xls
+*.xlsx
+*.XLS
+*.XLSX
+.env
+.env.*
+.DS_Store
+._*

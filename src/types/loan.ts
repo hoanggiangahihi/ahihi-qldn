@@ -1,0 +1,133 @@
+export type CustomerType = 'CA_NHAN' | 'TO_CHUC';
+
+export type ScopeMode = 'MINE' | 'ALL';
+
+export interface LoanRecord {
+  cif: string; // 13 chữ số: 4 số mã chi nhánh (1401) + 9 số CIF
+  branchCode: string; // 4 số mã chi nhánh (1401)
+  customerName: string;
+  customerType: CustomerType;
+  customerTypeName: string;
+  lavNo: string; // Cột D (apprseq): 1401LAV...
+  lavDate: string; // Cột E (apprdt): YYYY-MM-DD
+  lavMaturityDate: string; // Cột F (apprmatdt): YYYY-MM-DD
+  ldsNo: string; // Cột I (dsbsseq): 1401LDS...
+  ldsDate: string; // Cột J (dsbsdt): YYYY-MM-DD
+  ldsMaturityDate: string; // Cột K (dsbsmatdt): YYYY-MM-DD
+  interestRate: number; // Cột L (sprd)
+  balance: number; // Cột R (dsbsbal)
+  overdueInterest: number; // Cột AH (pstintamt)
+  loanType: string; // Cột AK (lntpcd)
+  nextPrincipalDate: string; // Cột AO (nxtrpmtschddt): YYYY-MM-DD hoặc ''
+  nextInterestDate: string; // Cột AP (nxtintschddt): YYYY-MM-DD hoặc ''
+  debtGroup: number; // Cột BJ (AQCCDFIN): 1..5
+  debtGroupLabel: string; // 'Nhóm 1'..'Nhóm 5'
+  isBadDebt: boolean; // Nhóm 3 đến Nhóm 5
+  officerCode: string; // Cột CI (Officeruser)
+  officerName: string; // Cột AG (ofcnm)
+  creditType: string; // Cột CC (credittype)
+  phone?: string; // Bổ sung từ lnma01 nếu có
+  duePrincipalAmt?: number; // Bổ sung từ Goc den han_lnma01 nếu có
+  dueInterestAmt?: number; // Bổ sung từ Lai den han_lnma01 nếu có
+}
+
+export interface LnmaRecord {
+  aplno: string; // 1401LDS...
+  cif: string; // custseqno
+  customerName: string;
+  matdt: string; // YYYY-MM-DD
+  amt: number;
+  phone: string;
+  type: 'GOC' | 'LAI';
+  officerName: string;
+}
+
+export interface ReminderStatus {
+  ldsNo: string;
+  reminded: boolean;
+  remindedAt?: string;
+  promisedDate?: string;
+  note?: string;
+  updatedAt: string;
+}
+
+export type DueLabel = 'Gốc' | 'Lãi' | 'Gốc & Lãi';
+
+export interface Table1Row extends LoanRecord {
+  earliestDate: string; // min(AO, AP) trong định dạng YYYY-MM-DD
+  dueLabel: DueLabel;
+  mismatchNote: string; // Ví dụ: 'Lãi: 30/12'
+  isOverdue: boolean; // earliestDate < todayISO
+  isDueToday: boolean; // earliestDate === todayISO
+}
+
+export type LavStatus = 'OVERDUE' | 'THIS_MONTH' | 'NEXT_MONTH';
+
+export interface Table2Row {
+  lavNo: string;
+  cif: string;
+  customerName: string;
+  customerType: CustomerType;
+  customerTypeName: string;
+  lavDate: string;
+  lavMaturityDate: string;
+  loanType: string;
+  totalBalance: number;
+  ldsCount: number;
+  maxDebtGroup: number;
+  isBadDebt: boolean;
+  status: LavStatus;
+  officerCode: string;
+  officerName: string;
+  ldsItems: LoanRecord[];
+}
+
+export interface PortfolioKpi {
+  totalCustomers: number;
+  individualCustomers: number;
+  orgCustomers: number;
+  totalLavs: number;
+  totalLdss: number;
+  totalBalance: number;
+  badDebtBalance: number;
+  badDebtLdss: number;
+  badDebtRatio: number;
+  group2Balance: number;
+  group2Ldss: number;
+  overdueLdss: number;
+  thisMonthLdss: number;
+  expiringLavs: number;
+}
+
+export interface SyncMeta {
+  lastSyncedAt: string;
+  source: 'LOCAL_XLS' | 'GOOGLE_DRIVE';
+  fileNames: string[];
+  totalRawRows: number;
+}
+
+export interface AppSettings {
+  officerCode: string;
+  officerName: string;
+  gasUrl: string;
+  gasApiKey: string;
+  geminiApiKey: string;
+  geminiModel: string;
+  aiAnonymizeDefault: boolean;
+  pinEnabled: boolean;
+  pinCode: string;
+  autoLockMinutes: number;
+}
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  officerCode: 'HN1NHGIANG',
+  officerName: 'Ngô Hoàng Giang',
+  gasUrl: '',
+  gasApiKey: '',
+  geminiApiKey: '',
+  geminiModel: 'gemini-2.5-flash',
+  aiAnonymizeDefault: true,
+  pinEnabled: false,
+  pinCode: '',
+  autoLockMinutes: 5,
+};

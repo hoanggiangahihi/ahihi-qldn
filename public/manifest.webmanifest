@@ -1,0 +1,25 @@
+{
+  "name": "AHihi QLDN - Trợ lý Tín dụng Cá nhân",
+  "short_name": "AHihi QLDN",
+  "description": "Quản lý dư nợ, đôn đốc trả nợ và tác nghiệp tín dụng cá nhân Agribank",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F6F7F9",
+  "theme_color": "#8B1D3B",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

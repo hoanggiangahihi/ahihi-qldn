@@ -1,0 +1,134 @@
+import type { PortfolioKpi, Table1Row, Table2Row } from '../types/loan';
+import type { FinancialPlanInput, FinancialPlanResult } from '../types/planner';
+import { formatDateVN, formatVND } from './vn';
+
+export interface AiContextOptions {
+  tabName: string;
+  kpi: PortfolioKpi;
+  table1Rows: Table1Row[];
+  table2Rows: Table2Row[];
+  anonymize: boolean;
+  todayISO: string;
+}
+
+export function buildAiContextSummary(opts: AiContextOptions): string {
+  const { tabName, kpi, table1Rows, table2Rows, anonymize, todayISO } = opts;
+
+  const cifAlias = new Map<string, string>();
+  let seq = 1;
+  const labelFor = (cif: string, name: string, type: 'CA_NHAN' | 'TO_CHUC'): string => {
+    if (!anonymize) return `${name} (CIF ${cif})`;
+    const key = cif || name;
+    let alias = cifAlias.get(key);
+    if (!alias) {
+      alias = `${type === 'CA_NHAN' ? 'KH Cá nhân' : 'KH Tổ chức'} #${seq++}`;
+      cifAlias.set(key, alias);
+    }
+    return alias;
+  };
+
+  const topLds = table1Rows.slice(0, 15).map((r, idx) => {
+    const who = labelFor(r.cif, r.customerName, r.customerType);
+    const st = r.isOverdue ? 'QUÁ HẠN' : r.isDueToday ? 'HÔM NAY' : 'TRONG THÁNG';
+    const note = r.mismatchNote ? ` (${r.mismatchNote})` : '';
+    return `${idx + 1}. [${st}] ${formatDateVN(r.earliestDate)} (${r.dueLabel}${note}) | ${who} | Dư nợ: ${formatVND(r.balance)} | ${r.debtGroupLabel}`;
+  });
+
+  const topLav = table2Rows.slice(0, 15).map((lav, idx) => {
+    const who = labelFor(lav.cif, lav.customerName, lav.customerType);
+    const st =
+      lav.status === 'OVERDUE'
+        ? 'ĐỎ-QUÁ HẠN'
+        : lav.status === 'THIS_MONTH'
+          ? 'CAM-THÁNG NÀY'
+          : 'VÀNG-THÁNG SAU';
+    return `${idx + 1}. [${st}] Hết hạn: ${formatDateVN(lav.lavMaturityDate)} | ${who} | ${lav.loanType} (${lav.ldsCount} LDS) | Dư nợ: ${formatVND(lav.totalBalance)}`;
+  });
+
+  return [
+    `Ngữ cảnh màn hình: ${tabName} | Ngày hôm nay: ${formatDateVN(todayISO)}`,
+    `Chế độ ẩn danh PII: ${anonymize ? 'ĐANG BẬT (đã thay tên thật & CIF)' : 'ĐANG TẮT'}`,
+    `TỔNG QUAN DANH MỤC:`,
+    `- Khách hàng (CIF): ${kpi.totalCustomers} (Cá nhân: ${kpi.individualCustomers}, Tổ chức: ${kpi.orgCustomers})`,
+    `- Số LAV: ${kpi.totalLavs} | Số LDS: ${kpi.totalLdss}`,
+    `- Tổng dư nợ: ${formatVND(kpi.totalBalance)} | Nợ xấu (Nhóm 3-5): ${kpi.badDebtLdss} LDS (${formatVND(kpi.badDebtBalance)}, tỷ lệ ${kpi.badDebtRatio.toFixed(2)}%)`,
+    `- Bảng 1 (LDS đến hạn <= cuối tháng này): ${table1Rows.length} món (Quá hạn: ${kpi.overdueLdss}, Trong tháng: ${kpi.thisMonthLdss})`,
+    `- Bảng 2 (LAV quá hạn/sắp hết hạn): ${table2Rows.length} LAV`,
+    '',
+    `TOP LDS CẦN XỬ LÝ (tối đa 15 dòng đầu):`,
+    ...(topLds.length ? topLds : ['(Không có)']),
+    '',
+    `TOP LAV QUÁ HẠN / SẮP HẾT HẠN:`,
+    ...(topLav.length ? topLav : ['(Không có)']),
+  ].join('\n');
+}
+
+export function buildPlannerAiContext(
+  input: FinancialPlanInput,
+  result: FinancialPlanResult,
+  anonymize: boolean
+): string {
+  const who = anonymize ? 'KH dự kiến (đã ẩn danh)' : input.customerName || 'KH dự kiến';
+  return [
+    `Ngữ cảnh màn hình: 1. Dự kiến khoản vay & Tài chính trả nợ`,
+    `Khách hàng: ${who} | Mục đích: ${input.purpose} | Hình thức trả nợ: ${input.repaymentMethod}`,
+    `PHƯƠNG ÁN VAY:`,
+    `- Tổng nhu cầu vốn: ${formatVND(input.totalCapitalNeed)} | Số tiền vay: ${formatVND(input.loanAmount)} (${(result.loanRatio * 100).toFixed(1)}%)`,
+    `- Vốn đối ứng: ${formatVND(result.equityAmount)} (${(result.equityRatio * 100).toFixed(1)}%)${result.equityWarning ? ' [CẢNH BÁO < 25%]' : ''}`,
+    result.ltvRatio !== null ? `- Tỷ lệ vay / TSBD (LTV): ${(result.ltvRatio * 100).toFixed(1)}%` : '- LTV: Chưa nhập giá trị TSBD',
+    `- Kỳ hạn: ${input.termMonths} tháng | Ưu đãi: ${input.promoRate}%/năm (${input.promoMonths}T) | Sau ƯĐ: ${input.regularRate}%/năm`,
+    `- Trả hàng tháng trong ƯĐ: ${formatVND(result.forward.totalPaymentPromo)} (Gốc ${formatVND(result.forward.monthlyPrincipalPromo)} + Lãi ${formatVND(result.forward.monthlyInterestPromo)})`,
+    `- Trả hàng tháng sau ƯĐ: ${formatVND(result.forward.totalPaymentAfter)} (Gốc còn lại ${formatVND(result.forward.remainingAfterPromo)})`,
+    `NGUỒN THU & KHẢ NĂNG TRẢ NỢ:`,
+    `- Tổng thu nhập: ${formatVND(result.totalIncome)} | Nợ hiện có (CIC): ${formatVND(input.existingDebtPayment)}`,
+    `- Hệ số trả nợ: ${result.coverageRatioPromo.toFixed(2)}x | DTI trong ƯĐ: ${result.dtiPromo.toFixed(1)}% | DTI sau ƯĐ: ${result.dtiAfter.toFixed(1)}%`,
+    `- Còn lại cho sinh hoạt gia đình: Trong ƯĐ ${formatVND(result.remainingLivingPromo)} | Sau ƯĐ ${formatVND(result.remainingLivingAfter)}`,
+    `- Đánh giá hệ thống: ${result.assessment} (${result.assessmentReasons.join('; ')})`,
+  ].join('\n');
+}
+
+export async function askGemini(
+  apiKey: string,
+  model: string,
+  contextText: string,
+  userQuestion: string
+): Promise<string> {
+  const cleanKey = apiKey.trim();
+  if (!cleanKey) {
+    throw new Error('Chưa nhập Gemini API Key trong Cài đặt.');
+  }
+  const chosenModel = model.trim() || 'gemini-2.5-flash';
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    chosenModel
+  )}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+
+  const prompt = [
+    'Bạn là trợ lý nghiệp vụ tín dụng Ngân hàng Agribank. Hãy trả lời bằng tiếng Việt ngắn gọn, rõ ràng, thực tế, gạch đầu dòng dễ đọc trên điện thoại.',
+    '--- DỮ LIỆU NGỮ CẢNH ---',
+    contextText,
+    '--- CÂU HỎI CỦA CÁN BỘ TÍN DỤNG ---',
+    userQuestion,
+  ].join('\n\n');
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Gemini API lỗi (${res.status}): ${errText.slice(0, 160)}`);
+  }
+
+  const data = (await res.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  };
+  const answer = data.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+  if (!answer.trim()) {
+    throw new Error('Gemini không trả về nội dung.');
+  }
+  return answer.trim();
+}

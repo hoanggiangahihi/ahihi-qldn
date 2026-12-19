@@ -1,0 +1,914 @@
+import { useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  Calculator,
+  Copy,
+  Check,
+  Download,
+  Sparkles,
+  Plus,
+  Trash2,
+  Save,
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  RotateCcw,
+} from 'lucide-react';
+import {
+  createDefaultFinancialPlan,
+  type FinancialPlanInput,
+  type FinancialPlanResult,
+  type IncomeCategory,
+  type IncomeSource,
+  type LoanPurpose,
+  type RepaymentMethod,
+} from '../types/planner';
+import {
+  buildPlannerZaloText,
+  buildRepaymentSchedule,
+  calculateFinancialPlan,
+} from '../utils/loanCalculator';
+import { exportPlannerExcel } from '../utils/plannerExport';
+import { formatMillionOrBillion, formatVND } from '../utils/vn';
+
+interface LoanPlannerViewProps {
+  plan: FinancialPlanInput;
+  onChangePlan: (next: FinancialPlanInput) => void;
+  result: FinancialPlanResult;
+  savedPlans: FinancialPlanInput[];
+  onSaveCurrentPlan: () => Promise<void>;
+  onLoadPlan: (p: FinancialPlanInput) => void;
+  onDeletePlan: (id: string) => Promise<void>;
+  onBack: () => void;
+  onOpenAi: () => void;
+}
+
+type PlannerTab = 'PLAN' | 'INCOME' | 'DOCS';
+
+function MoneyInput({
+  label,
+  value,
+  onChange,
+  hint,
+}: {
+  label: string;
+  value: number;
+  onChange: (n: number) => void;
+  hint?: string;
+}) {
+  const formatted = value ? Math.round(value).toLocaleString('vi-VN') : '';
+  return (
+    <div>
+      <label className="block text-xs font-bold text-slate-600 mb-1">{label}</label>
+      <input
+        type="text"
+        inputMode="numeric"
+        value={formatted}
+        onChange={(e) => {
+          const digits = e.target.value.replace(/\D/g, '');
+          onChange(digits ? Number(digits) : 0);
+        }}
+        placeholder="0"
+        className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-base font-bold text-slate-900 tabular-nums focus:outline-none focus:border-[#8B1D3B]"
+      />
+      <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1 tabular-nums">
+        <span>{value > 0 ? `= ${formatMillionOrBillion(value)}` : '0 đ'}</span>
+        {hint && <span>{hint}</span>}
+      </div>
+    </div>
+  );
+}
+
+const DOC_PRESETS: Record<IncomeCategory, string[]> = {
+  LUONG: ['Hợp đồng lao động', 'Xác nhận lương', 'Sổ phụ TK thanh toán'],
+  KINH_DOANH: ['Giấy phép kinh doanh', 'Hóa đơn, hợp đồng …'],
+  KHAC: ['Hợp đồng cho thuê / Chứng từ thu nhập khác'],
+};
+
+export function LoanPlannerView({
+  plan,
+  onChangePlan,
+  result,
+  savedPlans,
+  onSaveCurrentPlan,
+  onLoadPlan,
+  onDeletePlan,
+  onBack,
+  onOpenAi,
+}: LoanPlannerViewProps) {
+  const [subTab, setSubTab] = useState<PlannerTab>('PLAN');
+  const [calcMode, setCalcMode] = useState<'FORWARD' | 'REVERSE'>('FORWARD');
+  const [showSchedule, setShowSchedule] = useState(false);
+  const [scheduleLimit, setScheduleLimit] = useState<number>(24);
+  const [copiedZalo, setCopiedZalo] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [toast, setToast] = useState('');
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 2600);
+  };
+
+  const scheduleRows = useMemo(
+    () => (showSchedule ? buildRepaymentSchedule(plan) : []),
+    [plan, showSchedule]
+  );
+
+  const updateField = <K extends keyof FinancialPlanInput>(key: K, val: FinancialPlanInput[K]) => {
+    onChangePlan({
+      ...plan,
+      [key]: val,
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
+  const handleCopyZalo = async () => {
+    const text = buildPlannerZaloText(plan, result);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedZalo(true);
+      setTimeout(() => setCopiedZalo(false), 1800);
+      showToast('Đã copy bảng tư vấn gửi Zalo.');
+    } catch {
+      showToast('Không thể copy tự động trên trình duyệt.');
+    }
+  };
+
+  const handleExport = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const fn = await exportPlannerExcel(plan, result);
+      showToast(`Đã xuất file: ${fn}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Lỗi xuất Excel.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const updateIncome = (id: string, patch: Partial<IncomeSource>) => {
+    updateField(
+      'incomeSources',
+      plan.incomeSources.map((s) => (s.id === id ? { ...s, ...patch } : s))
+    );
+  };
+
+  const toggleIncomeDoc = (id: string, doc: string) => {
+    const target = plan.incomeSources.find((s) => s.id === id);
+    if (!target) return;
+    const exists = target.docs.includes(doc);
+    updateIncome(id, {
+      docs: exists ? target.docs.filter((d) => d !== doc) : [...target.docs, doc],
+    });
+  };
+
+  const addIncomeSource = () => {
+    const newItem: IncomeSource = {
+      id: `inc_${Date.now()}`,
+      label: 'Nguồn thu nhập khác',
+      category: 'KHAC',
+      monthlyAmount: 0,
+      docs: [...DOC_PRESETS.KHAC],
+    };
+    updateField('incomeSources', [...plan.incomeSources, newItem]);
+  };
+
+  const removeIncomeSource = (id: string) => {
+    updateField(
+      'incomeSources',
+      plan.incomeSources.filter((s) => s.id !== id)
+    );
+  };
+
+  const handleSave = async () => {
+    await onSaveCurrentPlan();
+    showToast('Đã lưu phương án vào danh sách.');
+  };
+
+  const handleResetSample = () => {
+    onChangePlan(createDefaultFinancialPlan());
+    showToast('Đã nạp lại số liệu mẫu.');
+  };
+
+  const assessmentUI = {
+    GOOD: {
+      box: 'bg-emerald-50 border-emerald-300 text-emerald-950',
+      badge: 'bg-emerald-600 text-white',
+      label: 'ĐẢM BẢO TRẢ NỢ TỐT',
+    },
+    WARNING: {
+      box: 'bg-amber-50 border-amber-300 text-amber-950',
+      badge: 'bg-amber-500 text-white',
+      label: 'CẦN LƯU Ý / CÂN ĐỐI THÊM',
+    },
+    RISK: {
+      box: 'bg-red-50 border-red-300 text-red-950',
+      badge: 'bg-red-600 text-white',
+      label: 'KHÔNG ĐỦ NGUỒN / RỦI RO CAO',
+    },
+  }[result.assessment];
+
+  return (
+    <div className="min-h-screen bg-[#F6F7F9] flex flex-col safe-bottom">
+      {/* Header */}
+      <header className="sticky top-0 z-30 bg-[#8B1D3B] text-white px-3 md:px-5 py-3 safe-top shadow-md">
+        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-white/15 active:bg-white/25 text-xs md:text-sm font-bold"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">Trang chủ</span>
+            </button>
+            <h1 className="text-sm md:text-lg font-extrabold tracking-tight flex items-center gap-1.5">
+              <Calculator className="w-4 h-4 text-amber-300 hidden sm:inline" />
+              1. Dự kiến khoản vay
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleCopyZalo}
+              className="px-2.5 py-2 rounded-xl bg-white/15 active:bg-white/25 text-xs font-bold flex items-center gap-1"
+            >
+              {copiedZalo ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
+              <span>Zalo</span>
+            </button>
+            <button
+              type="button"
+              disabled={exporting}
+              onClick={handleExport}
+              className="px-2.5 py-2 rounded-xl bg-emerald-500 active:bg-emerald-600 text-white text-xs font-extrabold flex items-center gap-1 disabled:opacity-50"
+            >
+              <Download className="w-4 h-4" />
+              <span className="hidden sm:inline">{exporting ? 'Đang xuất...' : 'Xuất Excel'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenAi}
+              className="px-2.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>Hỏi AI</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {toast && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-lg">
+          {toast}
+        </div>
+      )}
+
+      {/* Sub-tabs (3 Trang) */}
+      <div className="bg-white border-b border-slate-200 px-3 md:px-5 py-2 sticky top-[56px] z-20">
+        <div className="max-w-5xl mx-auto grid grid-cols-3 gap-2">
+          {(
+            [
+              ['PLAN', '1. Phương án vay'],
+              ['INCOME', '2. Nguồn trả nợ'],
+              ['DOCS', `3. Hồ sơ & Lưu (${savedPlans.length})`],
+            ] as Array<[PlannerTab, string]>
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setSubTab(key)}
+              className={`py-2 px-2 rounded-xl text-xs md:text-sm font-bold transition-colors ${
+                subTab === key
+                  ? 'bg-[#8B1D3B] text-white'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3 md:px-5 py-4 space-y-4">
+        {/* TAB 1: PHƯƠNG ÁN VAY */}
+        {subTab === 'PLAN' && (
+          <>
+            {/* Thông tin chung */}
+            <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold uppercase text-slate-500">
+                  Thông tin phương án
+                </span>
+                <button
+                  type="button"
+                  onClick={handleResetSample}
+                  className="text-xs font-semibold text-slate-500 hover:text-[#8B1D3B] flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Mẫu chuẩn
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    Tên khách hàng dự kiến
+                  </label>
+                  <input
+                    type="text"
+                    value={plan.customerName}
+                    onChange={(e) => updateField('customerName', e.target.value)}
+                    placeholder="Ví dụ: Anh Nguyễn Văn A..."
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-base"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    Hình thức trả nợ
+                  </label>
+                  <select
+                    value={plan.repaymentMethod}
+                    onChange={(e) =>
+                      updateField('repaymentMethod', e.target.value as RepaymentMethod)
+                    }
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-base font-semibold"
+                  >
+                    <option value="REDUCING_AGRI">Gốc chia đều (Dư nợ giảm dần Agribank)</option>
+                    <option value="ANNUITY">Trả góp đều hàng tháng (Niên kim)</option>
+                    <option value="INTEREST_ONLY">Lãi hàng tháng, Gốc cuối kỳ (Ngắn hạn)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1.5">
+                  Mục đích vay vốn
+                </label>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                  {(
+                    [
+                      ['MUA_BDS', 'Mua BĐS'],
+                      ['XAY_SUA_NHA', 'Xây / Sửa nhà'],
+                      ['SXKD', 'SXKD / Hộ KD'],
+                      ['TIEU_DUNG_OTO', 'Tiêu dùng / Ô tô'],
+                    ] as Array<[LoanPurpose, string]>
+                  ).map(([val, lbl]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => updateField('purpose', val)}
+                      className={`py-2 px-3 rounded-xl text-xs font-bold border ${
+                        plan.purpose === val
+                          ? 'bg-[#8B1D3B] border-[#8B1D3B] text-white'
+                          : 'bg-slate-50 border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* Số tiền & Vốn đối ứng */}
+            <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <MoneyInput
+                  label="Tổng nhu cầu vốn"
+                  value={plan.totalCapitalNeed}
+                  onChange={(n) => updateField('totalCapitalNeed', n)}
+                />
+                <MoneyInput
+                  label="Số tiền dự kiến vay"
+                  value={plan.loanAmount}
+                  onChange={(n) => updateField('loanAmount', n)}
+                  hint={`Tỷ lệ vay: ${(result.loanRatio * 100).toFixed(1)}%`}
+                />
+              </div>
+
+              <div
+                className={`p-3 rounded-2xl border flex items-center justify-between gap-2 ${
+                  result.equityWarning
+                    ? 'bg-red-50 border-red-300 text-red-900'
+                    : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                }`}
+              >
+                <div>
+                  <div className="text-xs font-bold">
+                    Vốn đối ứng: {formatVND(result.equityAmount)} (
+                    {(result.equityRatio * 100).toFixed(1)}%)
+                  </div>
+                  {result.equityWarning && (
+                    <div className="text-xs font-semibold text-red-700 flex items-center gap-1 mt-0.5">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      Cảnh báo: Tỷ lệ vốn đối ứng đang dưới 25% nhu cầu vốn!
+                    </div>
+                  )}
+                </div>
+                {result.ltvRatio !== null && (
+                  <span className="px-2.5 py-1 rounded-lg bg-white text-xs font-extrabold border border-slate-200 tabular-nums">
+                    LTV: {(result.ltvRatio * 100).toFixed(0)}%
+                  </span>
+                )}
+              </div>
+
+              {/* Lãi suất & Thời gian */}
+              <div className="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    LS ưu đãi (%/năm)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={plan.promoRate}
+                    onChange={(e) => updateField('promoRate', Number(e.target.value) || 0)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-base font-bold tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    Số tháng ƯĐ
+                  </label>
+                  <input
+                    type="number"
+                    value={plan.promoMonths}
+                    onChange={(e) => updateField('promoMonths', Number(e.target.value) || 0)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-base font-bold tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    LS thường (%/năm)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={plan.regularRate}
+                    onChange={(e) => updateField('regularRate', Number(e.target.value) || 0)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-base font-bold tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto">
+                <span className="text-[11px] font-bold text-slate-500 shrink-0">Nhanh ƯĐ:</span>
+                {[6, 12, 18, 24].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => updateField('promoMonths', m)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
+                      plan.promoMonths === m
+                        ? 'bg-[#8B1D3B] text-white'
+                        : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {m} tháng
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* 2 chế độ tính: Xuôi vs Ngược */}
+            <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setCalcMode('FORWARD')}
+                  className={`py-2 px-3 rounded-lg text-xs font-bold ${
+                    calcMode === 'FORWARD' ? 'bg-white text-[#8B1D3B] shadow-sm' : 'text-slate-600'
+                  }`}
+                >
+                  Tính theo Thời gian vay
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCalcMode('REVERSE')}
+                  className={`py-2 px-3 rounded-lg text-xs font-bold ${
+                    calcMode === 'REVERSE' ? 'bg-white text-[#8B1D3B] shadow-sm' : 'text-slate-600'
+                  }`}
+                >
+                  Tính theo Khả năng trả/tháng
+                </button>
+              </div>
+
+              {calcMode === 'FORWARD' ? (
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-bold text-slate-600">
+                        Thời gian vay (tháng)
+                      </label>
+                      <span className="text-xs font-bold text-[#8B1D3B] tabular-nums">
+                        {(plan.termMonths / 12).toFixed(1)} năm
+                      </span>
+                    </div>
+                    <input
+                      type="number"
+                      min={1}
+                      value={plan.termMonths}
+                      onChange={(e) =>
+                        updateField('termMonths', Math.max(1, Number(e.target.value) || 1))
+                      }
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-base font-bold tabular-nums"
+                    />
+                    <div className="flex items-center gap-1.5 mt-2 overflow-x-auto">
+                      {[12, 60, 120, 180, 240, 300].map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => updateField('termMonths', m)}
+                          className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold ${
+                            plan.termMonths === m
+                              ? 'bg-[#8B1D3B] text-white'
+                              : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          {m < 24 ? `${m}T` : `${m / 12} năm`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Kết quả trong & sau ưu đãi */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                    <div className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-1.5 tabular-nums">
+                      <div className="text-xs font-extrabold uppercase text-[#8B1D3B]">
+                        Trong thời gian ưu đãi ({plan.promoMonths}T đầu)
+                      </div>
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-600">Gốc trả / tháng:</span>
+                        <span className="font-bold">{formatVND(result.forward.monthlyPrincipalPromo)}</span>
+                      </div>
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-600">Lãi tháng đầu:</span>
+                        <span className="font-bold">{formatVND(result.forward.monthlyInterestPromo)}</span>
+                      </div>
+                      <div className="flex justify-between text-sm font-extrabold text-[#8B1D3B] pt-1 border-t border-rose-200">
+                        <span>Tổng gốc + lãi:</span>
+                        <span>{formatVND(result.forward.totalPaymentPromo)}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Gốc kỳ cuối: {formatVND(result.forward.lastMonthPrincipal)}
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 tabular-nums">
+                      <div className="text-xs font-extrabold uppercase text-slate-700">
+                        Sau thời gian ưu đãi ({plan.regularRate}%/năm)
+                      </div>
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-600">Gốc còn lại sau ƯĐ:</span>
+                        <span className="font-bold">{formatVND(result.forward.remainingAfterPromo)}</span>
+                      </div>
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-600">Gốc / tháng:</span>
+                        <span className="font-bold">{formatVND(result.forward.monthlyPrincipalAfter)}</span>
+                      </div>
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-600">Lãi tháng đầu sau ƯĐ:</span>
+                        <span className="font-bold">{formatVND(result.forward.monthlyInterestAfter)}</span>
+                      </div>
+                      <div className="flex justify-between text-sm font-extrabold text-slate-900 pt-1 border-t border-slate-200">
+                        <span>Tổng gốc + lãi:</span>
+                        <span>{formatVND(result.forward.totalPaymentAfter)}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <MoneyInput
+                    label="Số tiền tối đa khách trả được / tháng"
+                    value={plan.targetMonthlyPayment}
+                    onChange={(n) => updateField('targetMonthlyPayment', n)}
+                    hint={`Lãi tháng đầu ƯĐ: ${formatVND(result.reverse.monthlyInterestPromo)}`}
+                  />
+
+                  {!result.reverse.feasible ? (
+                    <div className="p-3.5 rounded-2xl bg-red-50 border border-red-300 text-red-900 space-y-1.5 text-xs">
+                      <div className="font-extrabold flex items-center gap-1.5 text-red-700">
+                        <AlertTriangle className="w-4 h-4" />
+                        Chưa đủ trả tiền lãi tháng đầu ({formatVND(result.reverse.monthlyInterestPromo)})!
+                      </div>
+                      <div>
+                        Còn thiếu ít nhất <b>{formatVND(result.reverse.shortfall + 10_000)}/tháng</b>{' '}
+                        mới bắt đầu trả được gốc.
+                      </div>
+                      <div>
+                        Gợi ý mức vay tối đa với mức trả này (kỳ hạn {plan.termMonths} tháng):{' '}
+                        <b className="text-[#8B1D3B]">{formatVND(result.reverse.suggestedMaxLoan)}</b>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5 text-xs tabular-nums">
+                      <div className="text-sm font-extrabold text-emerald-900">
+                        Thời gian vay dự kiến: {result.reverse.estimatedMonths} tháng (~{' '}
+                        {result.reverse.estimatedYears} năm)
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Gốc trả được / tháng:</span>
+                        <b>{formatVND(result.reverse.monthlyPrincipal)}</b>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Gốc còn lại sau ưu đãi:</span>
+                        <b>{formatVND(result.reverse.remainingAfterPromo)}</b>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Tổng gốc + lãi sau ưu đãi:</span>
+                        <b>{formatVND(result.reverse.totalPaymentAfter)}</b>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Toggle Lịch trả nợ */}
+              <button
+                type="button"
+                onClick={() => setShowSchedule((v) => !v)}
+                className="w-full py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5"
+              >
+                {showSchedule ? 'Ẩn bảng lịch trả nợ' : 'Xem bảng lịch trả nợ chi tiết từng tháng'}
+                {showSchedule ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </button>
+
+              {showSchedule && (
+                <div className="space-y-2">
+                  <div className="overflow-x-auto rounded-xl border border-slate-200">
+                    <table className="w-full text-xs text-right border-collapse tabular-nums">
+                      <thead>
+                        <tr className="bg-slate-100 text-slate-700">
+                          <th className="py-2 px-2 text-center">Kỳ</th>
+                          <th className="py-2 px-2">Gốc</th>
+                          <th className="py-2 px-2">Lãi</th>
+                          <th className="py-2 px-2">Tổng trả</th>
+                          <th className="py-2 px-2">Dư nợ cuối</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {scheduleRows.slice(0, scheduleLimit).map((r) => (
+                          <tr key={r.month} className={r.isPromo ? 'bg-rose-50/30' : ''}>
+                            <td className="py-1.5 px-2 text-center font-bold">
+                              {r.month} {r.isPromo ? '★' : ''}
+                            </td>
+                            <td className="py-1.5 px-2">{r.principal.toLocaleString('vi-VN')}</td>
+                            <td className="py-1.5 px-2">{r.interest.toLocaleString('vi-VN')}</td>
+                            <td className="py-1.5 px-2 font-bold text-[#8B1D3B]">
+                              {r.totalPayment.toLocaleString('vi-VN')}
+                            </td>
+                            <td className="py-1.5 px-2 text-slate-500">
+                              {r.closingBalance.toLocaleString('vi-VN')}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {scheduleLimit < scheduleRows.length && (
+                    <button
+                      type="button"
+                      onClick={() => setScheduleLimit(scheduleRows.length)}
+                      className="w-full py-2 text-xs font-bold text-[#8B1D3B] underline"
+                    >
+                      Xem đủ toàn bộ {scheduleRows.length} kỳ
+                    </button>
+                  )}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+
+        {/* TAB 2: NGUỒN TRẢ NỢ & CHI PHÍ SINH HOẠT */}
+        {subTab === 'INCOME' && (
+          <div className="space-y-4">
+            {/* Kết luận khả năng trả nợ */}
+            <section className={`rounded-2xl border p-4 shadow-sm space-y-2 ${assessmentUI.box}`}>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className={`px-2.5 py-1 rounded-lg text-xs font-extrabold ${assessmentUI.badge}`}>
+                  {assessmentUI.label}
+                </span>
+                <span className="text-xs font-bold tabular-nums">
+                  Hệ số trả nợ: <b>{result.coverageRatioPromo.toFixed(2)}x</b> • DTI sau ƯĐ:{' '}
+                  <b>{result.dtiAfter.toFixed(1)}%</b>
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-1 tabular-nums">
+                <div className="bg-white/80 rounded-xl p-2.5 border border-black/10">
+                  <div className="text-[11px] text-slate-600">Còn lại sinh hoạt (Trong ƯĐ)</div>
+                  <div
+                    className={`text-base font-extrabold ${
+                      result.remainingLivingPromo < 0 ? 'text-red-700' : 'text-slate-900'
+                    }`}
+                  >
+                    {formatVND(result.remainingLivingPromo)}
+                  </div>
+                </div>
+                <div className="bg-white/80 rounded-xl p-2.5 border border-black/10">
+                  <div className="text-[11px] text-slate-600">Còn lại sinh hoạt (Sau ƯĐ)</div>
+                  <div
+                    className={`text-base font-extrabold ${
+                      result.remainingLivingAfter < 0 ? 'text-red-700' : 'text-slate-900'
+                    }`}
+                  >
+                    {formatVND(result.remainingLivingAfter)}
+                  </div>
+                </div>
+              </div>
+
+              <ul className="text-xs space-y-1 pt-1">
+                {result.assessmentReasons.map((r, i) => (
+                  <li key={i} className="flex items-start gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>{r}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            {/* Các nguồn thu nhập */}
+            <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-extrabold text-slate-900">
+                  Nguồn thu nhập hàng tháng ({formatVND(result.totalIncome)})
+                </h2>
+                <button
+                  type="button"
+                  onClick={addIncomeSource}
+                  className="px-2.5 py-1.5 rounded-xl bg-rose-50 text-[#8B1D3B] text-xs font-bold flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Thêm nguồn
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {plan.incomeSources.map((src) => (
+                  <div
+                    key={src.id}
+                    className="p-3 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2.5"
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={src.label}
+                        onChange={(e) => updateIncome(src.id, { label: e.target.value })}
+                        className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-sm font-bold"
+                      />
+                      {plan.incomeSources.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeIncomeSource(src.id)}
+                          className="p-2 rounded-xl text-slate-400 hover:text-red-600"
+                          aria-label="Xóa nguồn thu"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+
+                    <MoneyInput
+                      label="Số tiền thu nhập / tháng"
+                      value={src.monthlyAmount}
+                      onChange={(n) => updateIncome(src.id, { monthlyAmount: n })}
+                    />
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {DOC_PRESETS[src.category].map((doc) => {
+                        const checked = src.docs.includes(doc);
+                        return (
+                          <button
+                            key={doc}
+                            type="button"
+                            onClick={() => toggleIncomeDoc(src.id, doc)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                              checked
+                                ? 'bg-emerald-600 border-emerald-600 text-white'
+                                : 'bg-white border-slate-300 text-slate-600'
+                            }`}
+                          >
+                            {checked ? '✓ ' : '+ '}
+                            {doc}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Nợ hiện có & TSBD */}
+            <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm grid grid-cols-1 md:grid-cols-2 gap-3">
+              <MoneyInput
+                label="Chi phí trả nợ gốc + lãi các khoản vay hiện có (CIC)"
+                value={plan.existingDebtPayment}
+                onChange={(n) => updateField('existingDebtPayment', n)}
+                hint={`Thu nhập - Nợ cũ = ${formatMillionOrBillion(result.netIncomeAfterExistingDebt)}`}
+              />
+              <MoneyInput
+                label="Giá trị TSBD dự kiến (tùy chọn để tính LTV)"
+                value={plan.collateralValue}
+                onChange={(n) => updateField('collateralValue', n)}
+                hint={
+                  result.ltvRatio !== null
+                    ? `Tỷ lệ vay / TSBD = ${(result.ltvRatio * 100).toFixed(1)}%`
+                    : undefined
+                }
+              />
+            </section>
+          </div>
+        )}
+
+        {/* TAB 3: YÊU CẦU HỒ SƠ & LƯU PHƯƠNG ÁN */}
+        {subTab === 'DOCS' && (
+          <div className="space-y-4">
+            <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold text-slate-900">
+                  Yêu cầu hồ sơ dự kiến (tự sinh theo phương án)
+                </h2>
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  className="px-3.5 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold flex items-center gap-1.5"
+                >
+                  <Save className="w-4 h-4" />
+                  Lưu phương án này
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {result.documents.map((grp) => (
+                  <div key={grp.title} className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                    <div className="text-xs font-extrabold text-[#8B1D3B] mb-1.5">{grp.title}</div>
+                    <ul className="text-xs text-slate-700 space-y-1 list-disc pl-4">
+                      {grp.items.map((it, idx) => (
+                        <li key={idx}>{it}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Danh sách phương án đã lưu */}
+            <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <h2 className="text-sm font-extrabold text-slate-900">
+                Phương án đã lưu trên máy ({savedPlans.length})
+              </h2>
+              {savedPlans.length === 0 ? (
+                <div className="text-xs text-slate-500 py-4 text-center">
+                  Chưa có phương án nào được lưu. Bấm "Lưu phương án này" ở trên để lưu nhanh.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {savedPlans.map((p) => {
+                    const quickRes = calculateFinancialPlan(p);
+                    return (
+                      <div
+                        key={p.id}
+                        className="p-3 rounded-2xl border border-slate-200 flex items-center justify-between gap-2"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onLoadPlan(p);
+                            setSubTab('PLAN');
+                          }}
+                          className="flex-1 text-left"
+                        >
+                          <div className="font-bold text-sm text-slate-900">
+                            {p.customerName || 'Khách hàng chưa đặt tên'}
+                          </div>
+                          <div className="text-xs text-slate-600 tabular-nums">
+                            Vay {formatMillionOrBillion(p.loanAmount)} • {p.termMonths}T • Trả ƯĐ{' '}
+                            {formatVND(quickRes.forward.totalPaymentPromo)}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeletePlan(p.id)}
+                          className="p-2 text-slate-400 hover:text-red-600"
+                          aria-label="Xóa phương án"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,248 @@
+import * as XLSX from 'xlsx';
+import type { CustomerType, LnmaRecord, LoanRecord } from '../types/loan';
+import { excelSerialToISO } from './vn';
+
+export type DetectedReportType = 'SK_DN' | 'GOC_DEN_HAN' | 'LAI_DEN_HAN' | 'SK_TSBD' | 'UNKNOWN';
+
+export interface ParsedWorkbookResult {
+  fileName: string;
+  reportType: DetectedReportType;
+  loans: LoanRecord[];
+  lnmaRecords: LnmaRecord[];
+}
+
+function toNum(v: unknown): number {
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  if (typeof v === 'string') {
+    const cleaned = v.replace(/,/g, '').trim();
+    const n = Number(cleaned);
+    return Number.isFinite(n) ? n : 0;
+  }
+  return 0;
+}
+
+function toStr(v: unknown): string {
+  if (v === null || v === undefined) return '';
+  return String(v).trim();
+}
+
+function parseDebtGroup(label: string): number {
+  const m = label.match(/(\d)/);
+  if (m) {
+    const g = Number(m[1]);
+    if (g >= 1 && g <= 5) return g;
+  }
+  return 1;
+}
+
+function parseCustomerType(custtpcd: string, custtpnm: string): CustomerType {
+  if (custtpcd === '100' || custtpnm.toLowerCase() === 'cá nhân') {
+    return 'CA_NHAN';
+  }
+  return 'TO_CHUC';
+}
+
+export function detectReportType(headers: string[]): DetectedReportType {
+  const set = new Set(headers.map((h) => h.trim()));
+  if (set.has('dsbsseq') && set.has('apprseq') && set.has('AQCCDFIN')) {
+    return 'SK_DN';
+  }
+  if (set.has('matadmtpcd') && set.has('aplno') && set.has('matdt')) {
+    return 'GOC_DEN_HAN'; // Sẽ phân biệt Gốc vs Lãi ở nội dung cột matadmtpcd
+  }
+  if (set.has('clno') && set.has('aprdt') && set.has('cltpcdnm')) {
+    return 'SK_TSBD';
+  }
+  return 'UNKNOWN';
+}
+
+/**
+ * Tự động phát hiện cột chứa CIF 13 số (do IPCAS đảo tiêu đề cột A brcd và cột B custseq).
+ */
+function resolveCifAndBranchIndices(
+  rows: unknown[][],
+  idxBrcd: number,
+  idxCustseq: number
+): { cifIdx: number; branchIdx: number } {
+  const sampleLimit = Math.min(rows.length, 25);
+  let brcd13 = 0;
+  let custseq13 = 0;
+
+  for (let r = 1; r < sampleLimit; r++) {
+    const row = rows[r] || [];
+    const vb = toStr(row[idxBrcd]);
+    const vc = toStr(row[idxCustseq]);
+    if (/^\d{13}$/.test(vb)) brcd13++;
+    if (/^\d{13}$/.test(vc)) custseq13++;
+  }
+
+  if (brcd13 >= custseq13) {
+    return { cifIdx: idxBrcd, branchIdx: idxCustseq };
+  }
+  return { cifIdx: idxCustseq, branchIdx: idxBrcd };
+}
+
+export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWorkbookResult {
+  const wb = XLSX.read(buffer, { type: 'array', cellDates: false });
+  const firstSheetName = wb.SheetNames[0];
+  if (!firstSheetName) {
+    return { fileName, reportType: 'UNKNOWN', loans: [], lnmaRecords: [] };
+  }
+
+  const sheet = wb.Sheets[firstSheetName];
+  const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '' });
+  if (rows.length < 2) {
+    return { fileName, reportType: 'UNKNOWN', loans: [], lnmaRecords: [] };
+  }
+
+  const headers = (rows[0] || []).map((h) => toStr(h));
+  const reportType = detectReportType(headers);
+  const colMap = new Map<string, number>();
+  headers.forEach((h, i) => {
+    if (h && !colMap.has(h)) colMap.set(h, i);
+  });
+  const col = (name: string): number => colMap.get(name) ?? -1;
+
+  if (reportType === 'SK_DN') {
+    const idxBrcd = col('brcd');
+    const idxCustseq = col('custseq');
+    const { cifIdx, branchIdx } = resolveCifAndBranchIndices(rows, idxBrcd, idxCustseq);
+
+    const iCustnm = col('custnm');
+    const iApprseq = col('apprseq');
+    const iApprdt = col('apprdt');
+    const iApprmatdt = col('apprmatdt');
+    const iDsbsseq = col('dsbsseq');
+    const iDsbsdt = col('dsbsdt');
+    const iDsbsmatdt = col('dsbsmatdt');
+    const iSprd = col('sprd');
+    const iDsbsbal = col('dsbsbal');
+    const iCusttpcd = col('custtpcd');
+    const iCusttpnm = col('custtpnm');
+    const iOfcnm = col('ofcnm');
+    const iPstintamt = col('pstintamt');
+    const iLntpcd = col('lntpcd');
+    const iNextPrin = col('nxtrpmtschddt');
+    const iNextInt = col('nxtintschddt');
+    const iAqc = col('AQCCDFIN');
+    const iCreditType = col('credittype');
+    const iOfficerUser = col('Officeruser');
+
+    const loans: LoanRecord[] = [];
+    for (let r = 1; r < rows.length; r++) {
+      const row = rows[r];
+      if (!row || row.length === 0) continue;
+      const ldsNo = toStr(row[iDsbsseq]);
+      const lavNo = toStr(row[iApprseq]);
+      const cif = toStr(row[cifIdx]);
+      if (!ldsNo && !lavNo && !cif) continue;
+
+      const custtpcd = toStr(row[iCusttpcd]);
+      const custtpnm = toStr(row[iCusttpnm]);
+      const debtGroupLabel = toStr(row[iAqc]) || 'Nhóm 1';
+      const debtGroup = parseDebtGroup(debtGroupLabel);
+
+      loans.push({
+        cif,
+        branchCode: toStr(row[branchIdx]) || cif.slice(0, 4),
+        customerName: toStr(row[iCustnm]),
+        customerType: parseCustomerType(custtpcd, custtpnm),
+        customerTypeName: custtpnm || (custtpcd === '100' ? 'Cá nhân' : 'Tổ chức'),
+        lavNo,
+        lavDate: excelSerialToISO(row[iApprdt]),
+        lavMaturityDate: excelSerialToISO(row[iApprmatdt]),
+        ldsNo,
+        ldsDate: excelSerialToISO(row[iDsbsdt]),
+        ldsMaturityDate: excelSerialToISO(row[iDsbsmatdt]),
+        interestRate: toNum(row[iSprd]),
+        balance: toNum(row[iDsbsbal]),
+        overdueInterest: toNum(row[iPstintamt]),
+        loanType: toStr(row[iLntpcd]),
+        nextPrincipalDate: excelSerialToISO(row[iNextPrin]),
+        nextInterestDate: excelSerialToISO(row[iNextInt]),
+        debtGroup,
+        debtGroupLabel,
+        isBadDebt: debtGroup >= 3,
+        officerCode: toStr(row[iOfficerUser]),
+        officerName: toStr(row[iOfcnm]),
+        creditType: toStr(row[iCreditType]),
+      });
+    }
+
+    return { fileName, reportType: 'SK_DN', loans, lnmaRecords: [] };
+  }
+
+  if (reportType === 'GOC_DEN_HAN') {
+    const iMatdt = col('matdt');
+    const iCustseqno = col('custseqno');
+    const iCustnm = col('custnm');
+    const iMatadmtpcd = col('matadmtpcd');
+    const iAmt = col('amt');
+    const iAplno = col('aplno');
+    const iCellno = col('cellno');
+    const iTelno = col('telno');
+    const iLnofcnm = col('lnofcnm');
+
+    const firstKind = toStr(rows[1]?.[iMatadmtpcd]).toLowerCase();
+    const isLai = firstKind.includes('lãi') || firstKind.includes('interest');
+    const detectedType: DetectedReportType = isLai ? 'LAI_DEN_HAN' : 'GOC_DEN_HAN';
+
+    const lnmaRecords: LnmaRecord[] = [];
+    for (let r = 1; r < rows.length; r++) {
+      const row = rows[r];
+      if (!row || row.length === 0) continue;
+      const aplno = toStr(row[iAplno]);
+      if (!aplno) continue;
+
+      const kindStr = toStr(row[iMatadmtpcd]).toLowerCase();
+      const recType: 'GOC' | 'LAI' =
+        kindStr.includes('lãi') || kindStr.includes('interest') ? 'LAI' : 'GOC';
+
+      lnmaRecords.push({
+        aplno,
+        cif: toStr(row[iCustseqno]),
+        customerName: toStr(row[iCustnm]),
+        matdt: excelSerialToISO(row[iMatdt]),
+        amt: toNum(row[iAmt]),
+        phone: toStr(row[iCellno]) || toStr(row[iTelno]),
+        type: recType,
+        officerName: toStr(row[iLnofcnm]),
+      });
+    }
+
+    return { fileName, reportType: detectedType, loans: [], lnmaRecords };
+  }
+
+  return { fileName, reportType, loans: [], lnmaRecords: [] };
+}
+
+/**
+ * Ghép thêm SĐT & số tiền gốc/lãi dự thu từ các file lnma01 vào danh sách SK DN.
+ */
+export function mergeLoansWithLnma(loans: LoanRecord[], lnmaRecords: LnmaRecord[]): LoanRecord[] {
+  if (!lnmaRecords.length) return loans;
+
+  const phoneByLds = new Map<string, string>();
+  const phoneByCif = new Map<string, string>();
+  const gocByLds = new Map<string, number>();
+  const laiByLds = new Map<string, number>();
+
+  for (const rec of lnmaRecords) {
+    if (rec.phone) {
+      if (!phoneByLds.has(rec.aplno)) phoneByLds.set(rec.aplno, rec.phone);
+      if (rec.cif && !phoneByCif.has(rec.cif)) phoneByCif.set(rec.cif, rec.phone);
+    }
+    if (rec.type === 'GOC' && rec.amt > 0) {
+      gocByLds.set(rec.aplno, (gocByLds.get(rec.aplno) || 0) + rec.amt);
+    } else if (rec.type === 'LAI' && rec.amt > 0) {
+      laiByLds.set(rec.aplno, (laiByLds.get(rec.aplno) || 0) + rec.amt);
+    }
+  }
+
+  return loans.map((loan) => ({
+    ...loan,
+    phone: loan.phone || phoneByLds.get(loan.ldsNo) || phoneByCif.get(loan.cif) || undefined,
+    duePrincipalAmt: gocByLds.get(loan.ldsNo) ?? loan.duePrincipalAmt,
+    dueInterestAmt: laiByLds.get(loan.ldsNo) ?? loan.dueInterestAmt,
+  }));
+}
