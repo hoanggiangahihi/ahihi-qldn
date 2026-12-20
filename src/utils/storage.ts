@@ -14,6 +14,7 @@ import {
   type PostLoanState,
 } from '../types/postLoan';
 import type { WorkspaceData } from '../types/workflow';
+import { createDefaultDepositRateConfig, createDefaultFtpConfig } from './ratesEngine';
 import { createDefaultPromoPackages, migratePromoPackages } from './workflowEngine';
 
 const KEYS = {
@@ -114,18 +115,26 @@ export async function loadWorkspaceLocal(todayISO: string): Promise<WorkspaceDat
 
   const quickNotes = stored?.quickNotes || [];
   const loanCases = stored?.loanCases || [];
+  const depositRates = stored?.depositRates || createDefaultDepositRateConfig();
+  const ftpConfig = stored?.ftpConfig || createDefaultFtpConfig();
 
   if (!stored?.promoPackages || stored.promoPackages.length === 0) {
     const promoPackages = createDefaultPromoPackages(todayISO);
     if (!migratedV2) {
       await set(KEYS.PROMO_SEED_VERSION, true);
     }
-    return { promoPackages, quickNotes, loanCases };
+    return { promoPackages, quickNotes, loanCases, depositRates, ftpConfig };
   }
 
   if (!migratedV2) {
     const { packages, changed } = migratePromoPackages(stored.promoPackages);
-    const nextWs: WorkspaceData = { promoPackages: packages, quickNotes, loanCases };
+    const nextWs: WorkspaceData = {
+      promoPackages: packages,
+      quickNotes,
+      loanCases,
+      depositRates,
+      ftpConfig,
+    };
     if (changed) {
       await saveWorkspaceLocal(nextWs);
     }
@@ -137,6 +146,8 @@ export async function loadWorkspaceLocal(todayISO: string): Promise<WorkspaceDat
     promoPackages: stored.promoPackages,
     quickNotes,
     loanCases,
+    depositRates,
+    ftpConfig,
   };
 }
 

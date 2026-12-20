@@ -1,22 +1,25 @@
-import type { PortfolioKpi, Table1Row, Table2Row } from '../types/loan';
+import type { PortfolioBreakdown, PortfolioKpi, Table1Row, Table2Row } from '../types/loan';
 import type { FinancialPlanInput, FinancialPlanResult } from '../types/planner';
 import type { PostLoanState } from '../types/postLoan';
+import type { DepositRateConfig, FtpConfig } from '../types/rates';
 import type { LoanCase, PromoPackage, QuickNote } from '../types/workflow';
+import { getBenchmark12MDepositRate } from './ratesEngine';
 import { computeCaseProgress, PROMO_GROUP_LABELS } from './workflowEngine';
 import type { Check30Item, PostLoanSummary, RevaluationItem } from './postLoanEngine';
-import { formatDateVN, formatVND } from './vn';
+import { formatBillionVN, formatDateVN, formatPercentVN, formatVND } from './vn';
 
 export interface AiContextOptions {
   tabName: string;
   kpi: PortfolioKpi;
   table1Rows: Table1Row[];
   table2Rows: Table2Row[];
+  breakdown?: PortfolioBreakdown;
   anonymize: boolean;
   todayISO: string;
 }
 
 export function buildAiContextSummary(opts: AiContextOptions): string {
-  const { tabName, kpi, table1Rows, table2Rows, anonymize, todayISO } = opts;
+  const { tabName, kpi, table1Rows, table2Rows, breakdown, anonymize, todayISO } = opts;
 
   const cifAlias = new Map<string, string>();
   let seq = 1;
@@ -49,6 +52,43 @@ export function buildAiContextSummary(opts: AiContextOptions): string {
     return `${idx + 1}. [${st}] Hết hạn: ${formatDateVN(lav.lavMaturityDate)} | ${who} | ${lav.loanType} (${lav.ldsCount} LDS) | Dư nợ: ${formatVND(lav.totalBalance)}`;
   });
 
+  const breakdownLines: string[] = [];
+  if (breakdown) {
+    breakdownLines.push('');
+    breakdownLines.push('CƠ CẤU NHÓM NỢ:');
+    if (breakdown.debtGroups.length === 0) {
+      breakdownLines.push('- (Chưa có dữ liệu)');
+    } else {
+      for (const g of breakdown.debtGroups) {
+        breakdownLines.push(
+          `- ${g.label}: ${formatBillionVN(g.balance)} / tỷ lệ ${formatPercentVN(g.ratio)} (${g.ldsCount} LDS)`
+        );
+      }
+    }
+
+    breakdownLines.push('');
+    breakdownLines.push('DƯ NỢ THEO THỜI HẠN:');
+    for (const t of breakdown.terms) {
+      breakdownLines.push(
+        `- ${t.label}: ${formatBillionVN(t.balance)} / tỷ lệ ${formatPercentVN(t.ratio)} (${t.ldsCount} LDS)`
+      );
+    }
+
+    breakdownLines.push('');
+    breakdownLines.push('DƯ NỢ THEO MÃ NGÀNH KINH TẾ (TT 15/2023/TT-NHNN):');
+    if (breakdown.totalLdss > 0 && !breakdown.hasSectorData) {
+      breakdownLines.push('- (Dữ liệu cache cũ chưa có cột mã ngành; cần nạp lại SK DN hoặc Đồng bộ Drive)');
+    } else if (breakdown.sectors.length === 0) {
+      breakdownLines.push('- (Chưa có dữ liệu)');
+    } else {
+      for (const s of breakdown.sectors) {
+        breakdownLines.push(
+          `- ${s.label}: ${s.customerCount} KH | ${s.ldsCount} LDS | Dư nợ ${formatBillionVN(s.balance)} (${formatPercentVN(s.ratio)}) | N2: ${formatBillionVN(s.group2Balance)} | NX 3-5: ${formatBillionVN(s.badDebtBalance)} | LS BQ: ${formatPercentVN(s.weightedAvgRate)}`
+        );
+      }
+    }
+  }
+
   return [
     `Ngữ cảnh màn hình: ${tabName} | Ngày hôm nay: ${formatDateVN(todayISO)}`,
     `Chế độ ẩn danh PII: ${anonymize ? 'ĐANG BẬT (đã thay tên thật & CIF)' : 'ĐANG TẮT'}`,
@@ -58,6 +98,7 @@ export function buildAiContextSummary(opts: AiContextOptions): string {
     `- Tổng dư nợ: ${formatVND(kpi.totalBalance)} | Nợ xấu (Nhóm 3-5): ${kpi.badDebtLdss} LDS (${formatVND(kpi.badDebtBalance)}, tỷ lệ ${kpi.badDebtRatio.toFixed(2)}%)`,
     `- Bảng 1 (LDS đến hạn <= cuối tháng này): ${table1Rows.length} món (Quá hạn: ${kpi.overdueLdss}, Trong tháng: ${kpi.thisMonthLdss})`,
     `- Bảng 2 (LAV quá hạn/sắp hết hạn): ${table2Rows.length} LAV`,
+    ...breakdownLines,
     '',
     `TOP LDS CẦN XỬ LÝ (tối đa 15 dòng đầu):`,
     ...(topLds.length ? topLds : ['(Không có)']),
@@ -142,7 +183,12 @@ export function buildPostLoanAiContext(
   ].join('\n');
 }
 
-export function buildPromoAiContext(packages: PromoPackage[], todayISO: string): string {
+export function buildPromoAiContext(
+  packages: PromoPackage[],
+  todayISO: string,
+  depositRates?: DepositRateConfig,
+  ftpConfig?: FtpConfig
+): string {
   const lines = packages.map((p, idx) => {
     const groupLabel = PROMO_GROUP_LABELS[p.group] || p.group;
     const tiersText = p.tiers
@@ -156,11 +202,29 @@ export function buildPromoAiContext(packages: PromoPackage[], todayISO: string):
       : '';
     return `${idx + 1}. ${p.name} (${groupLabel}${p.docRef ? ` | CV: ${p.docRef}` : ''}) | Các mức ƯĐ: ${tiersText} | Sau ƯĐ: ${p.regularRate}% | Phí tất toán: ${p.prepaymentFee} | Điều kiện: ${p.conditions} | Hạn: ${p.validTo || 'Không giới hạn'}${internalPart}`;
   });
+
+  const extraLines: string[] = [];
+  if (depositRates) {
+    extraLines.push(
+      `LS huy động niêm yết (mốc TK 12T CN: ${getBenchmark12MDepositRate(depositRates)}%/năm, hiệu lực ${depositRates.effectiveDate})`
+    );
+  }
+  if (ftpConfig) {
+    const sellSummary = ftpConfig.sellRows
+      .slice(0, 12)
+      .map((r) => `${r.code}(${r.termLabel}):${r.rate}%`)
+      .join(', ');
+    extraLines.push(
+      `[Nội bộ CBTD - FTP bán VND (${ftpConfig.docRef}, hiệu lực ${ftpConfig.effectiveDate})]: ${sellSummary}`
+    );
+  }
+
   return [
     `Ngữ cảnh màn hình: 6. Thư viện gói vay ưu đãi & Lãi suất | Ngày hôm nay: ${formatDateVN(todayISO)}`,
-    'Lưu ý cho AI: Mục [Nội bộ CBTD] (FTP, NIM, mã SP IPCAS, xếp hạng nội bộ) chỉ phục vụ CBTD tra cứu, tuyệt đối không đưa vào mẫu tin nhắn Zalo gửi khách hàng.',
+    'Lưu ý cho AI: Mục [Nội bộ CBTD] (FTP, NIM, mã SP IPCAS, xếp hạng nội bộ, trần VIP) chỉ phục vụ CBTD tra cứu, tuyệt đối không đưa vào mẫu tin nhắn Zalo gửi khách hàng.',
     `Tổng số gói đang lưu: ${packages.length}`,
     ...lines,
+    ...extraLines,
   ].join('\n');
 }
 

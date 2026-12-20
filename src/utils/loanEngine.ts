@@ -1,10 +1,16 @@
 import type {
   AppSettings,
+  DebtGroupStat,
   DueLabel,
   LavStatus,
   LoanRecord,
+  LoanTermKey,
+  LoanTermStat,
+  PortfolioBreakdown,
   PortfolioKpi,
   ScopeMode,
+  SectorDetailStat,
+  SectorTT15Stat,
   Table1Row,
   Table2Row,
 } from '../types/loan';
@@ -257,5 +263,273 @@ export function computeKpi(
     overdueLdss,
     thisMonthLdss,
     expiringLavs: table2Rows.length,
+  };
+}
+
+/**
+ * Phân nhóm thời hạn vay: Thấu chi, Ngắn hạn, Trung và dài hạn (gộp Trung hạn TK 212 + Dài hạn TK 213).
+ */
+export function getLoanTermKey(loanType: string): LoanTermKey {
+  const s = removeDiacritics(loanType || '');
+  if (s.includes('thau chi')) return 'THAU_CHI';
+  if (s.includes('ngan han') || s.includes('211')) return 'NGAN_HAN';
+  return 'TRUNG_DAI_HAN';
+}
+
+const HOUSE_SECTOR_CODES = new Set([
+  '240101',
+  '240106',
+  '240108',
+  '240112',
+  '240117',
+  '240118',
+]);
+
+/**
+ * Phân loại mã ngành kinh tế theo Thông tư 15/2023/TT-NHNN (đồng bộ với Bảng 4 AGRIBANK_WORKBENCH).
+ */
+export function classifySectorTT15(sectorCode?: string, loanPurpose?: string): string {
+  const code = String(sectorCode || '').trim();
+  const md = removeDiacritics(loanPurpose || '');
+
+  if (/^24/.test(code)) {
+    if (HOUSE_SECTOR_CODES.has(code) || md.includes('nha o') || md.includes('dat o')) {
+      return 'T1. Phục vụ đời sống — Mua, xây dựng, sửa chữa Nhà ở & Đất ở';
+    }
+    return 'T2. Phục vụ đời sống — Tiêu dùng khác & Thẻ';
+  }
+  if (/^(01|1\d{4}$)/.test(code)) return 'A. Nông nghiệp, lâm nghiệp và thủy sản';
+  if (/^(05|5\d{4}$)/.test(code)) return 'C. Công nghiệp chế biến, chế tạo';
+  if (/^(07|7\d{4}$)/.test(code)) return 'F. Xây dựng';
+  if (/^(09|9\d{4}$|10)/.test(code)) return 'G. Bán buôn và bán lẻ; sửa chữa ô tô, mô tô';
+  if (/^12/.test(code)) return 'H. Vận tải, kho bãi';
+  if (/^13/.test(code)) return 'I. Dịch vụ lưu trú và ăn uống';
+  if (/^14/.test(code)) return 'R. Nghệ thuật, vui chơi và giải trí';
+  if (/^20/.test(code)) return 'S. Hoạt động dịch vụ khác';
+
+  if (md.includes('nha o') || md.includes('dat o')) {
+    return 'T1. Phục vụ đời sống — Mua, xây dựng, sửa chữa Nhà ở & Đất ở';
+  }
+  if (md.includes('tieu dung') || md.includes('sinh hoat')) {
+    return 'T2. Phục vụ đời sống — Tiêu dùng khác & Thẻ';
+  }
+  if (md.includes('ban buon') || md.includes('ban le') || md.includes('ban o to')) {
+    return 'G. Bán buôn và bán lẻ; sửa chữa ô tô, mô tô';
+  }
+  if (md.includes('van tai')) {
+    return 'H. Vận tải, kho bãi';
+  }
+  return 'Z. Ngành kinh tế / Mục đích khác';
+}
+
+/**
+ * Tính cơ cấu danh mục theo Nhóm nợ, Thời hạn vay và Mã ngành kinh tế (TT 15/2023/TT-NHNN).
+ */
+export function computePortfolioBreakdown(loans: LoanRecord[]): PortfolioBreakdown {
+  const allCifs = new Set<string>();
+  const allLds = new Set<string>();
+  let totalBalance = 0;
+  let totalGroup2Balance = 0;
+  let totalBadDebtBalance = 0;
+  let weightedRateSum = 0;
+
+  interface GroupAcc {
+    cifs: Set<string>;
+    ldsCount: number;
+    balance: number;
+  }
+  const groupMap = new Map<number, GroupAcc>();
+  for (let g = 1; g <= 5; g++) {
+    groupMap.set(g, { cifs: new Set<string>(), ldsCount: 0, balance: 0 });
+  }
+
+  const termLabels: Record<LoanTermKey, string> = {
+    THAU_CHI: 'Dư nợ Thấu chi',
+    NGAN_HAN: 'Dư nợ ngắn hạn',
+    TRUNG_DAI_HAN: 'Dư nợ trung và dài hạn',
+  };
+  const termMap = new Map<LoanTermKey, GroupAcc>([
+    ['THAU_CHI', { cifs: new Set<string>(), ldsCount: 0, balance: 0 }],
+    ['NGAN_HAN', { cifs: new Set<string>(), ldsCount: 0, balance: 0 }],
+    ['TRUNG_DAI_HAN', { cifs: new Set<string>(), ldsCount: 0, balance: 0 }],
+  ]);
+
+  interface DetailAcc {
+    sectorCode: string;
+    loanPurpose: string;
+    cifs: Set<string>;
+    ldsCount: number;
+    balance: number;
+    group2Balance: number;
+    badDebtBalance: number;
+    weightedRateSum: number;
+  }
+  interface SectorAcc {
+    label: string;
+    cifs: Set<string>;
+    ldsCount: number;
+    balance: number;
+    group2Balance: number;
+    badDebtBalance: number;
+    weightedRateSum: number;
+    details: Map<string, DetailAcc>;
+  }
+  const sectorMap = new Map<string, SectorAcc>();
+
+  let hasAnySectorField = false;
+
+  for (const loan of loans) {
+    const bal = loan.balance || 0;
+    const rate = loan.interestRate || 0;
+    const dg = loan.debtGroup >= 1 && loan.debtGroup <= 5 ? loan.debtGroup : 1;
+
+    if (loan.cif) allCifs.add(loan.cif);
+    if (loan.ldsNo) allLds.add(loan.ldsNo);
+    totalBalance += bal;
+    weightedRateSum += bal * rate;
+    if (dg === 2) totalGroup2Balance += bal;
+    if (dg >= 3) totalBadDebtBalance += bal;
+
+    const gAcc = groupMap.get(dg)!;
+    if (loan.cif) gAcc.cifs.add(loan.cif);
+    gAcc.ldsCount += 1;
+    gAcc.balance += bal;
+
+    const tKey = getLoanTermKey(loan.loanType);
+    const tAcc = termMap.get(tKey)!;
+    if (loan.cif) tAcc.cifs.add(loan.cif);
+    tAcc.ldsCount += 1;
+    tAcc.balance += bal;
+
+    const sCode = (loan.sectorCode || '').trim();
+    const sPurpose = (loan.loanPurpose || '').trim();
+    if (sCode || sPurpose) hasAnySectorField = true;
+
+    const secLabel = classifySectorTT15(sCode, sPurpose);
+    let secAcc = sectorMap.get(secLabel);
+    if (!secAcc) {
+      secAcc = {
+        label: secLabel,
+        cifs: new Set<string>(),
+        ldsCount: 0,
+        balance: 0,
+        group2Balance: 0,
+        badDebtBalance: 0,
+        weightedRateSum: 0,
+        details: new Map<string, DetailAcc>(),
+      };
+      sectorMap.set(secLabel, secAcc);
+    }
+    if (loan.cif) secAcc.cifs.add(loan.cif);
+    secAcc.ldsCount += 1;
+    secAcc.balance += bal;
+    if (dg === 2) secAcc.group2Balance += bal;
+    if (dg >= 3) secAcc.badDebtBalance += bal;
+    secAcc.weightedRateSum += bal * rate;
+
+    const detPurpose = sPurpose || '(Chưa gắn mục đích)';
+    const detKey = `${sCode}||${detPurpose}`;
+    let detAcc = secAcc.details.get(detKey);
+    if (!detAcc) {
+      detAcc = {
+        sectorCode: sCode,
+        loanPurpose: detPurpose,
+        cifs: new Set<string>(),
+        ldsCount: 0,
+        balance: 0,
+        group2Balance: 0,
+        badDebtBalance: 0,
+        weightedRateSum: 0,
+      };
+      secAcc.details.set(detKey, detAcc);
+    }
+    if (loan.cif) detAcc.cifs.add(loan.cif);
+    detAcc.ldsCount += 1;
+    detAcc.balance += bal;
+    if (dg === 2) detAcc.group2Balance += bal;
+    if (dg >= 3) detAcc.badDebtBalance += bal;
+    detAcc.weightedRateSum += bal * rate;
+  }
+
+  const pct = (val: number) => (totalBalance > 0 ? (val * 100) / totalBalance : 0);
+
+  // Nhóm nợ: duyệt 1..5, ẩn hoàn toàn nhóm không có dữ liệu
+  const debtGroups: DebtGroupStat[] = [];
+  for (let g = 1; g <= 5; g++) {
+    const acc = groupMap.get(g)!;
+    if (acc.ldsCount === 0 && acc.balance === 0) continue;
+    debtGroups.push({
+      group: g,
+      label: `Nhóm ${g}`,
+      customerCount: acc.cifs.size,
+      ldsCount: acc.ldsCount,
+      balance: acc.balance,
+      ratio: pct(acc.balance),
+    });
+  }
+
+  // Thời hạn vay: luôn giữ đủ 3 dòng cố định
+  const terms: LoanTermStat[] = (['THAU_CHI', 'NGAN_HAN', 'TRUNG_DAI_HAN'] as LoanTermKey[]).map(
+    (key) => {
+      const acc = termMap.get(key)!;
+      return {
+        key,
+        label: termLabels[key],
+        customerCount: acc.cifs.size,
+        ldsCount: acc.ldsCount,
+        balance: acc.balance,
+        ratio: pct(acc.balance),
+      };
+    }
+  );
+
+  // Ngành kinh tế TT 15/2023: sắp xếp giảm dần theo dư nợ
+  const sectors: SectorTT15Stat[] = Array.from(sectorMap.values())
+    .map((sec) => {
+      const details: SectorDetailStat[] = Array.from(sec.details.values())
+        .map((det) => ({
+          sectorCode: det.sectorCode,
+          loanPurpose: det.loanPurpose,
+          customerCount: det.cifs.size,
+          ldsCount: det.ldsCount,
+          balance: det.balance,
+          ratio: pct(det.balance),
+          group2Balance: det.group2Balance,
+          badDebtBalance: det.badDebtBalance,
+          weightedAvgRate: det.balance > 0 ? det.weightedRateSum / det.balance : 0,
+        }))
+        .sort((a, b) => {
+          if (b.balance !== a.balance) return b.balance - a.balance;
+          return compareViName(a.loanPurpose, b.loanPurpose);
+        });
+
+      return {
+        label: sec.label,
+        customerCount: sec.cifs.size,
+        ldsCount: sec.ldsCount,
+        balance: sec.balance,
+        ratio: pct(sec.balance),
+        group2Balance: sec.group2Balance,
+        badDebtBalance: sec.badDebtBalance,
+        weightedAvgRate: sec.balance > 0 ? sec.weightedRateSum / sec.balance : 0,
+        details,
+      };
+    })
+    .sort((a, b) => {
+      if (b.balance !== a.balance) return b.balance - a.balance;
+      return compareViName(a.label, b.label);
+    });
+
+  return {
+    totalBalance,
+    totalCustomers: allCifs.size,
+    totalLdss: allLds.size || loans.length,
+    totalGroup2Balance,
+    totalBadDebtBalance,
+    weightedAvgRate: totalBalance > 0 ? weightedRateSum / totalBalance : 0,
+    debtGroups,
+    terms,
+    sectors,
+    hasSectorData: loans.length === 0 || hasAnySectorField,
   };
 }

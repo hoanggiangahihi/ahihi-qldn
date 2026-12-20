@@ -1,4 +1,5 @@
 import type { LoanPurpose } from './planner';
+import type { DepositRateConfig, FtpConfig } from './rates';
 
 export type PromoGroup =
   | 'TRUNG_DAI_HAN_SXKD_DS'
@@ -89,4 +90,6 @@ export interface WorkspaceData {
   promoPackages: PromoPackage[];
   quickNotes: QuickNote[];
   loanCases: LoanCase[];
+  depositRates?: DepositRateConfig;
+  ftpConfig?: FtpConfig;
 }

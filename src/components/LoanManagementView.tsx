@@ -18,15 +18,21 @@ import {
 } from 'lucide-react';
 import type {
   LavStatus,
+  LoanTermKey,
+  PortfolioBreakdown,
   PortfolioKpi,
   ReminderStatus,
   ScopeMode,
+  SectorTT15Stat,
   Table1Row,
   Table2Row,
 } from '../types/loan';
 import {
+  formatBillionVN,
   formatDateVN,
   formatMillionOrBillion,
+  formatPercentVN,
+  formatRateVN,
   formatShortDateVN,
   formatVND,
   maskCustomerName,
@@ -42,6 +48,7 @@ interface LoanManagementViewProps {
   privacyMode: boolean;
   onTogglePrivacy: () => void;
   kpi: PortfolioKpi;
+  breakdown: PortfolioBreakdown;
   table1Rows: Table1Row[];
   table2Rows: Table2Row[];
   reminders: Record<string, ReminderStatus>;
@@ -65,6 +72,7 @@ export function LoanManagementView({
   privacyMode,
   onTogglePrivacy,
   kpi,
+  breakdown,
   table1Rows,
   table2Rows,
   reminders,
@@ -85,6 +93,8 @@ export function LoanManagementView({
   const [draftNote, setDraftNote] = useState('');
   const [copiedLds, setCopiedLds] = useState<string | null>(null);
   const [expandedLav, setExpandedLav] = useState<string | null>(null);
+  const [sectorExpanded, setSectorExpanded] = useState(false);
+  const [expandedSectorLabel, setExpandedSectorLabel] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -146,6 +156,7 @@ export function LoanManagementView({
         reminders,
         scopeLabel: scope === 'MINE' ? 'Danh mục cá nhân' : 'Toàn PGD',
         todayISO,
+        breakdown,
       });
       showToast(`Đã xuất file: ${fn}`);
     } catch (err) {
@@ -244,6 +255,21 @@ export function LoanManagementView({
       label: 'Tháng sau',
     },
   };
+
+  const debtGroupStyle = (group: number) => {
+    if (group >= 3) return { dot: 'bg-red-500', bar: 'bg-red-500', text: 'text-red-700' };
+    if (group === 2) return { dot: 'bg-amber-400', bar: 'bg-amber-400', text: 'text-amber-700' };
+    return { dot: 'bg-emerald-500', bar: 'bg-emerald-500', text: 'text-emerald-700' };
+  };
+
+  const termColorMap: Record<LoanTermKey, { dot: string; bar: string }> = {
+    THAU_CHI: { dot: 'bg-indigo-500', bar: 'bg-indigo-500' },
+    NGAN_HAN: { dot: 'bg-sky-500', bar: 'bg-sky-500' },
+    TRUNG_DAI_HAN: { dot: 'bg-[#8B1D3B]', bar: 'bg-[#8B1D3B]' },
+  };
+
+  const visibleSectors = sectorExpanded ? breakdown.sectors : breakdown.sectors.slice(0, 2);
+  const canExpandSectors = breakdown.sectors.length > 2;
 
   return (
     <div className="min-h-screen liquid-canvas-subtle flex flex-col safe-bottom">
@@ -430,6 +456,331 @@ export function LoanManagementView({
               <span className="text-orange-600 font-bold">🟠 Tháng này: {kpi.thisMonthLdss}</span>
             </div>
           </button>
+        </section>
+
+        {/* TẦNG BÁO CÁO CƠ CẤU: NHÓM NỢ & DƯ NỢ THEO THỜI HẠN */}
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {/* Ô 1: NHÓM NỢ */}
+          <div className="glass-surface-card rounded-3xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-bold uppercase text-slate-500 tracking-wide">
+                Nhóm nợ
+              </div>
+              <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                {breakdown.totalLdss} LDS
+              </span>
+            </div>
+
+            {breakdown.debtGroups.length === 0 ? (
+              <div className="text-xs text-slate-400 py-2">Chưa có dữ liệu nhóm nợ.</div>
+            ) : (
+              <div className="space-y-2.5">
+                {breakdown.debtGroups.map((g) => {
+                  const st = debtGroupStyle(g.group);
+                  const barW = g.balance > 0 ? Math.max(g.ratio, 1.5) : 0;
+                  return (
+                    <div key={g.group} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-xs md:text-sm">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${st.dot}`} />
+                          <span className={`font-bold ${st.text}`}>{g.label}</span>
+                          <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold tabular-nums">
+                            {g.ldsCount} LDS
+                          </span>
+                        </div>
+                        <div className="text-right tabular-nums shrink-0">
+                          <span className="font-extrabold text-slate-900">
+                            {formatBillionVN(g.balance, privacyMode)}
+                          </span>
+                          <span className="text-slate-400 mx-1">/</span>
+                          <span className="text-xs font-semibold text-slate-600">
+                            tỷ lệ {formatPercentVN(g.ratio, privacyMode)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${st.bar}`}
+                          style={{ width: `${Math.min(barW, 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Ô 2: DƯ NỢ THEO THỜI HẠN */}
+          <div className="glass-surface-card rounded-3xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-bold uppercase text-slate-500 tracking-wide">
+                Dư nợ theo thời hạn
+              </div>
+              <span className="text-xs font-extrabold text-[#8B1D3B] tabular-nums">
+                {formatBillionVN(breakdown.totalBalance, privacyMode)}
+              </span>
+            </div>
+
+            {/* Thanh cơ cấu ngang 3 màu */}
+            <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden flex">
+              {breakdown.terms.map((t) => {
+                if (t.ratio <= 0) return null;
+                return (
+                  <div
+                    key={t.key}
+                    className={`h-full ${termColorMap[t.key].bar}`}
+                    style={{ width: `${t.ratio}%` }}
+                    title={`${t.label}: ${formatPercentVN(t.ratio, privacyMode)}`}
+                  />
+                );
+              })}
+            </div>
+
+            <div className="space-y-2">
+              {breakdown.terms.map((t) => {
+                const isZero = t.balance === 0 && t.ldsCount === 0;
+                return (
+                  <div
+                    key={t.key}
+                    className={`flex items-center justify-between gap-2 text-xs md:text-sm ${
+                      isZero ? 'text-slate-400' : 'text-slate-800'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          isZero ? 'bg-slate-300' : termColorMap[t.key].dot
+                        }`}
+                      />
+                      <span className="font-semibold truncate">{t.label}</span>
+                      {t.ldsCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold tabular-nums shrink-0">
+                          {t.ldsCount} LDS
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-right tabular-nums shrink-0">
+                      <span className={`font-extrabold ${isZero ? 'text-slate-400' : 'text-slate-900'}`}>
+                        {formatBillionVN(t.balance, privacyMode)}
+                      </span>
+                      <span className="text-slate-400 mx-1">/</span>
+                      <span className={`text-xs font-semibold ${isZero ? 'text-slate-400' : 'text-slate-600'}`}>
+                        tỷ lệ {formatPercentVN(t.ratio, privacyMode)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Ô 3: DƯ NỢ THEO MÃ NGÀNH KINH TẾ (TT 15/2023/TT-NHNN) - THU GỌN MẶC ĐỊNH */}
+        <section className="glass-surface-card rounded-3xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-bold uppercase text-slate-500 tracking-wide">
+                Dư nợ theo mã ngành kinh tế (TT 15/2023/TT-NHNN)
+              </div>
+              <div className="text-xs text-slate-600 mt-0.5 tabular-nums">
+                {breakdown.sectors.length} ngành •{' '}
+                <b className="text-[#8B1D3B]">{formatBillionVN(breakdown.totalBalance, privacyMode)}</b> •
+                LS BQ: <b>{formatRateVN(breakdown.weightedAvgRate)}</b>
+                {!sectorExpanded && canExpandSectors && (
+                  <span className="text-slate-400"> • Đang hiện Top 2</span>
+                )}
+              </div>
+            </div>
+
+            {canExpandSectors && (
+              <button
+                type="button"
+                onClick={() => setSectorExpanded((v) => !v)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/90 border border-slate-200 text-xs font-bold text-[#8B1D3B] shadow-sm hover:bg-rose-50 transition-colors"
+              >
+                {sectorExpanded ? (
+                  <>
+                    Thu gọn
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  </>
+                ) : (
+                  <>
+                    Xem tất cả ({breakdown.sectors.length})
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+
+          {breakdown.totalLdss > 0 && !breakdown.hasSectorData ? (
+            <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <span>
+                Dữ liệu hiện tại được nạp từ phiên bản trước nên chưa có 2 cột mã ngành kinh tế (
+                <code>fndprpstpcd_code</code>, <code>fndprpstpcd</code>). Hãy bấm{' '}
+                <b>Nạp .XLS</b> hoặc <b>Đồng bộ Drive</b> để hiển thị phân loại theo TT 15/2023.
+              </span>
+            </div>
+          ) : breakdown.sectors.length === 0 ? (
+            <div className="text-xs text-slate-400 py-2">Chưa có dữ liệu ngành kinh tế.</div>
+          ) : (
+            <>
+              {/* Mobile Cards (< md) */}
+              <div className="space-y-2 md:hidden">
+                {visibleSectors.map((sec) => {
+                  const isOpen = expandedSectorLabel === sec.label;
+                  const barW = sec.balance > 0 ? Math.max(sec.ratio, 1.5) : 0;
+                  return (
+                    <div
+                      key={sec.label}
+                      className="rounded-2xl border border-slate-200/80 bg-white/80 p-3 space-y-1.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setExpandedSectorLabel(isOpen ? null : sec.label)}
+                        className="w-full text-left space-y-1.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-900 leading-snug">
+                            {sec.label}
+                          </span>
+                          <span className="text-xs font-extrabold text-[#8B1D3B] tabular-nums shrink-0">
+                            {formatBillionVN(sec.balance, privacyMode)}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[#8B1D3B]"
+                            style={{ width: `${Math.min(barW, 100)}%` }}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 tabular-nums">
+                          <span>
+                            {sec.customerCount} KH • {sec.ldsCount} LDS • LS BQ{' '}
+                            {formatRateVN(sec.weightedAvgRate)}
+                          </span>
+                          <span className="font-bold text-slate-800">
+                            {formatPercentVN(sec.ratio, privacyMode)}
+                          </span>
+                        </div>
+                        {(sec.group2Balance > 0 || sec.badDebtBalance > 0) && (
+                          <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                            {sec.group2Balance > 0 && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold tabular-nums">
+                                N2: {formatBillionVN(sec.group2Balance, privacyMode)}
+                              </span>
+                            )}
+                            {sec.badDebtBalance > 0 && (
+                              <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-bold tabular-nums">
+                                NX (3–5): {formatBillionVN(sec.badDebtBalance, privacyMode)}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </button>
+
+                      {isOpen && sec.details.length > 0 && (
+                        <div className="pt-2 border-t border-slate-200/80 space-y-1">
+                          {sec.details.map((det) => (
+                            <div
+                              key={`${det.sectorCode}-${det.loanPurpose}`}
+                              className="flex items-center justify-between gap-2 text-[11px] text-slate-600 bg-slate-50/90 px-2 py-1 rounded-lg"
+                            >
+                              <span className="truncate">
+                                {det.sectorCode ? `[${det.sectorCode}] ` : ''}
+                                {det.loanPurpose} ({det.ldsCount})
+                              </span>
+                              <span className="font-bold text-slate-800 tabular-nums shrink-0">
+                                {formatBillionVN(det.balance, privacyMode)} (
+                                {formatPercentVN(det.ratio, privacyMode)})
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table (>= md) */}
+              <div className="hidden md:block overflow-x-auto rounded-2xl border border-slate-200/80 bg-white/85">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-100/90 text-slate-700 text-[11px] uppercase">
+                      <th className="py-2.5 px-3 font-bold">
+                        Nhóm Ngành Kinh Tế (TT 15/2023/TT-NHNN)
+                      </th>
+                      <th className="py-2.5 px-2.5 font-bold text-right">Số KH</th>
+                      <th className="py-2.5 px-2.5 font-bold text-right">Số LDS</th>
+                      <th className="py-2.5 px-3 font-bold text-right">Tổng Dư Nợ</th>
+                      <th className="py-2.5 px-2.5 font-bold text-right">Tỷ Trọng</th>
+                      <th className="py-2.5 px-2.5 font-bold text-right">Nhóm 2</th>
+                      <th className="py-2.5 px-2.5 font-bold text-right">Nợ Xấu (3–5)</th>
+                      <th className="py-2.5 px-3 font-bold text-right">LS BQ</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {visibleSectors.map((sec) => {
+                      const isOpen = expandedSectorLabel === sec.label;
+                      return (
+                        <FragmentRow
+                          key={sec.label}
+                          sec={sec}
+                          isOpen={isOpen}
+                          privacyMode={privacyMode}
+                          onToggle={() => setExpandedSectorLabel(isOpen ? null : sec.label)}
+                        />
+                      );
+                    })}
+                    {(sectorExpanded || !canExpandSectors) && (
+                      <tr className="bg-rose-50/70 font-extrabold text-slate-900">
+                        <td className="py-2.5 px-3">TỔNG CỘNG (KH duy nhất toàn danh mục)</td>
+                        <td className="py-2.5 px-2.5 text-right tabular-nums">
+                          {breakdown.totalCustomers}
+                        </td>
+                        <td className="py-2.5 px-2.5 text-right tabular-nums">
+                          {breakdown.totalLdss}
+                        </td>
+                        <td className="py-2.5 px-3 text-right tabular-nums text-[#8B1D3B]">
+                          {formatBillionVN(breakdown.totalBalance, privacyMode)}
+                        </td>
+                        <td className="py-2.5 px-2.5 text-right tabular-nums">
+                          {formatPercentVN(breakdown.totalBalance > 0 ? 100 : 0, privacyMode)}
+                        </td>
+                        <td className="py-2.5 px-2.5 text-right tabular-nums text-amber-700">
+                          {breakdown.totalGroup2Balance > 0
+                            ? formatBillionVN(breakdown.totalGroup2Balance, privacyMode)
+                            : '—'}
+                        </td>
+                        <td className="py-2.5 px-2.5 text-right tabular-nums text-red-700">
+                          {breakdown.totalBadDebtBalance > 0
+                            ? formatBillionVN(breakdown.totalBadDebtBalance, privacyMode)
+                            : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right tabular-nums">
+                          {formatRateVN(breakdown.weightedAvgRate)}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {!sectorExpanded && canExpandSectors && (
+                <button
+                  type="button"
+                  onClick={() => setSectorExpanded(true)}
+                  className="w-full py-2 rounded-xl bg-white/80 hover:bg-rose-50 border border-slate-200 text-xs font-bold text-[#8B1D3B] transition-colors"
+                >
+                  Xem đầy đủ {breakdown.sectors.length} ngành (còn {breakdown.sectors.length - 2}{' '}
+                  ngành khác)
+                </button>
+              )}
+            </>
+          )}
         </section>
 
         {/* Search & Quick Filters */}
@@ -941,5 +1292,82 @@ export function LoanManagementView({
         </section>
       </main>
     </div>
+  );
+}
+
+function FragmentRow({
+  sec,
+  isOpen,
+  privacyMode,
+  onToggle,
+}: {
+  sec: SectorTT15Stat;
+  isOpen: boolean;
+  privacyMode: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <>
+      <tr onClick={onToggle} className="hover:bg-rose-50/40 cursor-pointer transition-colors">
+        <td className="py-2.5 px-3 font-semibold text-slate-900">
+          <div className="flex items-center gap-1.5">
+            {isOpen ? (
+              <ChevronUp className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            )}
+            <span>{sec.label}</span>
+          </div>
+        </td>
+        <td className="py-2.5 px-2.5 text-right tabular-nums text-slate-700">{sec.customerCount}</td>
+        <td className="py-2.5 px-2.5 text-right tabular-nums text-slate-700">{sec.ldsCount}</td>
+        <td className="py-2.5 px-3 text-right tabular-nums font-extrabold text-[#8B1D3B]">
+          {formatBillionVN(sec.balance, privacyMode)}
+        </td>
+        <td className="py-2.5 px-2.5 text-right tabular-nums font-bold text-slate-800">
+          {formatPercentVN(sec.ratio, privacyMode)}
+        </td>
+        <td className="py-2.5 px-2.5 text-right tabular-nums text-amber-700 font-semibold">
+          {sec.group2Balance > 0 ? formatBillionVN(sec.group2Balance, privacyMode) : '—'}
+        </td>
+        <td className="py-2.5 px-2.5 text-right tabular-nums text-red-700 font-semibold">
+          {sec.badDebtBalance > 0 ? formatBillionVN(sec.badDebtBalance, privacyMode) : '—'}
+        </td>
+        <td className="py-2.5 px-3 text-right tabular-nums text-slate-700">
+          {formatRateVN(sec.weightedAvgRate)}
+        </td>
+      </tr>
+      {isOpen &&
+        sec.details.map((det) => (
+          <tr
+            key={`${det.sectorCode}-${det.loanPurpose}`}
+            className="bg-slate-50/80 text-[11px] text-slate-600"
+          >
+            <td className="py-1.5 px-3 pl-8">
+              {det.sectorCode ? (
+                <span className="font-mono text-slate-500 mr-1.5">[{det.sectorCode}]</span>
+              ) : null}
+              {det.loanPurpose}
+            </td>
+            <td className="py-1.5 px-2.5 text-right tabular-nums">{det.customerCount}</td>
+            <td className="py-1.5 px-2.5 text-right tabular-nums">{det.ldsCount}</td>
+            <td className="py-1.5 px-3 text-right tabular-nums font-semibold text-slate-800">
+              {formatBillionVN(det.balance, privacyMode)}
+            </td>
+            <td className="py-1.5 px-2.5 text-right tabular-nums">
+              {formatPercentVN(det.ratio, privacyMode)}
+            </td>
+            <td className="py-1.5 px-2.5 text-right tabular-nums text-amber-700">
+              {det.group2Balance > 0 ? formatBillionVN(det.group2Balance, privacyMode) : '—'}
+            </td>
+            <td className="py-1.5 px-2.5 text-right tabular-nums text-red-700">
+              {det.badDebtBalance > 0 ? formatBillionVN(det.badDebtBalance, privacyMode) : '—'}
+            </td>
+            <td className="py-1.5 px-3 text-right tabular-nums">
+              {formatRateVN(det.weightedAvgRate)}
+            </td>
+          </tr>
+        ))}
+    </>
   );
 }

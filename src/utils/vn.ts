@@ -128,6 +128,33 @@ export function formatMillionOrBillion(amount: number, masked = false): string {
   return formatVND(amount, false);
 }
 
+/**
+ * Định dạng đồng nhất theo "tỷ" cho các ô báo cơ cấu (VD: 217,31 tỷ, 0,07 tỷ, 0,00 tỷ).
+ * Nếu 0 < |amount| < 10 triệu mới chuyển sang "tr" hoặc "đ" để tránh hiển thị nhầm 0,00 tỷ.
+ */
+export function formatBillionVN(amount: number, masked = false): string {
+  if (masked) return '••• tỷ';
+  if (!amount || amount === 0) return '0,00 tỷ';
+  const abs = Math.abs(amount);
+  if (abs < 10_000_000) {
+    if (abs >= 1_000_000) {
+      const mStr = (amount / 1_000_000).toFixed(1).replace(/\.0$/, '').replace('.', ',');
+      return `${mStr} tr`;
+    }
+    return formatVND(amount, false);
+  }
+  return `${(amount / 1_000_000_000).toFixed(2).replace('.', ',')} tỷ`;
+}
+
+export function formatPercentVN(ratio: number, masked = false): string {
+  if (masked) return '••,••%';
+  return `${Number(ratio || 0).toFixed(2).replace('.', ',')}%`;
+}
+
+export function formatRateVN(rate: number): string {
+  return `${Number(rate || 0).toFixed(2).replace('.', ',')}%`;
+}
+
 export function maskCustomerName(name: string, masked = false): string {
   if (!masked) return name;
   const parts = name.trim().split(/\s+/);

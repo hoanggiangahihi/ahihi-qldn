@@ -14,6 +14,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import type { DepositRateConfig, FtpConfig } from '../types/rates';
 import type { PromoGroup, PromoPackage, PromoRateTier } from '../types/workflow';
 import {
   buildPromoZaloText,
@@ -24,10 +25,16 @@ import {
   PROMO_GROUP_LABELS,
 } from '../utils/workflowEngine';
 import { formatDateVN, removeDiacritics } from '../utils/vn';
+import { DepositRatesTab } from './DepositRatesTab';
+import { FtpNimTab } from './FtpNimTab';
 
 interface PromoPackagesViewProps {
   packages: PromoPackage[];
   onSavePackages: (next: PromoPackage[]) => Promise<void>;
+  depositRates: DepositRateConfig;
+  onSaveDepositRates: (next: DepositRateConfig) => Promise<void>;
+  ftpConfig: FtpConfig;
+  onSaveFtpConfig: (next: FtpConfig) => Promise<void>;
   onApplyToPlanner: (
     promoRate: number,
     promoMonths: number,
@@ -58,11 +65,16 @@ const EMPTY_FORM = (): PromoPackage => ({
 export function PromoPackagesView({
   packages,
   onSavePackages,
+  depositRates,
+  onSaveDepositRates,
+  ftpConfig,
+  onSaveFtpConfig,
   onApplyToPlanner,
   todayISO,
   onBack,
   onOpenAi,
 }: PromoPackagesViewProps) {
+  const [activeTab, setActiveTab] = useState<'PROMOS' | 'DEPOSIT' | 'FTP'>('PROMOS');
   const [groupFilter, setGroupFilter] = useState<'ALL' | PromoGroup>('ALL');
   const [search, setSearch] = useState('');
   const [selectedTierByPkg, setSelectedTierByPkg] = useState<Record<string, string>>({});
@@ -152,19 +164,21 @@ export function PromoPackagesView({
             </button>
             <h1 className="text-sm md:text-lg font-extrabold tracking-tight flex items-center gap-1.5">
               <Percent className="w-4 h-4 text-amber-300 hidden sm:inline" />
-              6. Gói vay ưu đãi
+              6. Lãi suất &amp; Giá vốn
             </h1>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setEditingPkg(EMPTY_FORM())}
-              className="px-3 py-2 glass-header-btn text-xs font-extrabold flex items-center gap-1"
-            >
-              <Plus className="w-4 h-4" />
-              Thêm gói
-            </button>
+            {activeTab === 'PROMOS' && (
+              <button
+                type="button"
+                onClick={() => setEditingPkg(EMPTY_FORM())}
+                className="px-3 py-2 glass-header-btn text-xs font-extrabold flex items-center gap-1"
+              >
+                <Plus className="w-4 h-4" />
+                Thêm gói
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenAi}
@@ -184,6 +198,58 @@ export function PromoPackagesView({
       )}
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-3 md:px-5 py-4 pb-28 space-y-4">
+        {/* Thanh chuyển 3 tab con */}
+        <nav className="glass-surface-card rounded-2xl p-1.5 grid grid-cols-3 gap-1.5">
+          <button
+            type="button"
+            onClick={() => setActiveTab('PROMOS')}
+            className={`py-2 px-2 rounded-xl text-xs font-extrabold transition ${
+              activeTab === 'PROMOS'
+                ? 'bg-[#8B1D3B] text-white shadow-sm'
+                : 'text-slate-700 hover:bg-white/60'
+            }`}
+          >
+            Gói vay ưu đãi
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('DEPOSIT')}
+            className={`py-2 px-2 rounded-xl text-xs font-extrabold transition ${
+              activeTab === 'DEPOSIT'
+                ? 'bg-[#8B1D3B] text-white shadow-sm'
+                : 'text-slate-700 hover:bg-white/60'
+            }`}
+          >
+            LS Huy động
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('FTP')}
+            className={`py-2 px-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 transition ${
+              activeTab === 'FTP'
+                ? 'bg-[#8B1D3B] text-white shadow-sm'
+                : 'text-slate-700 hover:bg-white/60'
+            }`}
+          >
+            <Lock className="w-3.5 h-3.5 shrink-0" />
+            <span>FTP &amp; NIM</span>
+          </button>
+        </nav>
+
+        {activeTab === 'DEPOSIT' && (
+          <DepositRatesTab
+            config={depositRates}
+            onSave={onSaveDepositRates}
+            onToast={showToast}
+          />
+        )}
+
+        {activeTab === 'FTP' && (
+          <FtpNimTab config={ftpConfig} onSave={onSaveFtpConfig} onToast={showToast} />
+        )}
+
+        {activeTab === 'PROMOS' && (
+          <>
         {/* Tìm kiếm & Lọc nhóm */}
         <section className="glass-surface-card rounded-3xl p-3 space-y-1.5">
           <div className="relative">
@@ -402,6 +468,8 @@ export function PromoPackagesView({
               );
             })}
           </div>
+        )}
+          </>
         )}
       </main>
 

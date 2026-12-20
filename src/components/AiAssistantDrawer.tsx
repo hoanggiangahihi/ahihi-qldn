@@ -9,7 +9,13 @@ import {
   ExternalLink,
   AlertCircle,
 } from 'lucide-react';
-import type { AppSettings, PortfolioKpi, Table1Row, Table2Row } from '../types/loan';
+import type {
+  AppSettings,
+  PortfolioBreakdown,
+  PortfolioKpi,
+  Table1Row,
+  Table2Row,
+} from '../types/loan';
 import { askGemini, buildAiContextSummary } from '../utils/aiContext';
 
 interface AiAssistantDrawerProps {
@@ -19,6 +25,7 @@ interface AiAssistantDrawerProps {
   kpi: PortfolioKpi;
   table1Rows: Table1Row[];
   table2Rows: Table2Row[];
+  breakdown?: PortfolioBreakdown;
   todayISO: string;
   settings: AppSettings;
   onOpenSettings: () => void;
@@ -30,7 +37,7 @@ const SUGGESTED_PROMPTS = [
   'Tóm tắt những khoản việc gấp nhất cần xử lý hôm nay và thứ tự ưu tiên gọi nhắc nợ.',
   'Phân tích các hợp đồng LAV sắp hết hạn và gợi ý công việc cần chuẩn bị trước.',
   'Soạn giúp tôi 2 mẫu tin nhắn Zalo nhắc nợ (1 mẫu lịch sự nhắc trước hạn, 1 mẫu đôn đốc quá hạn).',
-  'Đánh giá nhanh tình hình nợ xấu (Nhóm 3-5) và tỷ lệ tập trung dư nợ hiện tại.',
+  'Đánh giá nhanh tình hình nợ xấu (Nhóm 3-5), cơ cấu thời hạn và tập trung dư nợ theo ngành kinh tế TT 15/2023.',
 ];
 
 export function AiAssistantDrawer({
@@ -40,6 +47,7 @@ export function AiAssistantDrawer({
   kpi,
   table1Rows,
   table2Rows,
+  breakdown,
   todayISO,
   settings,
   onOpenSettings,
@@ -64,6 +72,7 @@ export function AiAssistantDrawer({
         kpi,
         table1Rows,
         table2Rows,
+        breakdown,
         anonymize,
         todayISO,
       });

@@ -100,10 +100,25 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
   const headers = (rows[0] || []).map((h) => toStr(h));
   const reportType = detectReportType(headers);
   const colMap = new Map<string, number>();
+  const normColMap = new Map<string, number>();
   headers.forEach((h, i) => {
     if (h && !colMap.has(h)) colMap.set(h, i);
+    const norm = h.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (norm && !normColMap.has(norm)) normColMap.set(norm, i);
   });
   const col = (name: string): number => colMap.get(name) ?? -1;
+  const colAny = (...names: string[]): number => {
+    for (const n of names) {
+      const exact = colMap.get(n);
+      if (exact !== undefined) return exact;
+    }
+    for (const n of names) {
+      const norm = n.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const idx = normColMap.get(norm);
+      if (idx !== undefined) return idx;
+    }
+    return -1;
+  };
 
   if (reportType === 'SK_DN') {
     const idxBrcd = col('brcd');
@@ -129,6 +144,8 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
     const iAqc = col('AQCCDFIN');
     const iCreditType = col('credittype');
     const iOfficerUser = col('Officeruser');
+    const iSectorCode = colAny('fndprpstpcd_code', 'fndprpstpcdcode');
+    const iLoanPurpose = colAny('fndprpstpcd');
 
     const loans: LoanRecord[] = [];
     for (let r = 1; r < rows.length; r++) {
@@ -168,6 +185,8 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
         officerCode: toStr(row[iOfficerUser]),
         officerName: toStr(row[iOfcnm]),
         creditType: toStr(row[iCreditType]),
+        sectorCode: iSectorCode >= 0 ? toStr(row[iSectorCode]) : '',
+        loanPurpose: iLoanPurpose >= 0 ? toStr(row[iLoanPurpose]) : '',
       });
     }
 

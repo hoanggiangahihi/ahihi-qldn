@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import type { ReminderStatus, Table1Row, Table2Row } from '../types/loan';
+import type { PortfolioBreakdown, ReminderStatus, Table1Row, Table2Row } from '../types/loan';
 import { formatDateVN, formatExportFilename } from './vn';
 
 export interface ExportWorkbookInput {
@@ -8,6 +8,7 @@ export interface ExportWorkbookInput {
   reminders: Record<string, ReminderStatus>;
   scopeLabel: string;
   todayISO: string;
+  breakdown?: PortfolioBreakdown;
   now?: Date;
 }
 
@@ -22,7 +23,15 @@ export async function buildExcelBuffer(input: ExportWorkbookInput): Promise<{
   buffer: ArrayBuffer;
   filename: string;
 }> {
-  const { table1Rows, table2Rows, reminders, scopeLabel, todayISO, now = new Date() } = input;
+  const {
+    table1Rows,
+    table2Rows,
+    reminders,
+    scopeLabel,
+    todayISO,
+    breakdown,
+    now = new Date(),
+  } = input;
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'AHihi QLDN';
   workbook.created = now;
@@ -260,6 +269,229 @@ export async function buildExcelBuffer(input: ExportWorkbookInput): Promise<{
     { width: 9 },
     { width: 18 },
   ];
+
+  // === SHEET 3: TỔNG HỢP CƠ CẤU (NHÓM NỢ, THỜI HẠN, MÃ NGÀNH TT 15/2023) ===
+  if (breakdown) {
+    const ws3 = workbook.addWorksheet('Tong Hop Co Cau');
+    ws3.mergeCells('A1:H1');
+    const title3 = ws3.getCell('A1');
+    title3.value = `TỔNG HỢP CƠ CẤU DƯ NỢ — ${scopeLabel.toUpperCase()}`;
+    title3.font = { bold: true, size: 13, color: { argb: 'FF8B1D3B' } };
+    title3.alignment = { vertical: 'middle', horizontal: 'left' };
+    ws3.getRow(1).height = 24;
+
+    ws3.mergeCells('A2:H2');
+    const sub3 = ws3.getCell('A2');
+    sub3.value = `Ngày lập báo cáo: ${formatDateVN(todayISO)} | Tổng dư nợ: ${Math.round(breakdown.totalBalance).toLocaleString('vi-VN')} đ (${(breakdown.totalBalance / 1_000_000_000).toFixed(2).replace('.', ',')} tỷ) | ${breakdown.totalCustomers} KH / ${breakdown.totalLdss} LDS`;
+    sub3.font = { italic: true, size: 10, color: { argb: 'FF4B5563' } };
+
+    const styleSubHeader = (row: ExcelJS.Row, colSpan: number) => {
+      ws3.mergeCells(row.number, 1, row.number, colSpan);
+      const cell = row.getCell(1);
+      cell.font = { bold: true, size: 11, color: { argb: 'FF8B1D3B' } };
+      row.height = 22;
+    };
+
+    const styleTableHeader = (row: ExcelJS.Row) => {
+      row.height = 24;
+      row.eachCell((cell) => {
+        cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF8B1D3B' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        cell.border = BORDER_THIN;
+      });
+    };
+
+    const styleTotalRow = (row: ExcelJS.Row, moneyCols: number[], ratioCols: number[], decCols: number[] = []) => {
+      row.eachCell((cell, colNum) => {
+        cell.font = { bold: true, size: 10 };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
+        cell.border = BORDER_THIN;
+        if (moneyCols.includes(colNum)) {
+          cell.alignment = { vertical: 'middle', horizontal: 'right' };
+          cell.numFmt = '#,##0';
+        } else if (decCols.includes(colNum) || ratioCols.includes(colNum)) {
+          cell.alignment = { vertical: 'middle', horizontal: 'right' };
+          cell.numFmt = '#,##0.00';
+        } else if (colNum === 1) {
+          cell.alignment = { vertical: 'middle', horizontal: 'left' };
+        } else {
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        }
+      });
+    };
+
+    ws3.addRow([]);
+    // BẢNG A: NHÓM NỢ
+    const secARow = ws3.addRow(['BẢNG A: CƠ CẤU DƯ NỢ THEO NHÓM NỢ']);
+    styleSubHeader(secARow, 6);
+    styleTableHeader(
+      ws3.addRow(['Nhóm nợ', 'Số KH', 'Số LDS', 'Dư nợ (VNĐ)', 'Dư nợ (Tỷ)', 'Tỷ lệ (%)'])
+    );
+    for (const g of breakdown.debtGroups) {
+      const r = ws3.addRow([
+        g.label,
+        g.customerCount,
+        g.ldsCount,
+        g.balance,
+        Number((g.balance / 1_000_000_000).toFixed(2)),
+        Number(g.ratio.toFixed(2)),
+      ]);
+      r.eachCell((cell, colNum) => {
+        cell.border = BORDER_THIN;
+        cell.font = { size: 10, color: { argb: g.group >= 3 ? 'FF991B1B' : 'FF111827' } };
+        if (colNum === 4) {
+          cell.alignment = { vertical: 'middle', horizontal: 'right' };
+          cell.numFmt = '#,##0';
+        } else if (colNum === 5 || colNum === 6) {
+          cell.alignment = { vertical: 'middle', horizontal: 'right' };
+          cell.numFmt = '#,##0.00';
+        } else if (colNum === 2 || colNum === 3) {
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        } else {
+          cell.alignment = { vertical: 'middle', horizontal: 'left' };
+        }
+      });
+    }
+    styleTotalRow(
+      ws3.addRow([
+        'TỔNG CỘNG',
+        breakdown.totalCustomers,
+        breakdown.totalLdss,
+        breakdown.totalBalance,
+        Number((breakdown.totalBalance / 1_000_000_000).toFixed(2)),
+        breakdown.totalBalance > 0 ? 100 : 0,
+      ]),
+      [4],
+      [6],
+      [5]
+    );
+
+    ws3.addRow([]);
+    // BẢNG B: THỜI HẠN
+    const secBRow = ws3.addRow(['BẢNG B: DƯ NỢ THEO THỜI HẠN']);
+    styleSubHeader(secBRow, 6);
+    styleTableHeader(
+      ws3.addRow(['Thời hạn vay', 'Số KH', 'Số LDS', 'Dư nợ (VNĐ)', 'Dư nợ (Tỷ)', 'Tỷ lệ (%)'])
+    );
+    for (const t of breakdown.terms) {
+      const r = ws3.addRow([
+        t.label,
+        t.customerCount,
+        t.ldsCount,
+        t.balance,
+        Number((t.balance / 1_000_000_000).toFixed(2)),
+        Number(t.ratio.toFixed(2)),
+      ]);
+      r.eachCell((cell, colNum) => {
+        cell.border = BORDER_THIN;
+        cell.font = { size: 10 };
+        if (colNum === 4) {
+          cell.alignment = { vertical: 'middle', horizontal: 'right' };
+          cell.numFmt = '#,##0';
+        } else if (colNum === 5 || colNum === 6) {
+          cell.alignment = { vertical: 'middle', horizontal: 'right' };
+          cell.numFmt = '#,##0.00';
+        } else if (colNum === 2 || colNum === 3) {
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        } else {
+          cell.alignment = { vertical: 'middle', horizontal: 'left' };
+        }
+      });
+    }
+    styleTotalRow(
+      ws3.addRow([
+        'TỔNG CỘNG',
+        breakdown.totalCustomers,
+        breakdown.totalLdss,
+        breakdown.totalBalance,
+        Number((breakdown.totalBalance / 1_000_000_000).toFixed(2)),
+        breakdown.totalBalance > 0 ? 100 : 0,
+      ]),
+      [4],
+      [6],
+      [5]
+    );
+
+    ws3.addRow([]);
+    // BẢNG C: MÃ NGÀNH KINH TẾ TT 15/2023
+    const secCRow = ws3.addRow(['BẢNG C: DƯ NỢ THEO MÃ NGÀNH KINH TẾ (TT 15/2023/TT-NHNN)']);
+    styleSubHeader(secCRow, 8);
+    styleTableHeader(
+      ws3.addRow([
+        'Nhóm Ngành Kinh Tế (TT 15/2023/TT-NHNN)',
+        'Số KH',
+        'Số LDS',
+        'Tổng Dư Nợ (VNĐ)',
+        'Tỷ Trọng (%)',
+        'Dư Nợ Nhóm 2 (VNĐ)',
+        'Nợ Xấu (3–5) (VNĐ)',
+        'LS BQ (%)',
+      ])
+    );
+
+    if (breakdown.totalLdss > 0 && !breakdown.hasSectorData) {
+      const noteRow = ws3.addRow([
+        'Dữ liệu hiện tại được nạp từ phiên bản cũ chưa có 2 cột mã ngành. Hãy nạp lại file SK DN hoặc Đồng bộ Drive.',
+      ]);
+      ws3.mergeCells(noteRow.number, 1, noteRow.number, 8);
+      noteRow.getCell(1).font = { italic: true, size: 10, color: { argb: 'FF92400E' } };
+    } else {
+      for (const s of breakdown.sectors) {
+        const r = ws3.addRow([
+          s.label,
+          s.customerCount,
+          s.ldsCount,
+          s.balance,
+          Number(s.ratio.toFixed(2)),
+          s.group2Balance,
+          s.badDebtBalance,
+          Number(s.weightedAvgRate.toFixed(2)),
+        ]);
+        r.eachCell((cell, colNum) => {
+          cell.border = BORDER_THIN;
+          cell.font = { size: 10 };
+          if (colNum === 4 || colNum === 6 || colNum === 7) {
+            cell.alignment = { vertical: 'middle', horizontal: 'right' };
+            cell.numFmt = '#,##0';
+          } else if (colNum === 5 || colNum === 8) {
+            cell.alignment = { vertical: 'middle', horizontal: 'right' };
+            cell.numFmt = '#,##0.00';
+          } else if (colNum === 2 || colNum === 3) {
+            cell.alignment = { vertical: 'middle', horizontal: 'center' };
+          } else {
+            cell.alignment = { vertical: 'middle', horizontal: 'left' };
+          }
+        });
+      }
+      styleTotalRow(
+        ws3.addRow([
+          'TỔNG CỘNG (KH duy nhất toàn danh mục)',
+          breakdown.totalCustomers,
+          breakdown.totalLdss,
+          breakdown.totalBalance,
+          breakdown.totalBalance > 0 ? 100 : 0,
+          breakdown.totalGroup2Balance,
+          breakdown.totalBadDebtBalance,
+          Number(breakdown.weightedAvgRate.toFixed(2)),
+        ]),
+        [4, 6, 7],
+        [5],
+        [8]
+      );
+    }
+
+    ws3.columns = [
+      { width: 48 },
+      { width: 10 },
+      { width: 10 },
+      { width: 20 },
+      { width: 14 },
+      { width: 20 },
+      { width: 20 },
+      { width: 12 },
+    ];
+  }
 
   const raw = (await workbook.xlsx.writeBuffer()) as unknown as ArrayBuffer | Uint8Array;
   const u8 = raw instanceof ArrayBuffer ? new Uint8Array(raw) : new Uint8Array(raw);

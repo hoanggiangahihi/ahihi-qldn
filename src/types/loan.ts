@@ -26,6 +26,8 @@ export interface LoanRecord {
   officerCode: string; // Cột CI (Officeruser)
   officerName: string; // Cột AG (ofcnm)
   creditType: string; // Cột CC (credittype)
+  sectorCode?: string; // Cột BH (fndprpstpcd_code): mã ngành kinh tế / mã mục đích
+  loanPurpose?: string; // Cột BG (fndprpstpcd): tên mục đích vay
   phone?: string; // Bổ sung từ lnma01 nếu có
   duePrincipalAmt?: number; // Bổ sung từ Goc den han_lnma01 nếu có
   dueInterestAmt?: number; // Bổ sung từ Lai den han_lnma01 nếu có
@@ -97,6 +99,63 @@ export interface PortfolioKpi {
   overdueLdss: number;
   thisMonthLdss: number;
   expiringLavs: number;
+}
+
+export interface DebtGroupStat {
+  group: number;
+  label: string;
+  customerCount: number;
+  ldsCount: number;
+  balance: number;
+  ratio: number;
+}
+
+export type LoanTermKey = 'THAU_CHI' | 'NGAN_HAN' | 'TRUNG_DAI_HAN';
+
+export interface LoanTermStat {
+  key: LoanTermKey;
+  label: string;
+  customerCount: number;
+  ldsCount: number;
+  balance: number;
+  ratio: number;
+}
+
+export interface SectorDetailStat {
+  sectorCode: string;
+  loanPurpose: string;
+  customerCount: number;
+  ldsCount: number;
+  balance: number;
+  ratio: number;
+  group2Balance: number;
+  badDebtBalance: number;
+  weightedAvgRate: number;
+}
+
+export interface SectorTT15Stat {
+  label: string;
+  customerCount: number;
+  ldsCount: number;
+  balance: number;
+  ratio: number;
+  group2Balance: number;
+  badDebtBalance: number;
+  weightedAvgRate: number;
+  details: SectorDetailStat[];
+}
+
+export interface PortfolioBreakdown {
+  totalBalance: number;
+  totalCustomers: number;
+  totalLdss: number;
+  totalGroup2Balance: number;
+  totalBadDebtBalance: number;
+  weightedAvgRate: number;
+  debtGroups: DebtGroupStat[];
+  terms: LoanTermStat[];
+  sectors: SectorTT15Stat[];
+  hasSectorData: boolean;
 }
 
 export interface SyncMeta {

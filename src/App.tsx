@@ -32,7 +32,9 @@ import {
   type CollateralRecord,
   type PostLoanState,
 } from './types/postLoan';
+import type { DepositRateConfig, FtpConfig } from './types/rates';
 import type { LoanCase, PromoPackage, QuickNote, WorkspaceData } from './types/workflow';
+import { createDefaultDepositRateConfig, createDefaultFtpConfig } from './utils/ratesEngine';
 import { calculateFinancialPlan } from './utils/loanCalculator';
 import {
   addDaysISO,
@@ -63,6 +65,7 @@ import { LoanPipelineView } from './components/LoanPipelineView';
 import { mergeLoansWithLnma, parseXlsBuffer } from './utils/xlsParser';
 import {
   computeKpi,
+  computePortfolioBreakdown,
   computeTable1,
   computeTable2,
   filterByScope,
@@ -111,6 +114,10 @@ export function App() {
   );
   const [quickNotes, setQuickNotes] = useState<QuickNote[]>([]);
   const [loanCases, setLoanCases] = useState<LoanCase[]>([]);
+  const [depositRates, setDepositRates] = useState<DepositRateConfig>(() =>
+    createDefaultDepositRateConfig()
+  );
+  const [ftpConfig, setFtpConfig] = useState<FtpConfig>(() => createDefaultFtpConfig());
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -131,6 +138,8 @@ export function App() {
       setPromoPackages(ws.promoPackages);
       setQuickNotes(ws.quickNotes);
       setLoanCases(ws.loanCases);
+      if (ws.depositRates) setDepositRates(ws.depositRates);
+      if (ws.ftpConfig) setFtpConfig(ws.ftpConfig);
       if (state.settings.pinEnabled && /^\d{6}$/.test(state.settings.pinCode)) {
         setLocked(true);
       }
@@ -163,6 +172,11 @@ export function App() {
   const kpi = useMemo(
     () => computeKpi(scoped.loans, table1Rows, table2Rows),
     [scoped.loans, table1Rows, table2Rows]
+  );
+
+  const breakdown = useMemo(
+    () => computePortfolioBreakdown(scoped.loans),
+    [scoped.loans]
   );
 
   const check30List = useMemo(
@@ -288,6 +302,8 @@ export function App() {
           res.workspace?.loanCases && res.workspace.loanCases.length > 0
             ? res.workspace.loanCases
             : loanCases,
+        depositRates: res.workspace?.depositRates || depositRates,
+        ftpConfig: res.workspace?.ftpConfig || ftpConfig,
       };
 
       const meta: SyncMeta = res.syncMeta || {
@@ -305,6 +321,8 @@ export function App() {
       setPromoPackages(nextWs.promoPackages);
       setQuickNotes(nextWs.quickNotes);
       setLoanCases(nextWs.loanCases);
+      if (nextWs.depositRates) setDepositRates(nextWs.depositRates);
+      if (nextWs.ftpConfig) setFtpConfig(nextWs.ftpConfig);
       setSyncMeta(meta);
 
       await Promise.all([
@@ -373,24 +391,70 @@ export function App() {
       ? loanCases.map((c) => (c.id === updated.id ? updated : c))
       : [updated, ...loanCases];
     setLoanCases(nextCases);
-    await persistWorkspace({ promoPackages, quickNotes, loanCases: nextCases });
+    await persistWorkspace({
+      promoPackages,
+      quickNotes,
+      loanCases: nextCases,
+      depositRates,
+      ftpConfig,
+    });
   };
 
   const handleDeleteCase = async (id: string) => {
     const nextCases = loanCases.filter((c) => c.id !== id);
     setLoanCases(nextCases);
     if (selectedCaseId === id) setSelectedCaseId(null);
-    await persistWorkspace({ promoPackages, quickNotes, loanCases: nextCases });
+    await persistWorkspace({
+      promoPackages,
+      quickNotes,
+      loanCases: nextCases,
+      depositRates,
+      ftpConfig,
+    });
   };
 
   const handleSaveQuickNotes = async (nextNotes: QuickNote[]) => {
     setQuickNotes(nextNotes);
-    await persistWorkspace({ promoPackages, quickNotes: nextNotes, loanCases });
+    await persistWorkspace({
+      promoPackages,
+      quickNotes: nextNotes,
+      loanCases,
+      depositRates,
+      ftpConfig,
+    });
   };
 
   const handleSavePromos = async (nextPromos: PromoPackage[]) => {
     setPromoPackages(nextPromos);
-    await persistWorkspace({ promoPackages: nextPromos, quickNotes, loanCases });
+    await persistWorkspace({
+      promoPackages: nextPromos,
+      quickNotes,
+      loanCases,
+      depositRates,
+      ftpConfig,
+    });
+  };
+
+  const handleSaveDepositRates = async (nextDeposit: DepositRateConfig) => {
+    setDepositRates(nextDeposit);
+    await persistWorkspace({
+      promoPackages,
+      quickNotes,
+      loanCases,
+      depositRates: nextDeposit,
+      ftpConfig,
+    });
+  };
+
+  const handleSaveFtpConfig = async (nextFtp: FtpConfig) => {
+    setFtpConfig(nextFtp);
+    await persistWorkspace({
+      promoPackages,
+      quickNotes,
+      loanCases,
+      depositRates,
+      ftpConfig: nextFtp,
+    });
   };
 
   if (!ready) {
@@ -528,6 +592,7 @@ export function App() {
           privacyMode={privacyMode}
           onTogglePrivacy={() => setPrivacyMode((v) => !v)}
           kpi={kpi}
+          breakdown={breakdown}
           table1Rows={table1Rows}
           table2Rows={table2Rows}
           reminders={reminders}
@@ -574,6 +639,10 @@ export function App() {
         <PromoPackagesView
           packages={promoPackages}
           onSavePackages={handleSavePromos}
+          depositRates={depositRates}
+          onSaveDepositRates={handleSaveDepositRates}
+          ftpConfig={ftpConfig}
+          onSaveFtpConfig={handleSaveFtpConfig}
           onApplyToPlanner={(promoRate, promoMonths, regularRate, minTermMonths) => {
             setCurrentPlan((prev) => ({
               ...prev,
@@ -607,6 +676,7 @@ export function App() {
         onClose={() => setAiOpen(false)}
         tabName={routeTitles[route]}
         kpi={kpi}
+        breakdown={breakdown}
         table1Rows={table1Rows}
         table2Rows={table2Rows}
         todayISO={todayISO}
@@ -633,7 +703,7 @@ export function App() {
                         todayISO
                       )
                   : route === 'BTN6'
-                    ? () => buildPromoAiContext(promoPackages, todayISO)
+                    ? () => buildPromoAiContext(promoPackages, todayISO, depositRates, ftpConfig)
                     : undefined
         }
         customPrompts={

@@ -3,10 +3,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as XLSX from 'xlsx';
 import type { LoanRecord } from '../types/loan';
-import { computeKpi, computeTable1, computeTable2 } from '../utils/loanEngine';
+import {
+  classifySectorTT15,
+  computeKpi,
+  computePortfolioBreakdown,
+  computeTable1,
+  computeTable2,
+  getLoanTermKey,
+} from '../utils/loanEngine';
 import { parseXlsBuffer } from '../utils/xlsParser';
 import { buildExcelBuffer } from '../utils/excelExport';
-import { formatExportFilename } from '../utils/vn';
+import { buildAiContextSummary } from '../utils/aiContext';
+import { formatBillionVN, formatExportFilename, formatPercentVN } from '../utils/vn';
 
 function makeLoan(overrides: Partial<LoanRecord>): LoanRecord {
   return {
@@ -236,5 +244,164 @@ describe('Nghiệp vụ Nút 4 (loanEngine + xlsParser + excelExport)', () => {
     expect(t2.filter((x) => x.status === 'OVERDUE').length).toBe(4);
     expect(t2.filter((x) => x.status === 'THIS_MONTH').length).toBe(2);
     expect(t2.filter((x) => x.status === 'NEXT_MONTH').length).toBe(0);
+
+    const breakdown = computePortfolioBreakdown(parsed.loans);
+    expect(breakdown.hasSectorData).toBe(true);
+    expect(breakdown.debtGroups.map((g) => g.group)).toEqual([1, 2, 5]);
+    expect(breakdown.terms.map((t) => t.key)).toEqual(['THAU_CHI', 'NGAN_HAN', 'TRUNG_DAI_HAN']);
+    expect(breakdown.terms[0].balance).toBe(0);
+    expect(breakdown.sectors.length).toBe(6);
+    expect(breakdown.sectors.some((s) => s.label.startsWith('Z.'))).toBe(false);
+  });
+
+  it('Định dạng tiền tỷ (formatBillionVN) & tỷ lệ (formatPercentVN)', () => {
+    expect(formatBillionVN(0)).toBe('0,00 tỷ');
+    expect(formatBillionVN(74_000_000)).toBe('0,07 tỷ');
+    expect(formatBillionVN(217_314_000_000)).toBe('217,31 tỷ');
+    expect(formatBillionVN(4_500_000)).toBe('4,5 tr');
+    expect(formatBillionVN(5_000_000)).toBe('5 tr');
+    expect(formatBillionVN(500_000)).toBe('500.000 đ');
+    expect(formatBillionVN(100_000_000, true)).toBe('••• tỷ');
+    expect(formatPercentVN(99.324)).toBe('99,32%');
+    expect(formatPercentVN(0)).toBe('0,00%');
+    expect(formatPercentVN(12.34, true)).toBe('••,••%');
+  });
+
+  it('Cơ cấu danh mục: ẩn nhóm nợ trống, giữ đủ 3 dòng thời hạn (gộp Trung+Dài), phân loại TT 15/2023', () => {
+    expect(getLoanTermKey('Thấu chi trên TK khách hàng')).toBe('THAU_CHI');
+    expect(getLoanTermKey('Vay ngắn hạn (TK 211)')).toBe('NGAN_HAN');
+    expect(getLoanTermKey('Vay trung hạn (TK 212)')).toBe('TRUNG_DAI_HAN');
+    expect(getLoanTermKey('Vay dài hạn (TK 213)')).toBe('TRUNG_DAI_HAN');
+
+    expect(classifySectorTT15('240106', 'Mua nhà ở và đất ở')).toContain('T1.');
+    expect(classifySectorTT15('240105', 'Các nhu cầu tiêu dùng khác')).toContain('T2.');
+    expect(classifySectorTT15('10304', 'Chăn nuôi lợn')).toContain('A.');
+    expect(classifySectorTT15('50402', 'Sản xuất giấy')).toContain('C.');
+    expect(classifySectorTT15('70303', 'Xây dựng chuyên dụng')).toContain('F.');
+    expect(classifySectorTT15('101001', 'Bán buôn khác')).toContain('G.');
+    expect(classifySectorTT15('120102', 'Vận tải hành khách')).toContain('H.');
+    expect(classifySectorTT15('130201', 'Nhà hàng')).toContain('I.');
+    expect(classifySectorTT15('140401', 'Thể thao')).toContain('R.');
+    expect(classifySectorTT15('200203', 'Dịch vụ cá nhân')).toContain('S.');
+    expect(classifySectorTT15('', '')).toContain('Z.');
+
+    const loans: LoanRecord[] = [
+      makeLoan({
+        cif: '1401000000001',
+        ldsNo: 'LDS1',
+        balance: 600_000_000,
+        interestRate: 7.0,
+        debtGroup: 1,
+        loanType: 'Vay ngắn hạn (TK 211)',
+        sectorCode: '240106',
+        loanPurpose: 'Mua nhà ở và đất ở',
+      }),
+      makeLoan({
+        cif: '1401000000001',
+        ldsNo: 'LDS2',
+        balance: 300_000_000,
+        interestRate: 8.0,
+        debtGroup: 2,
+        loanType: 'Vay trung hạn (TK 212)',
+        sectorCode: '240105',
+        loanPurpose: 'Các nhu cầu tiêu dùng khác',
+      }),
+      makeLoan({
+        cif: '1401000000002',
+        ldsNo: 'LDS3',
+        balance: 100_000_000,
+        interestRate: 9.0,
+        debtGroup: 5,
+        isBadDebt: true,
+        loanType: 'Vay dài hạn (TK 213)',
+        sectorCode: '101001',
+        loanPurpose: 'Bán buôn khác',
+      }),
+    ];
+
+    const bd = computePortfolioBreakdown(loans);
+    expect(bd.hasSectorData).toBe(true);
+    expect(bd.totalCustomers).toBe(2);
+    expect(bd.totalLdss).toBe(3);
+    expect(bd.totalBalance).toBe(1_000_000_000);
+    // Nhóm 3 & 4 trống -> bị ẩn
+    expect(bd.debtGroups.map((g) => g.group)).toEqual([1, 2, 5]);
+    expect(bd.debtGroups[0].ratio).toBeCloseTo(60);
+    expect(bd.debtGroups[1].ratio).toBeCloseTo(30);
+    expect(bd.debtGroups[2].ratio).toBeCloseTo(10);
+
+    // Luôn đủ 3 dòng thời hạn, Trung+Dài gộp thành 400tr (40%)
+    expect(bd.terms.map((t) => t.key)).toEqual(['THAU_CHI', 'NGAN_HAN', 'TRUNG_DAI_HAN']);
+    expect(bd.terms[0].balance).toBe(0);
+    expect(bd.terms[1].balance).toBe(600_000_000);
+    expect(bd.terms[2].balance).toBe(400_000_000);
+    expect(bd.terms[2].ratio).toBeCloseTo(40);
+
+    // LS BQ gia quyền: (600*7 + 300*8 + 100*9)/1000 = 7.5%
+    expect(bd.weightedAvgRate).toBeCloseTo(7.5);
+    expect(bd.sectors.length).toBe(3);
+    expect(bd.sectors[0].label).toContain('T1.');
+
+    // Kiểm tra cờ dữ liệu cache cũ chưa có 2 cột ngành kinh tế
+    const legacyBd = computePortfolioBreakdown([makeLoan({ sectorCode: '', loanPurpose: '' })]);
+    expect(legacyBd.hasSectorData).toBe(false);
+  });
+
+  it('Xuất Excel Sheet 3 & Ngữ cảnh Hỏi AI chứa đủ 3 báo cáo (ẩn danh PII)', async () => {
+    const today = '2026-12-19';
+    const loans = [
+      makeLoan({
+        cif: '1401000000099',
+        customerName: 'Khách Hàng Mẫu',
+        balance: 500_000_000,
+        sectorCode: '240106',
+        loanPurpose: 'Mua nhà ở và đất ở',
+      }),
+    ];
+    const t1 = computeTable1(loans, today);
+    const t2 = computeTable2(loans, today);
+    const kpi = computeKpi(loans, t1, t2);
+    const breakdown = computePortfolioBreakdown(loans);
+
+    const { buffer } = await buildExcelBuffer({
+      table1Rows: t1,
+      table2Rows: t2,
+      reminders: {},
+      scopeLabel: 'Danh mục cá nhân',
+      todayISO: today,
+      breakdown,
+    });
+    const wb = XLSX.read(buffer, { type: 'array' });
+    expect(wb.SheetNames).toEqual(['LDS Den Han', 'LAV Het Han', 'Tong Hop Co Cau']);
+
+    const aiText = buildAiContextSummary({
+      tabName: '4. Quản lý khoản vay',
+      kpi,
+      table1Rows: t1,
+      table2Rows: t2,
+      breakdown,
+      anonymize: true,
+      todayISO: today,
+    });
+    expect(aiText).toContain('CƠ CẤU NHÓM NỢ:');
+    expect(aiText).toContain('DƯ NỢ THEO THỜI HẠN:');
+    expect(aiText).toContain('DƯ NỢ THEO MÃ NGÀNH KINH TẾ (TT 15/2023/TT-NHNN):');
+    expect(aiText).not.toContain('Khách Hàng Mẫu');
+    expect(aiText).not.toContain('1401000000099');
+  });
+
+  it('Kiểm chứng trên file SK DN toàn PGD (nếu có)', () => {
+    const txnPath = path.resolve(__dirname, '../../../SK DN TXN 03 11 2026.XLS');
+    if (!fs.existsSync(txnPath)) return;
+
+    const rawBuf = fs.readFileSync(txnPath);
+    const arrBuf = rawBuf.buffer.slice(rawBuf.byteOffset, rawBuf.byteOffset + rawBuf.byteLength);
+    const parsed = parseXlsBuffer(arrBuf, 'SK DN TXN 03 11 2026.XLS');
+    const bd = computePortfolioBreakdown(parsed.loans);
+
+    expect(bd.hasSectorData).toBe(true);
+    expect(bd.terms[0].balance).toBeGreaterThan(0); // Có dư nợ Thấu chi
+    expect(bd.sectors.length).toBe(10);
+    expect(bd.sectors.some((s) => s.label.startsWith('Z.'))).toBe(false);
   });
 });
