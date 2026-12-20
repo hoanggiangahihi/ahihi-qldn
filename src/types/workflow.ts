@@ -1,6 +1,7 @@
 import type { LoanPurpose } from './planner';
 
 export type PromoGroup =
+  | 'TRUNG_DAI_HAN_SXKD_DS'
   | 'NGAN_HAN_SXKD'
   | 'TRUNG_DAI_HAN_BDS'
   | 'TIEU_DUNG'
@@ -11,6 +12,7 @@ export interface PromoRateTier {
   id: string;
   months: number;
   rate: number;
+  minTermMonths?: number;
   note?: string;
 }
 
@@ -24,6 +26,7 @@ export interface PromoPackage {
   floatFormula: string;
   prepaymentFee: string;
   conditions: string;
+  internalNote?: string;
   validFrom: string; // YYYY-MM-DD
   validTo: string; // YYYY-MM-DD
   updatedAt: string;

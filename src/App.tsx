@@ -42,6 +42,8 @@ import {
   createCaseFromPlan,
   createCaseFromQuickNote,
   createDefaultPromoPackages,
+  hasLegacySamplePromos,
+  migratePromoPackages,
 } from './utils/workflowEngine';
 import {
   buildNotesAiContext,
@@ -255,11 +257,18 @@ export function App() {
           }
         : postLoanState;
 
+      const remotePromos = res.workspace?.promoPackages;
+      let syncedPromos =
+        remotePromos && remotePromos.length > 0 ? remotePromos : promoPackages;
+      let migratedRemotePromos = false;
+      if (remotePromos && hasLegacySamplePromos(remotePromos)) {
+        const migrated = migratePromoPackages(remotePromos);
+        syncedPromos = migrated.packages;
+        migratedRemotePromos = migrated.changed;
+      }
+
       const nextWs: WorkspaceData = {
-        promoPackages:
-          res.workspace?.promoPackages && res.workspace.promoPackages.length > 0
-            ? res.workspace.promoPackages
-            : promoPackages,
+        promoPackages: syncedPromos,
         quickNotes:
           res.workspace?.quickNotes && res.workspace.quickNotes.length > 0
             ? res.workspace.quickNotes
@@ -294,6 +303,10 @@ export function App() {
         savePostLoanStateLocal(nextPostLoan),
         saveWorkspaceLocal(nextWs),
       ]);
+
+      if (migratedRemotePromos) {
+        saveWorkspaceToGas(settings.gasUrl, settings.gasApiKey, nextWs).catch(() => {});
+      }
 
       return (
         res.message ||
@@ -550,12 +563,16 @@ export function App() {
         <PromoPackagesView
           packages={promoPackages}
           onSavePackages={handleSavePromos}
-          onApplyToPlanner={(promoRate, promoMonths, regularRate) => {
+          onApplyToPlanner={(promoRate, promoMonths, regularRate, minTermMonths) => {
             setCurrentPlan((prev) => ({
               ...prev,
               promoRate,
               promoMonths,
               regularRate,
+              termMonths:
+                minTermMonths && prev.termMonths < minTermMonths
+                  ? minTermMonths
+                  : prev.termMonths,
               updatedAt: new Date().toISOString(),
             }));
             setRoute('BTN1');

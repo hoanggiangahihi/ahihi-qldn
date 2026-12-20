@@ -14,7 +14,7 @@ import {
   type PostLoanState,
 } from '../types/postLoan';
 import type { WorkspaceData } from '../types/workflow';
-import { createDefaultPromoPackages } from './workflowEngine';
+import { createDefaultPromoPackages, migratePromoPackages } from './workflowEngine';
 
 const KEYS = {
   LOANS: 'ahihi_loans_v1',
@@ -26,6 +26,7 @@ const KEYS = {
   COLLATERALS: 'ahihi_collaterals_v1',
   POST_LOAN: 'ahihi_post_loan_v1',
   WORKSPACE: 'ahihi_workspace_v1',
+  PROMO_SEED_VERSION: 'ahihi_promo_seed_v2',
 };
 
 export async function loadAllLocalState(): Promise<{
@@ -105,14 +106,36 @@ export async function savePostLoanStateLocal(state: PostLoanState): Promise<void
 }
 
 export async function loadWorkspaceLocal(todayISO: string): Promise<WorkspaceData> {
-  const stored = await get<Partial<WorkspaceData>>(KEYS.WORKSPACE);
+  const [stored, migratedV2] = await Promise.all([
+    get<Partial<WorkspaceData>>(KEYS.WORKSPACE),
+    get<boolean>(KEYS.PROMO_SEED_VERSION),
+  ]);
+
+  const quickNotes = stored?.quickNotes || [];
+  const loanCases = stored?.loanCases || [];
+
+  if (!stored?.promoPackages || stored.promoPackages.length === 0) {
+    const promoPackages = createDefaultPromoPackages(todayISO);
+    if (!migratedV2) {
+      await set(KEYS.PROMO_SEED_VERSION, true);
+    }
+    return { promoPackages, quickNotes, loanCases };
+  }
+
+  if (!migratedV2) {
+    const { packages, changed } = migratePromoPackages(stored.promoPackages);
+    const nextWs: WorkspaceData = { promoPackages: packages, quickNotes, loanCases };
+    if (changed) {
+      await saveWorkspaceLocal(nextWs);
+    }
+    await set(KEYS.PROMO_SEED_VERSION, true);
+    return nextWs;
+  }
+
   return {
-    promoPackages:
-      stored?.promoPackages && stored.promoPackages.length > 0
-        ? stored.promoPackages
-        : createDefaultPromoPackages(todayISO),
-    quickNotes: stored?.quickNotes || [],
-    loanCases: stored?.loanCases || [],
+    promoPackages: stored.promoPackages,
+    quickNotes,
+    loanCases,
   };
 }
 

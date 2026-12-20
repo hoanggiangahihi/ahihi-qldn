@@ -5,8 +5,10 @@ import {
   Check,
   Copy,
   Edit3,
+  Lock,
   Percent,
   Plus,
+  RotateCcw,
   Search,
   Sparkles,
   Trash2,
@@ -16,6 +18,9 @@ import type { PromoGroup, PromoPackage, PromoRateTier } from '../types/workflow'
 import {
   buildPromoZaloText,
   classifyPackageStatus,
+  createHni938PromoPackage,
+  formatMinTermLabel,
+  formatRateVN,
   PROMO_GROUP_LABELS,
 } from '../utils/workflowEngine';
 import { formatDateVN, removeDiacritics } from '../utils/vn';
@@ -23,7 +28,12 @@ import { formatDateVN, removeDiacritics } from '../utils/vn';
 interface PromoPackagesViewProps {
   packages: PromoPackage[];
   onSavePackages: (next: PromoPackage[]) => Promise<void>;
-  onApplyToPlanner: (promoRate: number, promoMonths: number, regularRate: number) => void;
+  onApplyToPlanner: (
+    promoRate: number,
+    promoMonths: number,
+    regularRate: number,
+    minTermMonths?: number
+  ) => void;
   todayISO: string;
   onBack: () => void;
   onOpenAi: () => void;
@@ -32,13 +42,14 @@ interface PromoPackagesViewProps {
 const EMPTY_FORM = (): PromoPackage => ({
   id: `promo_${Date.now()}`,
   name: '',
-  group: 'TRUNG_DAI_HAN_BDS',
+  group: 'TRUNG_DAI_HAN_SXKD_DS',
   docRef: '',
-  tiers: [{ id: `t_${Date.now()}`, months: 12, rate: 6.5, note: '12 tháng đầu' }],
-  regularRate: 9.5,
-  floatFormula: 'LS tiết kiệm 12T + biên độ 3.5%',
-  prepaymentFee: 'Năm 1-2: 1.5% • Năm 3-4: 1.0% • Từ năm 5: 0%',
+  tiers: [{ id: `t_${Date.now()}`, months: 12, rate: 8.3, minTermMonths: 36 }],
+  regularRate: 9.3,
+  floatFormula: 'Điều chỉnh theo sàn LS cho vay trung dài hạn VND thông thường',
+  prepaymentFee: 'Năm 1: 2% • Năm 2: 1,5% • Từ năm 3 trở đi: 1%',
   conditions: '',
+  internalNote: '',
   validFrom: '',
   validTo: '',
   updatedAt: new Date().toISOString(),
@@ -70,9 +81,10 @@ export function PromoPackagesView({
     return packages.filter((p) => {
       if (groupFilter !== 'ALL' && p.group !== groupFilter) return false;
       if (!qNorm) return true;
-      return removeDiacritics(`${p.name} ${p.docRef} ${p.conditions} ${p.prepaymentFee}`).includes(
-        qNorm
-      );
+      const groupLabel = PROMO_GROUP_LABELS[p.group] || '';
+      return removeDiacritics(
+        `${p.name} ${p.docRef} ${p.conditions} ${p.internalNote || ''} ${p.prepaymentFee} ${groupLabel}`
+      ).includes(qNorm);
     });
   }, [packages, groupFilter, qNorm]);
 
@@ -92,14 +104,22 @@ export function PromoPackagesView({
       showToast('Vui lòng nhập tên gói ưu đãi.');
       return;
     }
-    const cleanTiers = editingPkg.tiers.filter((t) => t.months > 0 && t.rate > 0);
+    const cleanTiers = editingPkg.tiers
+      .filter((t) => t.months > 0 && t.rate > 0)
+      .map((t) => ({
+        ...t,
+        minTermMonths:
+          t.minTermMonths && t.minTermMonths > 0 ? Math.round(t.minTermMonths) : undefined,
+      }));
     if (cleanTiers.length === 0) {
       showToast('Cần ít nhất 1 mức lãi suất ưu đãi.');
       return;
     }
+    const trimmedInternal = (editingPkg.internalNote || '').trim();
     const nextItem: PromoPackage = {
       ...editingPkg,
       name: editingPkg.name.trim(),
+      internalNote: trimmedInternal || undefined,
       tiers: cleanTiers,
       updatedAt: new Date().toISOString(),
     };
@@ -202,134 +222,187 @@ export function PromoPackagesView({
         </section>
 
         {/* Danh sách Flashcard */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {filtered.map((pkg) => {
-            const st = classifyPackageStatus(pkg, todayISO);
-            const activeTierId = selectedTierByPkg[pkg.id] || pkg.tiers[0]?.id;
-            const chosenTier =
-              pkg.tiers.find((t) => t.id === activeTierId) || pkg.tiers[0];
-
-            return (
-              <div
-                key={pkg.id}
-                className={`bg-white rounded-3xl border p-4 shadow-sm flex flex-col justify-between space-y-3 ${
-                  st === 'EXPIRED' ? 'border-slate-300 opacity-75' : 'border-slate-200'
-                }`}
+        {filtered.length === 0 ? (
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 text-center space-y-3">
+            <div className="text-sm font-semibold text-slate-600">
+              {packages.length === 0
+                ? 'Chưa có gói vay ưu đãi nào trong thư viện.'
+                : 'Không tìm thấy gói vay phù hợp với bộ lọc hiện tại.'}
+            </div>
+            {packages.length === 0 && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await onSavePackages([createHni938PromoPackage()]);
+                  showToast('Đã nạp gói chuẩn 938 (CN Hà Nội I).');
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#8B1D3B] text-white text-xs font-extrabold"
               >
-                <div className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 text-[11px] font-bold">
-                          {PROMO_GROUP_LABELS[pkg.group]}
-                        </span>
-                        {st === 'EXPIRING_SOON' && (
-                          <span className="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[11px] font-extrabold">
-                            🟡 Sắp hết hạn
+                <RotateCcw className="w-4 h-4" />
+                Nạp lại gói chuẩn 938 (CN Hà Nội I)
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {filtered.map((pkg) => {
+              const st = classifyPackageStatus(pkg, todayISO);
+              const activeTierId = selectedTierByPkg[pkg.id] || pkg.tiers[0]?.id;
+              const chosenTier =
+                pkg.tiers.find((t) => t.id === activeTierId) || pkg.tiers[0];
+
+              return (
+                <div
+                  key={pkg.id}
+                  className={`bg-white rounded-3xl border p-4 shadow-sm flex flex-col justify-between space-y-3 ${
+                    st === 'EXPIRED' ? 'border-slate-300 opacity-75' : 'border-slate-200'
+                  }`}
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 text-[11px] font-bold">
+                            {PROMO_GROUP_LABELS[pkg.group] || pkg.group}
                           </span>
-                        )}
-                        {st === 'EXPIRED' && (
-                          <span className="px-2 py-0.5 rounded-md bg-slate-700 text-white text-[11px] font-bold">
-                            ⚫ Hết hiệu lực
-                          </span>
-                        )}
+                          {st === 'EXPIRING_SOON' && (
+                            <span className="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[11px] font-extrabold">
+                              🟡 Sắp hết hạn
+                            </span>
+                          )}
+                          {st === 'EXPIRED' && (
+                            <span className="px-2 py-0.5 rounded-md bg-slate-700 text-white text-[11px] font-bold">
+                              ⚫ Hết hiệu lực
+                            </span>
+                          )}
+                        </div>
+                        <h2 className="font-extrabold text-base text-slate-900">{pkg.name}</h2>
+                        {pkg.docRef && <div className="text-xs text-slate-500">CV: {pkg.docRef}</div>}
                       </div>
-                      <h2 className="font-extrabold text-base text-slate-900">{pkg.name}</h2>
-                      {pkg.docRef && <div className="text-xs text-slate-500">CV: {pkg.docRef}</div>}
-                    </div>
 
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setEditingPkg(pkg)}
-                        className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"
-                        title="Sửa gói"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(pkg.id)}
-                        className="p-2 rounded-xl text-slate-400 hover:text-red-600"
-                        title="Xóa gói"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Các mức lãi suất ưu đãi */}
-                  <div className="flex flex-wrap gap-2 py-1">
-                    {pkg.tiers.map((tier) => {
-                      const isSel = tier.id === chosenTier?.id;
-                      return (
+                      <div className="flex items-center gap-1">
                         <button
-                          key={tier.id}
                           type="button"
-                          onClick={() =>
-                            setSelectedTierByPkg({ ...selectedTierByPkg, [pkg.id]: tier.id })
-                          }
-                          className={`px-3.5 py-1.5 text-xs font-extrabold tabular-nums ${
-                            isSel ? 'glass-pill-active' : 'glass-pill'
-                          }`}
+                          onClick={() => setEditingPkg(pkg)}
+                          className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"
+                          title="Sửa gói"
                         >
-                          {tier.months}T: {tier.rate}%/năm
+                          <Edit3 className="w-4 h-4" />
                         </button>
-                      );
-                    })}
-                  </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(pkg.id)}
+                          className="p-2 rounded-xl text-slate-400 hover:text-red-600"
+                          title="Xóa gói"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
 
-                  <div className="text-xs text-slate-700 space-y-1 bg-slate-50 p-3 rounded-2xl border border-slate-100">
-                    <div>
-                      <b>Sau ưu đãi:</b> {pkg.regularRate}%/năm{' '}
-                      {pkg.floatFormula ? `(${pkg.floatFormula})` : ''}
+                    {/* Các mức lãi suất ưu đãi */}
+                    <div className="flex flex-wrap gap-2 py-1">
+                      {pkg.tiers.map((tier) => {
+                        const isSel = tier.id === chosenTier?.id;
+                        const subLabel =
+                          formatMinTermLabel(tier.minTermMonths, true) || tier.note || '';
+                        return (
+                          <button
+                            key={tier.id}
+                            type="button"
+                            onClick={() =>
+                              setSelectedTierByPkg({ ...selectedTierByPkg, [pkg.id]: tier.id })
+                            }
+                            className={`px-3.5 py-2 rounded-2xl text-left flex flex-col items-start tabular-nums ${
+                              isSel ? 'glass-pill-active' : 'glass-pill'
+                            }`}
+                          >
+                            <span className="text-xs font-extrabold">
+                              {tier.months}T: {formatRateVN(tier.rate)}%/năm
+                            </span>
+                            {subLabel && (
+                              <span
+                                className={`text-[10px] font-semibold leading-tight mt-0.5 ${
+                                  isSel ? 'text-amber-100' : 'text-slate-500'
+                                }`}
+                              >
+                                {subLabel}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
-                    <div>
-                      <b>Phí trả trước hạn:</b> {pkg.prepaymentFee}
-                    </div>
-                    {pkg.conditions && (
+
+                    <div className="text-xs text-slate-700 space-y-1 bg-slate-50 p-3 rounded-2xl border border-slate-100">
                       <div>
-                        <b>Điều kiện:</b> {pkg.conditions}
+                        <b>Sau ưu đãi:</b> {formatRateVN(pkg.regularRate)}%/năm{' '}
+                        {pkg.floatFormula ? `(${pkg.floatFormula})` : ''}
+                      </div>
+                      <div>
+                        <b>Phí trả trước hạn:</b> {pkg.prepaymentFee}
+                      </div>
+                      {pkg.conditions && (
+                        <div>
+                          <b>Điều kiện:</b> {pkg.conditions}
+                        </div>
+                      )}
+                      {pkg.validTo && (
+                        <div>
+                          <b>Hiệu lực đến:</b> {formatDateVN(pkg.validTo)}
+                        </div>
+                      )}
+                    </div>
+
+                    {pkg.internalNote?.trim() && (
+                      <div className="bg-amber-50/90 border border-dashed border-amber-300/90 rounded-2xl p-3 space-y-1 text-xs text-amber-950">
+                        <div className="flex items-center gap-1.5 font-extrabold text-[11px] uppercase tracking-wide text-amber-900">
+                          <Lock className="w-3.5 h-3.5 shrink-0" />
+                          <span>Ghi chú nội bộ CBTD (không copy Zalo)</span>
+                        </div>
+                        <div className="whitespace-pre-line leading-relaxed text-[11.5px]">
+                          {pkg.internalNote}
+                        </div>
                       </div>
                     )}
-                    {pkg.validTo && (
-                      <div>
-                        <b>Hiệu lực đến:</b> {formatDateVN(pkg.validTo)}
-                      </div>
-                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (chosenTier) {
+                          onApplyToPlanner(
+                            chosenTier.rate,
+                            chosenTier.months,
+                            pkg.regularRate,
+                            chosenTier.minTermMonths
+                          );
+                        }
+                      }}
+                      className="flex-1 py-2.5 px-3 rounded-xl bg-[#8B1D3B] text-white text-xs font-extrabold flex items-center justify-center gap-1.5"
+                    >
+                      <Calculator className="w-4 h-4" />
+                      Tính ở Nút 1
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(pkg)}
+                      className="py-2.5 px-3 rounded-xl border border-slate-300 bg-white text-xs font-bold text-sky-700 flex items-center gap-1"
+                    >
+                      {copiedId === pkg.id ? (
+                        <Check className="w-4 h-4 text-emerald-600" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
+                      Copy Zalo
+                    </button>
                   </div>
                 </div>
-
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (chosenTier) {
-                        onApplyToPlanner(chosenTier.rate, chosenTier.months, pkg.regularRate);
-                      }
-                    }}
-                    className="flex-1 py-2.5 px-3 rounded-xl bg-[#8B1D3B] text-white text-xs font-extrabold flex items-center justify-center gap-1.5"
-                  >
-                    <Calculator className="w-4 h-4" />
-                    Tính ở Nút 1
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(pkg)}
-                    className="py-2.5 px-3 rounded-xl border border-slate-300 bg-white text-xs font-bold text-sky-700 flex items-center gap-1"
-                  >
-                    {copiedId === pkg.id ? (
-                      <Check className="w-4 h-4 text-emerald-600" />
-                    ) : (
-                      <Copy className="w-4 h-4" />
-                    )}
-                    Copy Zalo
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </main>
 
       {/* Modal Thêm / Sửa gói ưu đãi */}
@@ -408,52 +481,83 @@ export function PromoPackagesView({
                   </button>
                 </div>
                 {editingPkg.tiers.map((t) => (
-                  <div key={t.id} className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      value={t.months}
-                      onChange={(e) =>
-                        setEditingPkg({
-                          ...editingPkg,
-                          tiers: editingPkg.tiers.map((x) =>
-                            x.id === t.id ? { ...x, months: Number(e.target.value) || 0 } : x
-                          ),
-                        })
-                      }
-                      className="w-24 px-2.5 py-2 rounded-xl border border-slate-300 text-base"
-                      placeholder="Tháng"
-                    />
-                    <span className="text-xs text-slate-500">tháng:</span>
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={t.rate}
-                      onChange={(e) =>
-                        setEditingPkg({
-                          ...editingPkg,
-                          tiers: editingPkg.tiers.map((x) =>
-                            x.id === t.id ? { ...x, rate: Number(e.target.value) || 0 } : x
-                          ),
-                        })
-                      }
-                      className="w-24 px-2.5 py-2 rounded-xl border border-slate-300 text-base"
-                      placeholder="%"
-                    />
-                    <span className="text-xs text-slate-500">%/năm</span>
-                    {editingPkg.tiers.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() =>
+                  <div key={t.id} className="grid grid-cols-12 gap-2 items-end bg-slate-50 p-2 rounded-xl border border-slate-200/80">
+                    <div className="col-span-4">
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
+                        Cố định (tháng)
+                      </label>
+                      <input
+                        type="number"
+                        value={t.months}
+                        onChange={(e) =>
                           setEditingPkg({
                             ...editingPkg,
-                            tiers: editingPkg.tiers.filter((x) => x.id !== t.id),
+                            tiers: editingPkg.tiers.map((x) =>
+                              x.id === t.id ? { ...x, months: Number(e.target.value) || 0 } : x
+                            ),
                           })
                         }
-                        className="p-1.5 text-slate-400 hover:text-red-600"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
+                        className="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-base"
+                        placeholder="Tháng"
+                      />
+                    </div>
+                    <div className="col-span-3">
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
+                        LS (%/năm)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={t.rate}
+                        onChange={(e) =>
+                          setEditingPkg({
+                            ...editingPkg,
+                            tiers: editingPkg.tiers.map((x) =>
+                              x.id === t.id ? { ...x, rate: Number(e.target.value) || 0 } : x
+                            ),
+                          })
+                        }
+                        className="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-base"
+                        placeholder="%"
+                      />
+                    </div>
+                    <div className="col-span-4">
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
+                        Vay tối thiểu (T)
+                      </label>
+                      <input
+                        type="number"
+                        value={t.minTermMonths ?? ''}
+                        onChange={(e) => {
+                          const raw = e.target.value.trim();
+                          const val = raw === '' ? undefined : Number(raw) || 0;
+                          setEditingPkg({
+                            ...editingPkg,
+                            tiers: editingPkg.tiers.map((x) =>
+                              x.id === t.id ? { ...x, minTermMonths: val } : x
+                            ),
+                          });
+                        }}
+                        className="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-base"
+                        placeholder="VD: 36"
+                      />
+                    </div>
+                    <div className="col-span-1 flex justify-end pb-1.5">
+                      {editingPkg.tiers.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingPkg({
+                              ...editingPkg,
+                              tiers: editingPkg.tiers.filter((x) => x.id !== t.id),
+                            })
+                          }
+                          className="p-1.5 text-slate-400 hover:text-red-600"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -488,6 +592,19 @@ export function PromoPackagesView({
 
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">
+                  Công thức / quy định sau ưu đãi
+                </label>
+                <input
+                  type="text"
+                  value={editingPkg.floatFormula}
+                  onChange={(e) => setEditingPkg({ ...editingPkg, floatFormula: e.target.value })}
+                  placeholder="VD: Điều chỉnh theo sàn LS trung dài hạn VND thông thường"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-base"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">
                   Phí trả nợ trước hạn
                 </label>
                 <input
@@ -500,13 +617,27 @@ export function PromoPackagesView({
 
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">
-                  Điều kiện áp dụng
+                  Điều kiện áp dụng (gửi khách Zalo)
                 </label>
                 <textarea
-                  rows={2}
+                  rows={3}
                   value={editingPkg.conditions}
                   onChange={(e) => setEditingPkg({ ...editingPkg, conditions: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-base"
+                />
+              </div>
+
+              <div className="bg-amber-50/80 border border-dashed border-amber-300 rounded-2xl p-3">
+                <label className="flex items-center gap-1.5 text-xs font-extrabold text-amber-900 mb-1">
+                  <Lock className="w-3.5 h-3.5" />
+                  Ghi chú nội bộ CBTD (KHÔNG copy khi gửi Zalo)
+                </label>
+                <textarea
+                  rows={4}
+                  value={editingPkg.internalNote ?? ''}
+                  onChange={(e) => setEditingPkg({ ...editingPkg, internalNote: e.target.value })}
+                  placeholder="Mã SP IPCAS, NIM/FTP, xếp hạng tín dụng nội bộ, mã ngành loại trừ..."
+                  className="w-full px-3 py-2 rounded-xl border border-amber-200 bg-white text-base"
                 />
               </div>
             </div>

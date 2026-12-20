@@ -10,6 +10,7 @@ import { addDaysISO } from './postLoanEngine';
 import { formatDateVN, formatVND } from './vn';
 
 export const PROMO_GROUP_LABELS: Record<PromoGroup, string> = {
+  TRUNG_DAI_HAN_SXKD_DS: 'Trung dài hạn SXKD & Đời sống',
   NGAN_HAN_SXKD: 'Ngắn hạn SXKD',
   TRUNG_DAI_HAN_BDS: 'Trung dài hạn BĐS',
   TIEU_DUNG: 'Tiêu dùng / CBCNV',
@@ -17,80 +18,90 @@ export const PROMO_GROUP_LABELS: Record<PromoGroup, string> = {
   DOANH_NGHIEP: 'Doanh nghiệp',
 };
 
-export function createDefaultPromoPackages(todayISO = '2026-12-19'): PromoPackage[] {
-  const validToDefault = `${todayISO.slice(0, 4)}-12-31`;
-  const nextYearEnd = `${Number(todayISO.slice(0, 4)) + 1}-06-30`;
-  return [
-    {
-      id: 'promo_tdh_bds',
-      name: 'Ưu đãi Trung dài hạn Mua nhà / BĐS',
-      group: 'TRUNG_DAI_HAN_BDS',
-      docRef: 'Mẫu tham khảo (sửa theo CV hiện hành)',
-      tiers: [
-        { id: 't1', months: 12, rate: 6.5, note: 'Cố định 12 tháng đầu' },
-        { id: 't2', months: 18, rate: 7.5, note: 'Cố định 18 tháng đầu' },
-        { id: 't3', months: 24, rate: 8.0, note: 'Cố định 24 tháng đầu' },
-      ],
-      regularRate: 9.5,
-      floatFormula: 'LS tiết kiệm 12T + biên độ 3.5% - 4.0%',
-      prepaymentFee: 'Năm 1-2: 1.5% • Năm 3-4: 1.0% • Từ năm 5: Miễn phí',
-      conditions: 'Khách hàng cá nhân giải ngân mới, có TSBD là BĐS.',
-      validFrom: `${todayISO.slice(0, 4)}-01-01`,
-      validTo: nextYearEnd,
-      updatedAt: new Date().toISOString(),
-    },
-    {
-      id: 'promo_nh_sxkd',
-      name: 'Ưu đãi Ngắn hạn Phục vụ SXKD',
-      group: 'NGAN_HAN_SXKD',
-      docRef: 'Mẫu tham khảo (sửa theo CV hiện hành)',
-      tiers: [
-        { id: 't1', months: 6, rate: 5.5, note: 'Kỳ hạn vay <= 6 tháng' },
-        { id: 't2', months: 12, rate: 6.2, note: 'Kỳ hạn vay 7-12 tháng' },
-      ],
-      regularRate: 8.0,
-      floatFormula: 'Áp dụng cho từng khế ước nhận nợ mới',
-      prepaymentFee: 'Miễn phí hoặc theo thỏa thuận trên HĐTD',
-      conditions: 'Hộ kinh doanh / Cá nhân có GPKD hoặc phương án SXKD rõ ràng.',
-      validFrom: `${todayISO.slice(0, 4)}-01-01`,
-      validTo: nextYearEnd,
-      updatedAt: new Date().toISOString(),
-    },
-    {
-      id: 'promo_tieudung',
-      name: 'Ưu đãi Tiêu dùng / Cán bộ công chức',
-      group: 'TIEU_DUNG',
-      docRef: 'Mẫu tham khảo (sửa theo CV hiện hành)',
-      tiers: [
-        { id: 't1', months: 12, rate: 7.0, note: '12 tháng đầu' },
-        { id: 't2', months: 24, rate: 7.8, note: '24 tháng đầu' },
-      ],
-      regularRate: 9.8,
-      floatFormula: 'LS huy động 12T + biên độ',
-      prepaymentFee: 'Năm 1: 1.5% • Năm 2-3: 1.0% • Sau năm 3: 0%',
-      conditions: 'Nhận lương qua tài khoản hoặc công tác tại đơn vị liên kết.',
-      validFrom: `${todayISO.slice(0, 4)}-01-01`,
-      validTo: validToDefault,
-      updatedAt: new Date().toISOString(),
-    },
-    {
-      id: 'promo_dn',
-      name: 'Gói tín dụng Doanh nghiệp SME',
-      group: 'DOANH_NGHIEP',
-      docRef: 'Mẫu tham khảo (sửa theo CV hiện hành)',
-      tiers: [
-        { id: 't1', months: 6, rate: 5.2, note: 'Ngắn hạn bổ sung vốn lưu động' },
-        { id: 't2', months: 12, rate: 6.0, note: 'Trung dài hạn đầu tư TSCĐ' },
-      ],
-      regularRate: 8.5,
-      floatFormula: 'Theo thông báo lãi suất KHDN từng thời kỳ',
-      prepaymentFee: 'Theo quy định trên từng HĐTD doanh nghiệp',
-      conditions: 'Doanh nghiệp hoạt động tối thiểu 12 tháng, xếp hạng từ A trở lên.',
-      validFrom: `${todayISO.slice(0, 4)}-01-01`,
-      validTo: nextYearEnd,
-      updatedAt: new Date().toISOString(),
-    },
-  ];
+export const HNI_938_PROMO_ID = 'promo_hni_938_2026';
+
+const LEGACY_SAMPLE_IDS = new Set([
+  'promo_tdh_bds',
+  'promo_nh_sxkd',
+  'promo_tieudung',
+  'promo_dn',
+]);
+
+export function formatRateVN(rate: number): string {
+  return String(rate).replace('.', ',');
+}
+
+export function formatMinTermLabel(minTermMonths?: number, compact = false): string {
+  if (!minTermMonths || minTermMonths <= 0) return '';
+  if (minTermMonths >= 24 && minTermMonths % 12 === 0) {
+    const years = minTermMonths / 12;
+    return compact
+      ? `Vay ≥ ${years} năm (${minTermMonths}T)`
+      : `kỳ hạn vay tối thiểu ${years} năm (${minTermMonths} tháng)`;
+  }
+  return compact
+    ? `Vay ≥ ${minTermMonths} tháng`
+    : `kỳ hạn vay tối thiểu ${minTermMonths} tháng`;
+}
+
+export function createHni938PromoPackage(): PromoPackage {
+  return {
+    id: HNI_938_PROMO_ID,
+    name: 'Chính sách LS Trung dài hạn SXKD & Đời sống (CN Hà Nội I)',
+    group: 'TRUNG_DAI_HAN_SXKD_DS',
+    docRef: '938/NHNo-ALCO • 151, 210, 1115, 1869/NHNo.HNI-KH&QLRR',
+    tiers: [
+      { id: 't_938_6t', months: 6, rate: 7.8, minTermMonths: 18, note: 'Cố định 06 tháng đầu' },
+      { id: 't_938_12t', months: 12, rate: 8.3, minTermMonths: 36, note: 'Cố định 12 tháng đầu' },
+      { id: 't_938_18t', months: 18, rate: 8.5, minTermMonths: 60, note: 'Cố định 18 tháng đầu' },
+    ],
+    regularRate: 9.3,
+    floatFormula:
+      'Điều chỉnh sau ưu đãi, không thấp hơn sàn LS trung dài hạn VND thông thường (9,3%/năm)',
+    prepaymentFee:
+      'Năm thứ 1: 2% • Năm thứ 2: 1,5% • Từ năm thứ 3 trở đi: 1% (trên số tiền trả nợ trước hạn)',
+    conditions:
+      'Áp dụng cho khoản giải ngân mới trung, dài hạn VND của KH Cá nhân & Doanh nghiệp phục vụ SXKD thông thường, nhu cầu đời sống, Nhà ở xã hội, Khu công nghiệp/Khu chế xuất. Không áp dụng cho vay kinh doanh BĐS thương mại, vay mua/xây dựng/sửa chữa nhà ở thương mại và nhận chuyển nhượng đất ở. Khách hàng không có nợ xấu tại các TCTD, không có nợ cơ cấu tại Agribank; không áp dụng đồng thời với các chương trình ưu đãi tín dụng khác.',
+    internalNote: [
+      '• Mức LS trên là mức TỐI THIỂU (sàn) áp dụng từ 03/02/2026 (VB 1804/NHNo-ALCO & 210/NHNo.HNI-KH&QLRR).',
+      '• Mã SP IPCAS: ALCO-CSTDH-6T (6T) | ALCO-CSTDH-12T (12T) | ALCO-CSTDH-18T (18T).',
+      '• Hỗ trợ FTP đặc thù từ TSC: NIM.DN tối thiểu 1,25%/năm (6T) | 1,50%/năm (12T, 18T).',
+      '• Xếp hạng tín dụng nội bộ: A1 – A12. Phát sinh nợ xấu hoặc cơ cấu lại thời hạn trả nợ (trừ cơ cấu giữ nguyên nhóm nợ theo NHNN) → chuyển về LS thông thường.',
+      '• Mở rộng từ 19/06/2026 (VB 1115): áp dụng cho NOXH, KCN/KCX; vẫn loại trừ 24 mã ngành BĐS & nhà ở thương mại (80101, 80103–80109, 80114, 80119–80124, 240101, 240106, 240111–240112, 240115–240118, 240121).',
+      '• Chuỗi văn bản: 938 (20/01) → 151 (26/01) → 1804 & 210 (02/02) → 5201 (31/03) → 1115 (19/06) → 1869 (08/10/2026, gia hạn đến 31/12/2026).',
+    ].join('\n'),
+    validFrom: '2026-01-30',
+    validTo: '2026-12-31',
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function createDefaultPromoPackages(_todayISO = '2026-12-20'): PromoPackage[] {
+  return [createHni938PromoPackage()];
+}
+
+export function hasLegacySamplePromos(existing: PromoPackage[] | undefined): boolean {
+  if (!existing || existing.length === 0) return false;
+  return existing.some(
+    (p) => LEGACY_SAMPLE_IDS.has(p.id) && (p.docRef || '').includes('Mẫu tham khảo')
+  );
+}
+
+export function migratePromoPackages(existing: PromoPackage[] | undefined): {
+  packages: PromoPackage[];
+  changed: boolean;
+} {
+  if (!existing || existing.length === 0) {
+    return { packages: [createHni938PromoPackage()], changed: true };
+  }
+  const filtered = existing.filter(
+    (p) => !(LEGACY_SAMPLE_IDS.has(p.id) && (p.docRef || '').includes('Mẫu tham khảo'))
+  );
+  let changed = filtered.length !== existing.length;
+  const has938 = filtered.some((p) => p.id === HNI_938_PROMO_ID);
+  const packages = has938 ? filtered : [createHni938PromoPackage(), ...filtered];
+  if (!has938) changed = true;
+  return { packages, changed };
 }
 
 /**
@@ -254,16 +265,25 @@ export function classifyPackageStatus(pkg: PromoPackage, todayISO: string): Prom
 }
 
 export function buildPromoZaloText(pkg: PromoPackage): string {
-  const tierLines = pkg.tiers.map(
-    (t) => `  • Ưu đãi ${t.months} tháng đầu: ${t.rate}%/năm${t.note ? ` (${t.note})` : ''}`
-  );
+  const tierLines = pkg.tiers.map((t) => {
+    const minTerm = formatMinTermLabel(t.minTermMonths, false);
+    const cleanNote = (t.note || '').trim();
+    const isRedundantNote =
+      !cleanNote ||
+      cleanNote.toLowerCase() === `cố định ${t.months} tháng đầu` ||
+      cleanNote.toLowerCase() === `cố định 0${t.months} tháng đầu` ||
+      cleanNote.toLowerCase() === `${t.months} tháng đầu`;
+    const details = [minTerm, !isRedundantNote ? cleanNote : ''].filter(Boolean).join(' • ');
+    return `  • Ưu đãi ${t.months} tháng đầu: ${formatRateVN(t.rate)}%/năm${details ? ` (${details})` : ''}`;
+  });
+  const floatText = pkg.floatFormula?.trim() ? ` (${pkg.floatFormula.trim()})` : '';
   return [
     `Em gửi mình thông tin gói lãi suất ưu đãi tại Agribank để tham khảo nhé:`,
     `⭐ *${pkg.name}*`,
     ...tierLines,
-    `- Sau thời gian ưu đãi (dự kiến): ${pkg.regularRate}%/năm (${pkg.floatFormula})`,
-    `- Phí trả nợ trước hạn: ${pkg.prepaymentFee}`,
-    `- Điều kiện áp dụng: ${pkg.conditions}`,
+    `- Sau thời gian ưu đãi (dự kiến): ${formatRateVN(pkg.regularRate)}%/năm${floatText}`,
+    pkg.prepaymentFee?.trim() ? `- Phí trả nợ trước hạn: ${pkg.prepaymentFee.trim()}` : '',
+    pkg.conditions?.trim() ? `- Điều kiện áp dụng: ${pkg.conditions.trim()}` : '',
     pkg.validTo ? `- Chương trình áp dụng đến: ${formatDateVN(pkg.validTo)}` : '',
   ]
     .filter(Boolean)

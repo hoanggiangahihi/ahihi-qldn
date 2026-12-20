@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { createDefaultFinancialPlan } from '../types/planner';
 import {
   buildMissingDocsZaloText,
+  buildPromoZaloText,
   classifyPackageStatus,
   computeCaseProgress,
   createCaseFromPlan,
   createCaseFromQuickNote,
   createDefault9Steps,
   createDefaultPromoPackages,
+  HNI_938_PROMO_ID,
+  migratePromoPackages,
 } from '../utils/workflowEngine';
 
 describe('Nghiệp vụ Nút 2, Nút 3, Nút 6 (workflowEngine)', () => {
@@ -71,5 +74,85 @@ describe('Nghiệp vụ Nút 2, Nút 3, Nút 6 (workflowEngine)', () => {
       'EXPIRING_SOON'
     );
     expect(classifyPackageStatus({ ...pkg, validTo: '2026-12-10' }, '2026-12-19')).toBe('EXPIRED');
+  });
+
+  it('Gói chuẩn mặc định 938/151/210/1115/1869 CN Hà Nội I khớp đầy đủ thông số', () => {
+    const pkgs = createDefaultPromoPackages('2026-12-20');
+    expect(pkgs).toHaveLength(1);
+    const pkg = pkgs[0];
+
+    expect(pkg.id).toBe(HNI_938_PROMO_ID);
+    expect(pkg.group).toBe('TRUNG_DAI_HAN_SXKD_DS');
+    expect(pkg.docRef).toContain('938');
+    expect(pkg.docRef).toContain('151');
+    expect(pkg.docRef).toContain('210');
+    expect(pkg.docRef).toContain('1115');
+    expect(pkg.docRef).toContain('1869');
+
+    expect(pkg.tiers).toHaveLength(3);
+    expect(pkg.tiers[0]).toMatchObject({ months: 6, rate: 7.8, minTermMonths: 18 });
+    expect(pkg.tiers[1]).toMatchObject({ months: 12, rate: 8.3, minTermMonths: 36 });
+    expect(pkg.tiers[2]).toMatchObject({ months: 18, rate: 8.5, minTermMonths: 60 });
+
+    expect(pkg.regularRate).toBe(9.3);
+    expect(pkg.prepaymentFee).toContain('2%');
+    expect(pkg.prepaymentFee).toContain('1,5%');
+    expect(pkg.prepaymentFee).toContain('1%');
+    expect(pkg.validTo).toBe('2026-12-31');
+    expect(classifyPackageStatus(pkg, '2026-12-20')).toBe('EXPIRING_SOON');
+  });
+
+  it('Copy Zalo tách hoàn toàn ghi chú nội bộ và hiển thị kỳ hạn vay tối thiểu', () => {
+    const [pkg] = createDefaultPromoPackages('2026-12-20');
+    const zalo = buildPromoZaloText(pkg);
+
+    expect(zalo).toContain('7,8%');
+    expect(zalo).toContain('8,3%');
+    expect(zalo).toContain('8,5%');
+    expect(zalo).toContain('18 tháng');
+    expect(zalo).toContain('3 năm (36 tháng)');
+    expect(zalo).toContain('5 năm (60 tháng)');
+    expect(zalo).toContain('9,3%');
+    expect(zalo).toContain('2%');
+    expect(zalo).toContain('1,5%');
+    expect(zalo).toContain('1%');
+    expect(zalo).toContain('nhà ở thương mại');
+    expect(zalo).toContain('31/12/2026');
+
+    expect(zalo).not.toContain('ALCO-CSTDH');
+    expect(zalo).not.toContain('FTP');
+    expect(zalo).not.toContain('NIM');
+    expect(zalo).not.toContain('A1');
+    expect(zalo).not.toContain('80101');
+    expect(zalo).not.toContain('938/NHNo-ALCO');
+  });
+
+  it('Migration thay thế 4 mẫu tham khảo cũ nhưng vẫn giữ gói người dùng tự thêm/sửa', () => {
+    const legacySamples = [
+      {
+        ...createDefaultPromoPackages()[0],
+        id: 'promo_tdh_bds',
+        docRef: 'Mẫu tham khảo (sửa theo CV hiện hành)',
+      },
+      {
+        ...createDefaultPromoPackages()[0],
+        id: 'promo_nh_sxkd',
+        docRef: 'Mẫu tham khảo (sửa theo CV hiện hành)',
+      },
+    ];
+    const res1 = migratePromoPackages(legacySamples);
+    expect(res1.changed).toBe(true);
+    expect(res1.packages).toHaveLength(1);
+    expect(res1.packages[0].id).toBe(HNI_938_PROMO_ID);
+
+    const customUserPkg = {
+      ...createDefaultPromoPackages()[0],
+      id: 'promo_custom_user',
+      name: 'Gói tự nhập của tôi',
+      docRef: 'CV 999/NHNo',
+    };
+    const res2 = migratePromoPackages([...legacySamples, customUserPkg]);
+    expect(res2.changed).toBe(true);
+    expect(res2.packages.map((p) => p.id)).toEqual([HNI_938_PROMO_ID, 'promo_custom_user']);
   });
 });

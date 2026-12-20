@@ -2,7 +2,7 @@ import type { PortfolioKpi, Table1Row, Table2Row } from '../types/loan';
 import type { FinancialPlanInput, FinancialPlanResult } from '../types/planner';
 import type { PostLoanState } from '../types/postLoan';
 import type { LoanCase, PromoPackage, QuickNote } from '../types/workflow';
-import { computeCaseProgress } from './workflowEngine';
+import { computeCaseProgress, PROMO_GROUP_LABELS } from './workflowEngine';
 import type { Check30Item, PostLoanSummary, RevaluationItem } from './postLoanEngine';
 import { formatDateVN, formatVND } from './vn';
 
@@ -143,16 +143,22 @@ export function buildPostLoanAiContext(
 }
 
 export function buildPromoAiContext(packages: PromoPackage[], todayISO: string): string {
-  const lines = packages.map(
-    (p, idx) =>
-      `${idx + 1}. ${p.name} (${p.group}) | Các mức ƯĐ: ${p.tiers
-        .map((t) => `${t.months}T:${t.rate}%`)
-        .join(', ')} | Sau ƯĐ: ${p.regularRate}% | Phí tất toán: ${p.prepaymentFee} | Hạn: ${
-        p.validTo || 'Không giới hạn'
-      }`
-  );
+  const lines = packages.map((p, idx) => {
+    const groupLabel = PROMO_GROUP_LABELS[p.group] || p.group;
+    const tiersText = p.tiers
+      .map(
+        (t) =>
+          `${t.months}T:${t.rate}%${t.minTermMonths ? `(vay>=${t.minTermMonths}T)` : ''}`
+      )
+      .join(', ');
+    const internalPart = p.internalNote?.trim()
+      ? ` | [Nội bộ CBTD]: ${p.internalNote.replace(/\s+/g, ' ').trim()}`
+      : '';
+    return `${idx + 1}. ${p.name} (${groupLabel}${p.docRef ? ` | CV: ${p.docRef}` : ''}) | Các mức ƯĐ: ${tiersText} | Sau ƯĐ: ${p.regularRate}% | Phí tất toán: ${p.prepaymentFee} | Điều kiện: ${p.conditions} | Hạn: ${p.validTo || 'Không giới hạn'}${internalPart}`;
+  });
   return [
     `Ngữ cảnh màn hình: 6. Thư viện gói vay ưu đãi & Lãi suất | Ngày hôm nay: ${formatDateVN(todayISO)}`,
+    'Lưu ý cho AI: Mục [Nội bộ CBTD] (FTP, NIM, mã SP IPCAS, xếp hạng nội bộ) chỉ phục vụ CBTD tra cứu, tuyệt đối không đưa vào mẫu tin nhắn Zalo gửi khách hàng.',
     `Tổng số gói đang lưu: ${packages.length}`,
     ...lines,
   ].join('\n');
