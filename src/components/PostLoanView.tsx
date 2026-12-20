@@ -344,15 +344,15 @@ export function PostLoanView({
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] flex flex-col safe-bottom">
+    <div className="min-h-screen liquid-canvas-subtle flex flex-col safe-bottom">
       {/* Header */}
-      <header className="sticky top-0 z-30 bg-[#8B1D3B] text-white px-3 md:px-5 py-3 safe-top shadow-md">
+      <header className="sticky top-0 z-30 glass-header-3d text-white px-3 md:px-5 py-3 safe-top">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-white/15 active:bg-white/25 text-xs md:text-sm font-bold"
+              className="inline-flex items-center gap-1 px-2.5 py-2 glass-header-btn text-xs md:text-sm font-bold"
             >
               <ArrowLeft className="w-4 h-4" />
               <span className="hidden sm:inline">Trang chủ</span>
@@ -364,22 +364,18 @@ export function PostLoanView({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <div className="inline-flex rounded-xl bg-black/20 p-0.5">
+            <div className="glass-scope-shell">
               <button
                 type="button"
                 onClick={() => onChangeScope('MINE')}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold ${
-                  scope === 'MINE' ? 'bg-white text-[#8B1D3B]' : 'text-rose-100'
-                }`}
+                className={scope === 'MINE' ? 'glass-scope-btn-active' : 'glass-scope-btn'}
               >
                 Của tôi
               </button>
               <button
                 type="button"
                 onClick={() => onChangeScope('ALL')}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold ${
-                  scope === 'ALL' ? 'bg-white text-[#8B1D3B]' : 'text-rose-100'
-                }`}
+                className={scope === 'ALL' ? 'glass-scope-btn-active' : 'glass-scope-btn'}
               >
                 Toàn PGD
               </button>
@@ -388,7 +384,7 @@ export function PostLoanView({
             <button
               type="button"
               onClick={onTogglePrivacy}
-              className="p-2 rounded-xl bg-white/15 active:bg-white/25"
+              className="p-2 glass-header-btn"
               title="Ẩn số liệu"
             >
               {privacyMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -409,7 +405,7 @@ export function PostLoanView({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="px-2.5 py-2 rounded-xl bg-white/15 text-xs font-bold flex items-center gap-1"
+              className="px-2.5 py-2 glass-header-btn text-xs font-bold flex items-center gap-1"
             >
               <Upload className="w-4 h-4" />
               <span className="hidden md:inline">Nạp TSBD</span>
@@ -420,7 +416,7 @@ export function PostLoanView({
                 type="button"
                 disabled={syncing}
                 onClick={onSyncDrive}
-                className="p-2 rounded-xl bg-white/15 disabled:opacity-50"
+                className="p-2 glass-header-btn"
                 title="Đồng bộ Drive"
               >
                 <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
@@ -430,7 +426,7 @@ export function PostLoanView({
             <button
               type="button"
               onClick={onOpenAi}
-              className="px-2.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1"
+              className="px-2.5 py-2 glass-header-btn-gold text-xs font-extrabold flex items-center gap-1"
             >
               <Sparkles className="w-4 h-4" />
               <span>Hỏi AI</span>
@@ -440,14 +436,14 @@ export function PostLoanView({
       </header>
 
       {toast && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-lg">
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900/95 text-white text-xs font-semibold shadow-lg">
           {toast}
         </div>
       )}
 
       {/* 5 Sub-tabs */}
-      <div className="bg-white border-b border-slate-200 px-3 md:px-5 py-2 sticky top-[56px] z-20">
-        <div className="max-w-6xl mx-auto flex items-center gap-1.5 overflow-x-auto">
+      <div className="glass-bar-sticky px-3 md:px-5 py-1.5 sticky top-[56px] z-20">
+        <div className="max-w-6xl mx-auto flex items-center gap-2 overflow-x-auto py-1.5 px-1">
           {(
             [
               ['CHECK30', '1. KT 30 ngày', summary.check30Urgent],
@@ -461,8 +457,8 @@ export function PostLoanView({
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className={`shrink-0 px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors ${
-                tab === key ? 'bg-[#8B1D3B] text-white' : 'bg-slate-100 text-slate-700'
+              className={`shrink-0 px-3.5 py-2 text-xs font-bold flex items-center gap-1.5 ${
+                tab === key ? 'glass-tab-active' : 'glass-tab'
               }`}
             >
               <span>{label}</span>
@@ -480,12 +476,12 @@ export function PostLoanView({
         </div>
       </div>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-3 md:px-5 py-4 space-y-4">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3 md:px-5 py-4 pb-28 space-y-4">
         {/* TAB 1: KIỂM TRA 30 NGÀY */}
         {tab === 'CHECK30' && (
           <div className="space-y-3">
             <div className="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap py-1">
                 <span className="text-xs font-bold text-slate-500">Khoảng giải ngân:</span>
                 {[
                   [45, '45 ngày'],
@@ -499,10 +495,10 @@ export function PostLoanView({
                     onClick={() =>
                       onUpdatePostLoanState({ ...postLoanState, check30CutoffDays: Number(days) })
                     }
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
+                    className={`px-3 py-1.5 text-xs font-bold ${
                       postLoanState.check30CutoffDays === Number(days)
-                        ? 'bg-[#8B1D3B] text-white'
-                        : 'bg-slate-100 text-slate-700'
+                        ? 'glass-pill-active'
+                        : 'glass-pill'
                     }`}
                   >
                     {lbl}
@@ -619,14 +615,12 @@ export function PostLoanView({
                     />
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2 py-1">
                       <button
                         type="button"
                         onClick={() => setRevalFilter('URGENT')}
-                        className={`px-3 py-1.5 rounded-full text-xs font-bold ${
-                          revalFilter === 'URGENT'
-                            ? 'bg-[#8B1D3B] text-white'
-                            : 'bg-slate-100 text-slate-700'
+                        className={`px-3.5 py-1.5 text-xs font-bold ${
+                          revalFilter === 'URGENT' ? 'glass-pill-active' : 'glass-pill'
                         }`}
                       >
                         Quá hạn & Sắp hạn ({summary.revalUrgent})
@@ -634,10 +628,8 @@ export function PostLoanView({
                       <button
                         type="button"
                         onClick={() => setRevalFilter('ALL')}
-                        className={`px-3 py-1.5 rounded-full text-xs font-bold ${
-                          revalFilter === 'ALL'
-                            ? 'bg-[#8B1D3B] text-white'
-                            : 'bg-slate-100 text-slate-700'
+                        className={`px-3.5 py-1.5 text-xs font-bold ${
+                          revalFilter === 'ALL' ? 'glass-pill-active' : 'glass-pill'
                         }`}
                       >
                         Tất cả ({revalList.length})

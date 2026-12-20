@@ -154,14 +154,14 @@ export function LoanPipelineView({
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] flex flex-col safe-bottom">
-      <header className="sticky top-0 z-30 bg-[#8B1D3B] text-white px-3 md:px-5 py-3 safe-top shadow-md">
+    <div className="min-h-screen liquid-canvas-subtle flex flex-col safe-bottom">
+      <header className="sticky top-0 z-30 glass-header-3d text-white px-3 md:px-5 py-3 safe-top">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => (activeCase ? onSelectCaseId(null) : onBack())}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-white/15 active:bg-white/25 text-xs md:text-sm font-bold"
+              className="inline-flex items-center gap-1 px-2.5 py-2 glass-header-btn text-xs md:text-sm font-bold"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>{activeCase ? 'Danh sách' : 'Trang chủ'}</span>
@@ -177,7 +177,7 @@ export function LoanPipelineView({
               <button
                 type="button"
                 onClick={() => setShowNewModal(true)}
-                className="px-3 py-2 rounded-xl bg-white text-[#8B1D3B] text-xs font-extrabold flex items-center gap-1"
+                className="px-3 py-2 glass-header-btn text-xs font-extrabold flex items-center gap-1"
               >
                 <Plus className="w-4 h-4" />
                 Hồ sơ mới
@@ -186,7 +186,7 @@ export function LoanPipelineView({
             <button
               type="button"
               onClick={onOpenAi}
-              className="px-2.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1"
+              className="px-2.5 py-2 glass-header-btn-gold text-xs font-extrabold flex items-center gap-1"
             >
               <Sparkles className="w-4 h-4" />
               <span>Hỏi AI</span>
@@ -196,16 +196,16 @@ export function LoanPipelineView({
       </header>
 
       {toast && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-lg">
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900/95 text-white text-xs font-semibold shadow-lg">
           {toast}
         </div>
       )}
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-3 md:px-5 py-4 space-y-4">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3 md:px-5 py-4 pb-28 space-y-4">
         {/* CHẾ ĐỘ DANH SÁCH HỒ SƠ */}
         {!activeCase && (
           <>
-            <section className="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2.5">
+            <section className="glass-surface-card rounded-3xl p-3 space-y-1.5">
               <div className="relative">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -213,10 +213,10 @@ export function LoanPipelineView({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Tìm tên khách hàng, SĐT..."
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-base"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200/80 bg-white/80 text-base focus:outline-none focus:bg-white focus:border-[#8B1D3B]"
                 />
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2 py-2 px-1">
                 {(
                   [
                     ['ACTIVE', 'Đang làm'],
@@ -228,10 +228,8 @@ export function LoanPipelineView({
                     key={key}
                     type="button"
                     onClick={() => setStatusFilter(key)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-bold ${
-                      statusFilter === key
-                        ? 'bg-[#8B1D3B] text-white'
-                        : 'bg-slate-100 text-slate-700'
+                    className={`px-3.5 py-1.5 text-xs font-bold ${
+                      statusFilter === key ? 'glass-pill-active' : 'glass-pill'
                     }`}
                   >
                     {lbl}

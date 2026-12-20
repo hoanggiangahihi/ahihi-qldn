@@ -100,14 +100,14 @@ export function CustomerNotesView({
   });
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] flex flex-col safe-bottom">
-      <header className="sticky top-0 z-30 bg-[#8B1D3B] text-white px-3 md:px-5 py-3 safe-top shadow-md">
+    <div className="min-h-screen liquid-canvas-subtle flex flex-col safe-bottom">
+      <header className="sticky top-0 z-30 glass-header-3d text-white px-3 md:px-5 py-3 safe-top">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-white/15 active:bg-white/25 text-xs md:text-sm font-bold"
+              className="inline-flex items-center gap-1 px-2.5 py-2 glass-header-btn text-xs md:text-sm font-bold"
             >
               <ArrowLeft className="w-4 h-4" />
               <span className="hidden sm:inline">Trang chủ</span>
@@ -121,7 +121,7 @@ export function CustomerNotesView({
           <button
             type="button"
             onClick={onOpenAi}
-            className="px-2.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1"
+            className="px-2.5 py-2 glass-header-btn-gold text-xs font-extrabold flex items-center gap-1"
           >
             <Sparkles className="w-4 h-4" />
             <span>Hỏi AI</span>
@@ -130,18 +130,18 @@ export function CustomerNotesView({
       </header>
 
       {toast && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-lg">
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900/95 text-white text-xs font-semibold shadow-lg">
           {toast}
         </div>
       )}
 
-      <div className="bg-white border-b border-slate-200 px-3 md:px-5 py-2 sticky top-[56px] z-20">
-        <div className="max-w-5xl mx-auto grid grid-cols-2 gap-2">
+      <div className="glass-bar-sticky px-3 md:px-5 py-2.5 sticky top-[56px] z-20">
+        <div className="max-w-5xl mx-auto grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => setSubTab('CASES')}
-            className={`py-2 px-3 rounded-xl text-xs md:text-sm font-bold ${
-              subTab === 'CASES' ? 'bg-[#8B1D3B] text-white' : 'bg-slate-100 text-slate-700'
+            className={`py-2 px-3 text-xs md:text-sm font-bold ${
+              subTab === 'CASES' ? 'glass-tab-active' : 'glass-tab'
             }`}
           >
             Điều khoản theo Hồ sơ ({activeCases.length})
@@ -149,8 +149,8 @@ export function CustomerNotesView({
           <button
             type="button"
             onClick={() => setSubTab('QUICK')}
-            className={`py-2 px-3 rounded-xl text-xs md:text-sm font-bold ${
-              subTab === 'QUICK' ? 'bg-[#8B1D3B] text-white' : 'bg-slate-100 text-slate-700'
+            className={`py-2 px-3 text-xs md:text-sm font-bold ${
+              subTab === 'QUICK' ? 'glass-tab-active' : 'glass-tab'
             }`}
           >
             Ghi chú nhanh độc lập ({quickNotes.length})
@@ -158,7 +158,7 @@ export function CustomerNotesView({
         </div>
       </div>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-3 md:px-5 py-4 space-y-4">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3 md:px-5 py-4 pb-28 space-y-4">
         {subTab === 'CASES' && (
           <>
             {activeCases.length === 0 ? (

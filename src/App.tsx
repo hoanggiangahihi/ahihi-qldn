@@ -74,6 +74,7 @@ import { HomeDashboard, type ActiveRoute } from './components/HomeDashboard';
 import { LoanManagementView } from './components/LoanManagementView';
 import { AiAssistantDrawer } from './components/AiAssistantDrawer';
 import { SettingsModal } from './components/SettingsModal';
+import { LiquidGlassDock } from './components/LiquidGlassDock';
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -564,6 +565,14 @@ export function App() {
           onOpenAi={() => setAiOpen(true)}
         />
       )}
+
+      <LiquidGlassDock
+        activeRoute={route}
+        onNavigate={setRoute}
+        overdueCount={kpi.overdueLdss}
+        postLoanUrgentCount={postLoanSummary.totalUrgent}
+        hidden={aiOpen || settingsOpen}
+      />
 
       <AiAssistantDrawer
         open={aiOpen}

@@ -118,14 +118,14 @@ export function PromoPackagesView({
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] flex flex-col safe-bottom">
-      <header className="sticky top-0 z-30 bg-[#8B1D3B] text-white px-3 md:px-5 py-3 safe-top shadow-md">
+    <div className="min-h-screen liquid-canvas-subtle flex flex-col safe-bottom">
+      <header className="sticky top-0 z-30 glass-header-3d text-white px-3 md:px-5 py-3 safe-top">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-white/15 active:bg-white/25 text-xs md:text-sm font-bold"
+              className="inline-flex items-center gap-1 px-2.5 py-2 glass-header-btn text-xs md:text-sm font-bold"
             >
               <ArrowLeft className="w-4 h-4" />
               <span className="hidden sm:inline">Trang chủ</span>
@@ -140,7 +140,7 @@ export function PromoPackagesView({
             <button
               type="button"
               onClick={() => setEditingPkg(EMPTY_FORM())}
-              className="px-3 py-2 rounded-xl bg-white text-[#8B1D3B] text-xs font-extrabold flex items-center gap-1"
+              className="px-3 py-2 glass-header-btn text-xs font-extrabold flex items-center gap-1"
             >
               <Plus className="w-4 h-4" />
               Thêm gói
@@ -148,7 +148,7 @@ export function PromoPackagesView({
             <button
               type="button"
               onClick={onOpenAi}
-              className="px-2.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1"
+              className="px-2.5 py-2 glass-header-btn-gold text-xs font-extrabold flex items-center gap-1"
             >
               <Sparkles className="w-4 h-4" />
               <span>Hỏi AI</span>
@@ -158,14 +158,14 @@ export function PromoPackagesView({
       </header>
 
       {toast && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-lg">
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900/95 text-white text-xs font-semibold shadow-lg">
           {toast}
         </div>
       )}
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-3 md:px-5 py-4 space-y-4">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3 md:px-5 py-4 pb-28 space-y-4">
         {/* Tìm kiếm & Lọc nhóm */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2.5">
+        <section className="glass-surface-card rounded-3xl p-3 space-y-1.5">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -173,15 +173,15 @@ export function PromoPackagesView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm tên gói, công văn, điều kiện, phí trả trước..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-base"
+              className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200/80 bg-white/80 text-base focus:outline-none focus:bg-white focus:border-[#8B1D3B]"
             />
           </div>
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="flex items-center gap-2 overflow-x-auto py-2 px-1">
             <button
               type="button"
               onClick={() => setGroupFilter('ALL')}
-              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${
-                groupFilter === 'ALL' ? 'bg-[#8B1D3B] text-white' : 'bg-slate-100 text-slate-700'
+              className={`shrink-0 px-3.5 py-1.5 text-xs font-bold ${
+                groupFilter === 'ALL' ? 'glass-pill-active' : 'glass-pill'
               }`}
             >
               Tất cả ({packages.length})
@@ -191,8 +191,8 @@ export function PromoPackagesView({
                 key={g}
                 type="button"
                 onClick={() => setGroupFilter(g)}
-                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${
-                  groupFilter === g ? 'bg-[#8B1D3B] text-white' : 'bg-slate-100 text-slate-700'
+                className={`shrink-0 px-3.5 py-1.5 text-xs font-bold ${
+                  groupFilter === g ? 'glass-pill-active' : 'glass-pill'
                 }`}
               >
                 {PROMO_GROUP_LABELS[g]}
@@ -259,7 +259,7 @@ export function PromoPackagesView({
                   </div>
 
                   {/* Các mức lãi suất ưu đãi */}
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2 py-1">
                     {pkg.tiers.map((tier) => {
                       const isSel = tier.id === chosenTier?.id;
                       return (
@@ -269,10 +269,8 @@ export function PromoPackagesView({
                           onClick={() =>
                             setSelectedTierByPkg({ ...selectedTierByPkg, [pkg.id]: tier.id })
                           }
-                          className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border tabular-nums ${
-                            isSel
-                              ? 'bg-[#8B1D3B] border-[#8B1D3B] text-white'
-                              : 'bg-rose-50 border-rose-200 text-[#8B1D3B]'
+                          className={`px-3.5 py-1.5 text-xs font-extrabold tabular-nums ${
+                            isSel ? 'glass-pill-active' : 'glass-pill'
                           }`}
                         >
                           {tier.months}T: {tier.rate}%/năm

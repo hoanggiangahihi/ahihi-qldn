@@ -213,15 +213,15 @@ export function LoanPlannerView({
   }[result.assessment];
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] flex flex-col safe-bottom">
+    <div className="min-h-screen liquid-canvas-subtle flex flex-col safe-bottom">
       {/* Header */}
-      <header className="sticky top-0 z-30 bg-[#8B1D3B] text-white px-3 md:px-5 py-3 safe-top shadow-md">
+      <header className="sticky top-0 z-30 glass-header-3d text-white px-3 md:px-5 py-3 safe-top">
         <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-white/15 active:bg-white/25 text-xs md:text-sm font-bold"
+              className="inline-flex items-center gap-1 px-2.5 py-2 glass-header-btn text-xs md:text-sm font-bold"
             >
               <ArrowLeft className="w-4 h-4" />
               <span className="hidden sm:inline">Trang chủ</span>
@@ -236,7 +236,7 @@ export function LoanPlannerView({
             <button
               type="button"
               onClick={handleCopyZalo}
-              className="px-2.5 py-2 rounded-xl bg-white/15 active:bg-white/25 text-xs font-bold flex items-center gap-1"
+              className="px-2.5 py-2 glass-header-btn text-xs font-bold flex items-center gap-1"
             >
               {copiedZalo ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
               <span>Zalo</span>
@@ -245,7 +245,7 @@ export function LoanPlannerView({
               type="button"
               disabled={exporting}
               onClick={handleExport}
-              className="px-2.5 py-2 rounded-xl bg-emerald-500 active:bg-emerald-600 text-white text-xs font-extrabold flex items-center gap-1 disabled:opacity-50"
+              className="px-2.5 py-2 rounded-2xl bg-emerald-500/95 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1 border border-white/40 shadow-md transition-transform active:scale-95 disabled:opacity-50"
             >
               <Download className="w-4 h-4" />
               <span className="hidden sm:inline">{exporting ? 'Đang xuất...' : 'Xuất Excel'}</span>
@@ -253,7 +253,7 @@ export function LoanPlannerView({
             <button
               type="button"
               onClick={onOpenAi}
-              className="px-2.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1"
+              className="px-2.5 py-2 glass-header-btn-gold text-xs font-extrabold flex items-center gap-1"
             >
               <Sparkles className="w-4 h-4" />
               <span>Hỏi AI</span>
@@ -263,14 +263,14 @@ export function LoanPlannerView({
       </header>
 
       {toast && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-lg">
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900/95 text-white text-xs font-semibold shadow-lg">
           {toast}
         </div>
       )}
 
       {/* Sub-tabs (3 Trang) */}
-      <div className="bg-white border-b border-slate-200 px-3 md:px-5 py-2 sticky top-[56px] z-20">
-        <div className="max-w-5xl mx-auto grid grid-cols-3 gap-2">
+      <div className="glass-bar-sticky px-3 md:px-5 py-2.5 sticky top-[56px] z-20">
+        <div className="max-w-5xl mx-auto grid grid-cols-3 gap-2.5">
           {(
             [
               ['PLAN', '1. Phương án vay'],
@@ -282,10 +282,8 @@ export function LoanPlannerView({
               key={key}
               type="button"
               onClick={() => setSubTab(key)}
-              className={`py-2 px-2 rounded-xl text-xs md:text-sm font-bold transition-colors ${
-                subTab === key
-                  ? 'bg-[#8B1D3B] text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              className={`py-2 px-2 text-xs md:text-sm font-bold ${
+                subTab === key ? 'glass-tab-active' : 'glass-tab'
               }`}
             >
               {label}
@@ -294,7 +292,7 @@ export function LoanPlannerView({
         </div>
       </div>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-3 md:px-5 py-4 space-y-4">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3 md:px-5 py-4 pb-28 space-y-4">
         {/* TAB 1: PHƯƠNG ÁN VAY */}
         {subTab === 'PLAN' && (
           <>
@@ -476,13 +474,13 @@ export function LoanPlannerView({
             </section>
 
             {/* 2 chế độ tính: Xuôi vs Ngược */}
-            <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-              <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+            <section className="glass-surface-card rounded-3xl p-4 space-y-3">
+              <div className="grid grid-cols-2 gap-2.5 py-1">
                 <button
                   type="button"
                   onClick={() => setCalcMode('FORWARD')}
-                  className={`py-2 px-3 rounded-lg text-xs font-bold ${
-                    calcMode === 'FORWARD' ? 'bg-white text-[#8B1D3B] shadow-sm' : 'text-slate-600'
+                  className={`py-2 px-3 text-xs font-bold ${
+                    calcMode === 'FORWARD' ? 'glass-tab-active' : 'glass-tab'
                   }`}
                 >
                   Tính theo Thời gian vay
@@ -490,8 +488,8 @@ export function LoanPlannerView({
                 <button
                   type="button"
                   onClick={() => setCalcMode('REVERSE')}
-                  className={`py-2 px-3 rounded-lg text-xs font-bold ${
-                    calcMode === 'REVERSE' ? 'bg-white text-[#8B1D3B] shadow-sm' : 'text-slate-600'
+                  className={`py-2 px-3 text-xs font-bold ${
+                    calcMode === 'REVERSE' ? 'glass-tab-active' : 'glass-tab'
                   }`}
                 >
                   Tính theo Khả năng trả/tháng

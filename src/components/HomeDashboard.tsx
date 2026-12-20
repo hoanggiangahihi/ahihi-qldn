@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   Calculator,
   FileText,
@@ -45,6 +45,52 @@ interface HomeDashboardProps {
   promoCount: number;
 }
 
+interface HomeTileConfig {
+  route: ActiveRoute;
+  themeClass: string;
+  title: string;
+  icon: ReactNode;
+}
+
+const HOME_TILES: HomeTileConfig[] = [
+  {
+    route: 'BTN1',
+    themeClass: 'glass-tile-sky',
+    title: '1. Dự kiến khoản vay & Trả nợ',
+    icon: <Calculator className="w-6 h-6" />,
+  },
+  {
+    route: 'BTN2',
+    themeClass: 'glass-tile-amber',
+    title: '2. Note đã chốt với khách hàng',
+    icon: <FileText className="w-6 h-6" />,
+  },
+  {
+    route: 'BTN3',
+    themeClass: 'glass-tile-indigo',
+    title: '3. Tiến độ cho vay (9 bước)',
+    icon: <ListChecks className="w-6 h-6" />,
+  },
+  {
+    route: 'BTN4',
+    themeClass: 'glass-tile-ruby',
+    title: '4. Quản lý toàn bộ khoản vay',
+    icon: <Wallet className="w-6 h-6" />,
+  },
+  {
+    route: 'BTN5',
+    themeClass: 'glass-tile-emerald',
+    title: '5. Việc sau cho vay',
+    icon: <ShieldCheck className="w-6 h-6" />,
+  },
+  {
+    route: 'BTN6',
+    themeClass: 'glass-tile-violet',
+    title: '6. Gói vay ưu đãi & Lãi suất',
+    icon: <Percent className="w-6 h-6" />,
+  },
+];
+
 export function HomeDashboard({
   scope,
   onChangeScope,
@@ -70,18 +116,155 @@ export function HomeDashboard({
   promoCount,
 }: HomeDashboardProps) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const tileRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const baseRectsRef = useRef<Array<{ cx: number; cy: number; left: number; top: number }>>([]);
+  const launchTimerRef = useRef<number | null>(null);
+
+  const [pointerPos, setPointerPos] = useState<{ x: number; y: number } | null>(null);
+  const [launchingRoute, setLaunchingRoute] = useState<ActiveRoute | null>(null);
+
+  const captureTileRects = () => {
+    baseRectsRef.current = tileRefs.current.map((el) => {
+      if (!el) return { cx: 0, cy: 0, left: 0, top: 0 };
+      const r = el.getBoundingClientRect();
+      return {
+        cx: r.left + r.width / 2,
+        cy: r.top + r.height / 2,
+        left: r.left,
+        top: r.top,
+      };
+    });
+  };
+
+  useEffect(() => {
+    const onResize = () => {
+      baseRectsRef.current = [];
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (launchTimerRef.current !== null) {
+        window.clearTimeout(launchTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleTileSelect = (route: ActiveRoute) => {
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      onNavigate(route);
+      return;
+    }
+    if (launchTimerRef.current !== null) {
+      window.clearTimeout(launchTimerRef.current);
+    }
+    setLaunchingRoute(route);
+    launchTimerRef.current = window.setTimeout(() => {
+      setLaunchingRoute(null);
+      launchTimerRef.current = null;
+      onNavigate(route);
+    }, 180);
+  };
+
+  const renderTileFooter = (route: ActiveRoute) => {
+    switch (route) {
+      case 'BTN1':
+        return (
+          <div className="text-xs text-sky-50/90 mt-1 line-clamp-2">
+            {savedPlansCount > 0
+              ? `${savedPlansCount} phương án đã lưu • Tính vay & hồ sơ`
+              : 'Tính gốc lãi, khả năng trả nợ & xuất Zalo/Excel'}
+          </div>
+        );
+      case 'BTN2':
+        return (
+          <div className="text-xs text-amber-50/90 mt-1 line-clamp-2">
+            {notesCount > 0
+              ? `${notesCount} ghi chú nhanh • Điều khoản theo hồ sơ`
+              : 'Ghi chú nhanh & chốt điều kiện làm hồ sơ'}
+          </div>
+        );
+      case 'BTN3':
+        return (
+          <div className="text-xs text-indigo-50/90 mt-1 line-clamp-2">
+            {activeCasesCount > 0
+              ? `${activeCasesCount} hồ sơ đang chạy • Bổ sung dần`
+              : 'Checklist 9 bước & nhắc giấy tờ Zalo'}
+          </div>
+        );
+      case 'BTN4':
+        return hasData ? (
+          <div className="flex flex-wrap gap-1 mt-1.5 text-[11px] font-bold tabular-nums">
+            <span className="px-2 py-0.5 rounded-full bg-red-500/90 border border-white/30 shadow-sm">
+              Quá hạn {kpi.overdueLdss}
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 border border-white/50 shadow-sm">
+              Tháng này {kpi.thisMonthLdss}
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-white/20 border border-white/25">
+              LAV {kpi.expiringLavs}
+            </span>
+          </div>
+        ) : (
+          <div className="text-xs text-rose-50/90 mt-1">
+            LDS đến hạn, LAV hết hạn & Xuất Excel
+          </div>
+        );
+      case 'BTN5':
+        return postLoanSummary.totalUrgent > 0 ? (
+          <div className="flex flex-wrap gap-1 mt-1.5 text-[11px] font-bold tabular-nums">
+            {postLoanSummary.check30Urgent > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 border border-white/50 shadow-sm">
+                KT30d {postLoanSummary.check30Urgent}
+              </span>
+            )}
+            {postLoanSummary.revalUrgent > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-red-500/90 border border-white/30 shadow-sm">
+                ĐGL {postLoanSummary.revalUrgent}
+              </span>
+            )}
+            {postLoanSummary.insuranceUrgent +
+              postLoanSummary.periodicUrgent +
+              postLoanSummary.pendingDocsUrgent >
+              0 && (
+              <span className="px-2 py-0.5 rounded-full bg-white/20 border border-white/25">
+                Khác{' '}
+                {postLoanSummary.insuranceUrgent +
+                  postLoanSummary.periodicUrgent +
+                  postLoanSummary.pendingDocsUrgent}
+              </span>
+            )}
+          </div>
+        ) : (
+          <div className="text-xs text-emerald-50/90 mt-1 line-clamp-2">
+            KT 30 ngày, ĐGL 12 tháng, BH TSBD & hồ sơ nợ
+          </div>
+        );
+      case 'BTN6':
+        return (
+          <div className="text-xs text-purple-50/90 mt-1 line-clamp-2">
+            {promoCount} gói đang lưu • Đưa thẳng vào Nút 1
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] flex flex-col safe-bottom">
-      {/* Top Bar */}
-      <header className="bg-[#8B1D3B] text-white px-4 pt-3 pb-4 safe-top shadow-md">
+    <div className="min-h-screen liquid-canvas flex flex-col safe-bottom pb-28">
+      {/* Top Bar kính chảy 3D */}
+      <header className="glass-header-3d text-white px-4 pt-3 pb-4 safe-top rounded-b-[28px]">
         <div className="max-w-5xl mx-auto space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h1 className="text-lg md:text-xl font-extrabold tracking-tight">
+              <h1 className="text-lg md:text-xl font-extrabold tracking-tight drop-shadow-sm">
                 AHihi QLDN Cá Nhân
               </h1>
-              <p className="text-xs text-rose-100">
+              <p className="text-xs text-rose-100/95">
                 Hôm nay: {formatDateVN(todayISO)}
                 {syncMeta ? ` • Nạp ${syncMeta.fileNames[0] || 'dữ liệu'}` : ' • Chưa nạp dữ liệu'}
               </p>
@@ -92,7 +275,7 @@ export function HomeDashboard({
                 type="button"
                 onClick={onTogglePrivacy}
                 title={privacyMode ? 'Hiện số liệu' : 'Ẩn số liệu nhạy cảm'}
-                className="p-2.5 rounded-xl bg-white/15 active:bg-white/25"
+                className="p-2.5 glass-header-btn"
               >
                 {privacyMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -100,7 +283,7 @@ export function HomeDashboard({
                 type="button"
                 onClick={onOpenAi}
                 title="Hỏi AI"
-                className="px-2.5 py-2 rounded-xl bg-amber-400 text-slate-900 font-bold text-xs flex items-center gap-1"
+                className="px-2.5 py-2 glass-header-btn-gold font-extrabold text-xs flex items-center gap-1"
               >
                 <Sparkles className="w-4 h-4" />
                 <span className="hidden sm:inline">Hỏi AI</span>
@@ -111,7 +294,7 @@ export function HomeDashboard({
                   disabled={syncing}
                   onClick={onSyncDrive}
                   title="Đồng bộ Google Drive"
-                  className="p-2.5 rounded-xl bg-white/15 active:bg-white/25 disabled:opacity-50"
+                  className="p-2.5 glass-header-btn"
                 >
                   <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
                 </button>
@@ -120,7 +303,7 @@ export function HomeDashboard({
                 type="button"
                 onClick={onOpenSettings}
                 title="Cài đặt & Nạp file"
-                className="p-2.5 rounded-xl bg-white/15 active:bg-white/25"
+                className="p-2.5 glass-header-btn"
               >
                 <Settings className="w-4 h-4" />
               </button>
@@ -129,7 +312,7 @@ export function HomeDashboard({
                   type="button"
                   onClick={onLockNow}
                   title="Khóa nhanh"
-                  className="p-2.5 rounded-xl bg-white/15 active:bg-white/25"
+                  className="p-2.5 glass-header-btn"
                 >
                   <Lock className="w-4 h-4" />
                 </button>
@@ -139,22 +322,18 @@ export function HomeDashboard({
 
           {/* Scope Toggle + Quick Status */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex rounded-xl bg-black/20 p-1">
+            <div className="glass-scope-shell">
               <button
                 type="button"
                 onClick={() => onChangeScope('MINE')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors ${
-                  scope === 'MINE' ? 'bg-white text-[#8B1D3B]' : 'text-rose-100'
-                }`}
+                className={scope === 'MINE' ? 'glass-scope-btn-active' : 'glass-scope-btn'}
               >
                 Của tôi
               </button>
               <button
                 type="button"
                 onClick={() => onChangeScope('ALL')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors ${
-                  scope === 'ALL' ? 'bg-white text-[#8B1D3B]' : 'text-rose-100'
-                }`}
+                className={scope === 'ALL' ? 'glass-scope-btn-active' : 'glass-scope-btn'}
               >
                 Toàn PGD
               </button>
@@ -162,11 +341,11 @@ export function HomeDashboard({
 
             {hasData && (
               <div className="flex items-center gap-2 text-xs font-semibold tabular-nums">
-                <span className="px-2.5 py-1 rounded-lg bg-white/15">
+                <span className="px-3 py-1 rounded-full bg-white/15 border border-white/25 shadow-sm">
                   {kpi.totalCustomers} KH • {formatMillionOrBillion(kpi.totalBalance, privacyMode)}
                 </span>
                 {kpi.overdueLdss > 0 && (
-                  <span className="px-2.5 py-1 rounded-lg bg-red-500 text-white">
+                  <span className="px-3 py-1 rounded-full bg-red-500/95 text-white border border-white/35 shadow-sm">
                     🔴 {kpi.overdueLdss} quá hạn
                   </span>
                 )}
@@ -177,12 +356,12 @@ export function HomeDashboard({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-5 space-y-4">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-5 space-y-5">
         {/* Banner hướng dẫn nạp nhanh file nếu chưa có dữ liệu */}
         {!hasData && (
-          <div className="bg-white rounded-3xl border-2 border-dashed border-rose-300 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+          <div className="glass-surface-card rounded-[28px] p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <h2 className="font-bold text-base text-[#8B1D3B]">
+              <h2 className="font-extrabold text-base text-[#8B1D3B]">
                 Chưa có dữ liệu Sao kê dư nợ
               </h2>
               <p className="text-xs text-slate-600 mt-1">
@@ -206,7 +385,7 @@ export function HomeDashboard({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="shrink-0 w-full sm:w-auto px-4 py-3 rounded-2xl bg-[#8B1D3B] text-white text-sm font-bold flex items-center justify-center gap-2 active:bg-[#6E142D]"
+              className="shrink-0 w-full sm:w-auto px-5 py-3 glass-pill-active text-sm font-extrabold flex items-center justify-center gap-2"
             >
               <Upload className="w-4 h-4" />
               Chọn file .XLS ngay
@@ -214,197 +393,94 @@ export function HomeDashboard({
           </div>
         )}
 
-        {/* Grid 6 nút bấm TO */}
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3.5 md:gap-4">
-          {/* Nút 1 — ĐÃ HOÀN THIỆN */}
-          <button
-            type="button"
-            onClick={() => onNavigate('BTN1')}
-            className="min-h-[144px] md:min-h-[164px] bg-gradient-to-br from-sky-700 to-sky-900 text-white rounded-3xl p-4 text-left flex flex-col justify-between shadow-md ring-2 ring-sky-200 active:scale-[0.98] transition-transform"
-          >
-            <div className="flex items-start justify-between">
-              <div className="w-12 h-12 rounded-2xl bg-white/15 text-amber-300 flex items-center justify-center">
-                <Calculator className="w-6 h-6" />
-              </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[11px] font-extrabold">
-                Sẵn sàng
-              </span>
-            </div>
-            <div>
-              <div className="font-bold text-sm md:text-base leading-snug">
-                1. Dự kiến khoản vay & Trả nợ
-              </div>
-              <div className="text-xs text-sky-100 mt-1 line-clamp-2">
-                {savedPlansCount > 0
-                  ? `${savedPlansCount} phương án đã lưu • Tính vay & hồ sơ`
-                  : 'Tính gốc lãi, khả năng trả nợ & xuất Zalo/Excel'}
-              </div>
-            </div>
-          </button>
+        {/* Grid 6 nút bấm TO: Kính chảy 3D + Hiệu ứng phóng to Dock */}
+        <div
+          className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-5 overflow-visible py-2"
+          onPointerEnter={(e) => {
+            if (e.pointerType === 'mouse') {
+              captureTileRects();
+            }
+          }}
+          onPointerMove={(e) => {
+            if (e.pointerType !== 'mouse') return;
+            if (baseRectsRef.current.length === 0) {
+              captureTileRects();
+            }
+            setPointerPos({ x: e.clientX, y: e.clientY });
+          }}
+          onPointerLeave={() => {
+            setPointerPos(null);
+          }}
+        >
+          {HOME_TILES.map((tile, idx) => {
+            const rect = baseRectsRef.current[idx];
+            let influence = 0;
+            let mx = '50%';
+            let my = '18%';
 
-          {/* Nút 2 — ĐÃ HOÀN THIỆN */}
-          <button
-            type="button"
-            onClick={() => onNavigate('BTN2')}
-            className="min-h-[144px] md:min-h-[164px] bg-gradient-to-br from-amber-600 to-orange-700 text-white rounded-3xl p-4 text-left flex flex-col justify-between shadow-md ring-2 ring-amber-200 active:scale-[0.98] transition-transform"
-          >
-            <div className="flex items-start justify-between">
-              <div className="w-12 h-12 rounded-2xl bg-white/15 text-amber-200 flex items-center justify-center">
-                <FileText className="w-6 h-6" />
-              </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[11px] font-extrabold">
-                Sẵn sàng
-              </span>
-            </div>
-            <div>
-              <div className="font-bold text-sm md:text-base leading-snug">
-                2. Note đã chốt với khách hàng
-              </div>
-              <div className="text-xs text-amber-100 mt-1 line-clamp-2">
-                {notesCount > 0
-                  ? `${notesCount} ghi chú nhanh • Điều khoản theo hồ sơ`
-                  : 'Ghi chú nhanh & chốt điều kiện làm hồ sơ'}
-              </div>
-            </div>
-          </button>
+            if (pointerPos && rect && rect.cx > 0) {
+              const dx = pointerPos.x - rect.cx;
+              const dy = pointerPos.y - rect.cy;
+              const dist = Math.hypot(dx, dy);
+              const radius = 280;
+              if (dist < radius) {
+                influence = 0.5 * (1 + Math.cos((Math.PI * dist) / radius));
+              }
+              mx = `${Math.round(pointerPos.x - rect.left)}px`;
+              my = `${Math.round(pointerPos.y - rect.top)}px`;
+            }
 
-          {/* Nút 3 — ĐÃ HOÀN THIỆN */}
-          <button
-            type="button"
-            onClick={() => onNavigate('BTN3')}
-            className="min-h-[144px] md:min-h-[164px] bg-gradient-to-br from-indigo-700 to-blue-800 text-white rounded-3xl p-4 text-left flex flex-col justify-between shadow-md ring-2 ring-indigo-200 active:scale-[0.98] transition-transform"
-          >
-            <div className="flex items-start justify-between">
-              <div className="w-12 h-12 rounded-2xl bg-white/15 text-amber-300 flex items-center justify-center">
-                <ListChecks className="w-6 h-6" />
-              </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[11px] font-extrabold">
-                Sẵn sàng
-              </span>
-            </div>
-            <div>
-              <div className="font-bold text-sm md:text-base leading-snug">
-                3. Tiến độ cho vay (9 bước)
-              </div>
-              <div className="text-xs text-indigo-100 mt-1 line-clamp-2">
-                {activeCasesCount > 0
-                  ? `${activeCasesCount} hồ sơ đang chạy • Bổ sung dần`
-                  : 'Checklist 9 bước & nhắc giấy tờ Zalo'}
-              </div>
-            </div>
-          </button>
+            const isLaunching = launchingRoute === tile.route;
+            const scale = isLaunching ? 1.11 : 1 + 0.1 * influence;
+            const liftY = isLaunching ? -8 : -9 * influence;
+            const zIndex = isLaunching ? 40 : Math.round(10 + 20 * influence);
+            const iconScale = isLaunching ? 1.16 : 1 + 0.14 * influence;
+            const iconLift = isLaunching ? -3 : -2 * influence;
 
-          {/* Nút 4 — ĐÃ HOÀN THIỆN */}
-          <button
-            type="button"
-            onClick={() => onNavigate('BTN4')}
-            className="min-h-[144px] md:min-h-[164px] bg-gradient-to-br from-[#8B1D3B] to-[#6E142D] text-white rounded-3xl p-4 text-left flex flex-col justify-between shadow-md ring-2 ring-rose-300 active:scale-[0.98] transition-transform"
-          >
-            <div className="flex items-start justify-between gap-1">
-              <div className="w-12 h-12 rounded-2xl bg-white/15 text-amber-300 flex items-center justify-center">
-                <Wallet className="w-6 h-6" />
-              </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[11px] font-extrabold">
-                Sẵn sàng
-              </span>
-            </div>
-            <div>
-              <div className="font-bold text-sm md:text-base leading-snug">
-                4. Quản lý toàn bộ khoản vay
-              </div>
-              {hasData ? (
-                <div className="flex flex-wrap gap-1 mt-1.5 text-[11px] font-bold tabular-nums">
-                  <span className="px-1.5 py-0.5 rounded bg-red-500/90">
-                    Quá hạn {kpi.overdueLdss}
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">
-                    Tháng này {kpi.thisMonthLdss}
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded bg-white/20">
-                    LAV {kpi.expiringLavs}
+            const tileStyle: CSSProperties & { '--mx'?: string; '--my'?: string } = {
+              transform: `translate3d(0, ${liftY}px, 0) scale(${scale})`,
+              zIndex,
+              '--mx': mx,
+              '--my': my,
+            };
+
+            return (
+              <button
+                key={tile.route}
+                ref={(el) => {
+                  tileRefs.current[idx] = el;
+                }}
+                type="button"
+                data-elevated={influence > 0.35 ? 'true' : 'false'}
+                onClick={() => handleTileSelect(tile.route)}
+                style={tileStyle}
+                className={`min-h-[150px] md:min-h-[172px] glass-tile-3d ${tile.themeClass} ${
+                  isLaunching ? 'is-launching' : ''
+                } text-white p-4 text-left flex flex-col justify-between focus:outline-none`}
+              >
+                <div className="relative z-[2] flex items-start justify-between gap-2">
+                  <div
+                    className="w-12 h-12 glass-icon-3d text-amber-200 flex items-center justify-center"
+                    style={{
+                      transform: `translate3d(0, ${iconLift}px, 0) scale(${iconScale})`,
+                    }}
+                  >
+                    {tile.icon}
+                  </div>
+                  <span className="px-2.5 py-0.5 glass-badge-3d text-[11px] font-extrabold">
+                    Sẵn sàng
                   </span>
                 </div>
-              ) : (
-                <div className="text-xs text-rose-100 mt-1">
-                  LDS đến hạn, LAV hết hạn & Xuất Excel
-                </div>
-              )}
-            </div>
-          </button>
 
-          {/* Nút 5 — ĐÃ HOÀN THIỆN */}
-          <button
-            type="button"
-            onClick={() => onNavigate('BTN5')}
-            className="min-h-[144px] md:min-h-[164px] bg-gradient-to-br from-emerald-700 to-teal-800 text-white rounded-3xl p-4 text-left flex flex-col justify-between shadow-md ring-2 ring-emerald-200 active:scale-[0.98] transition-transform"
-          >
-            <div className="flex items-start justify-between">
-              <div className="w-12 h-12 rounded-2xl bg-white/15 text-amber-300 flex items-center justify-center">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[11px] font-extrabold">
-                Sẵn sàng
-              </span>
-            </div>
-            <div>
-              <div className="font-bold text-sm md:text-base leading-snug">
-                5. Việc sau cho vay
-              </div>
-              {postLoanSummary.totalUrgent > 0 ? (
-                <div className="flex flex-wrap gap-1 mt-1.5 text-[11px] font-bold tabular-nums">
-                  {postLoanSummary.check30Urgent > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">
-                      KT30d {postLoanSummary.check30Urgent}
-                    </span>
-                  )}
-                  {postLoanSummary.revalUrgent > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-red-500/90">
-                      ĐGL {postLoanSummary.revalUrgent}
-                    </span>
-                  )}
-                  {postLoanSummary.insuranceUrgent +
-                    postLoanSummary.periodicUrgent +
-                    postLoanSummary.pendingDocsUrgent >
-                    0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-white/20">
-                      Khác{' '}
-                      {postLoanSummary.insuranceUrgent +
-                        postLoanSummary.periodicUrgent +
-                        postLoanSummary.pendingDocsUrgent}
-                    </span>
-                  )}
+                <div className="relative z-[2]">
+                  <div className="font-extrabold text-sm md:text-base leading-snug drop-shadow-sm">
+                    {tile.title}
+                  </div>
+                  {renderTileFooter(tile.route)}
                 </div>
-              ) : (
-                <div className="text-xs text-emerald-100 mt-1 line-clamp-2">
-                  KT 30 ngày, ĐGL 12 tháng, BH TSBD & hồ sơ nợ
-                </div>
-              )}
-            </div>
-          </button>
-
-          {/* Nút 6 — ĐÃ HOÀN THIỆN */}
-          <button
-            type="button"
-            onClick={() => onNavigate('BTN6')}
-            className="min-h-[144px] md:min-h-[164px] bg-gradient-to-br from-purple-700 to-fuchsia-800 text-white rounded-3xl p-4 text-left flex flex-col justify-between shadow-md ring-2 ring-purple-200 active:scale-[0.98] transition-transform"
-          >
-            <div className="flex items-start justify-between">
-              <div className="w-12 h-12 rounded-2xl bg-white/15 text-amber-300 flex items-center justify-center">
-                <Percent className="w-6 h-6" />
-              </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[11px] font-extrabold">
-                Sẵn sàng
-              </span>
-            </div>
-            <div>
-              <div className="font-bold text-sm md:text-base leading-snug">
-                6. Gói vay ưu đãi & Lãi suất
-              </div>
-              <div className="text-xs text-purple-100 mt-1 line-clamp-2">
-                {promoCount} gói đang lưu • Đưa thẳng vào Nút 1
-              </div>
-            </div>
-          </button>
+              </button>
+            );
+          })}
         </div>
       </main>
     </div>
