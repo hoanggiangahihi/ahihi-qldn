@@ -2,6 +2,20 @@ export type CustomerType = 'CA_NHAN' | 'TO_CHUC';
 
 export type ScopeMode = 'MINE' | 'ALL';
 
+export type AccessRole = 'OWNER' | 'VIEWER';
+
+export interface OfficerSummary {
+  officerCode: string; // Khóa chuẩn hóa để lọc (in hoa mã CBTD hoặc 'NAME:...')
+  officerName: string; // Tên hiển thị CBTD
+  customerCount: number;
+  ldsCount: number;
+  totalBalance: number;
+  badDebtBalance: number;
+  badDebtRatio: number;
+  group2Balance: number;
+  overdueLdss: number;
+}
+
 export interface LoanRecord {
   cif: string; // 13 chữ số: 4 số mã chi nhánh (1401) + 9 số CIF
   branchCode: string; // 4 số mã chi nhánh (1401)
@@ -170,6 +184,7 @@ export interface AppSettings {
   officerName: string;
   gasUrl: string;
   gasApiKey: string;
+  accessRole?: AccessRole;
   geminiApiKey: string;
   geminiModel: string;
   aiAnonymizeDefault: boolean;
@@ -183,6 +198,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   officerName: 'Ngô Hoàng Giang',
   gasUrl: '',
   gasApiKey: '',
+  accessRole: 'OWNER',
   geminiApiKey: '',
   geminiModel: 'gemini-2.5-flash',
   aiAnonymizeDefault: true,

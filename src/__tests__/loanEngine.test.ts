@@ -6,10 +6,13 @@ import type { LoanRecord } from '../types/loan';
 import {
   classifySectorTT15,
   computeKpi,
+  computeOfficerSummaries,
   computePortfolioBreakdown,
   computeTable1,
   computeTable2,
+  filterByScope,
   getLoanTermKey,
+  normalizeOfficerKey,
 } from '../utils/loanEngine';
 import { parseXlsBuffer } from '../utils/xlsParser';
 import { buildExcelBuffer } from '../utils/excelExport';
@@ -403,5 +406,82 @@ describe('Nghiệp vụ Nút 4 (loanEngine + xlsParser + excelExport)', () => {
     expect(bd.terms[0].balance).toBeGreaterThan(0); // Có dư nợ Thấu chi
     expect(bd.sectors.length).toBe(10);
     expect(bd.sectors.some((s) => s.label.startsWith('Z.'))).toBe(false);
+
+    const officers = computeOfficerSummaries(parsed.loans, '2026-11-03');
+    expect(officers.length).toBe(6);
+    const totalFromOfficers = officers.reduce((s, o) => s + o.totalBalance, 0);
+    expect(totalFromOfficers).toBeCloseTo(bd.totalBalance, 0);
+  });
+
+  it('Lọc theo CBTD (filterByScope ALL + computeOfficerSummaries) cho Trưởng/Phó phòng', () => {
+    const today = '2026-12-19';
+    const loans: LoanRecord[] = [
+      // CBTD 1: 2 LDS, 1 KH duy nhất, 1 quá hạn, 1 thấu chi trống ngày
+      makeLoan({
+        cif: '1401000000101',
+        customerName: 'KH Một',
+        ldsNo: 'LDS_A1',
+        balance: 300_000_000,
+        debtGroup: 1,
+        isBadDebt: false,
+        nextPrincipalDate: '2026-12-10',
+        nextInterestDate: '2026-12-15',
+        officerCode: 'HN1CBTD1',
+        officerName: 'Trần Văn Bình',
+      }),
+      makeLoan({
+        cif: '1401000000101',
+        customerName: 'KH Một',
+        ldsNo: 'LDS_A2',
+        balance: 200_000_000,
+        debtGroup: 2,
+        isBadDebt: false,
+        nextPrincipalDate: '',
+        nextInterestDate: '',
+        officerCode: 'HN1CBTD1',
+        officerName: 'Trần Văn Bình',
+      }),
+      // CBTD 2: không có officerCode (dùng NAME:...), nợ xấu nhóm 3
+      makeLoan({
+        cif: '1401000000202',
+        customerName: 'KH Hai',
+        ldsNo: 'LDS_B1',
+        balance: 800_000_000,
+        debtGroup: 3,
+        isBadDebt: true,
+        nextPrincipalDate: '2026-12-25',
+        nextInterestDate: '2026-12-25',
+        officerCode: '',
+        officerName: 'Lê Thị An',
+      }),
+    ];
+
+    const summaries = computeOfficerSummaries(loans, today);
+    expect(summaries.length).toBe(2);
+    // Sắp xếp giảm dần theo dư nợ -> Lê Thị An (800tr) đứng trước Trần Văn Bình (500tr)
+    expect(summaries[0].officerName).toBe('Lê Thị An');
+    expect(summaries[0].officerCode).toBe(normalizeOfficerKey('', 'Lê Thị An'));
+    expect(summaries[0].badDebtBalance).toBe(800_000_000);
+    expect(summaries[0].badDebtRatio).toBeCloseTo(100, 4);
+    expect(summaries[0].overdueLdss).toBe(0);
+
+    expect(summaries[1].officerCode).toBe('HN1CBTD1');
+    expect(summaries[1].customerCount).toBe(1);
+    expect(summaries[1].ldsCount).toBe(2);
+    expect(summaries[1].totalBalance).toBe(500_000_000);
+    expect(summaries[1].group2Balance).toBe(200_000_000);
+    expect(summaries[1].overdueLdss).toBe(1);
+
+    const officerSettings = { officerCode: 'HN1CBTD1', officerName: 'Trần Văn Bình' };
+    expect(filterByScope(loans, 'ALL', officerSettings, '').loans.length).toBe(3);
+    expect(filterByScope(loans, 'ALL', officerSettings, 'HN1CBTD1').loans.map((l) => l.ldsNo)).toEqual([
+      'LDS_A1',
+      'LDS_A2',
+    ]);
+    expect(
+      filterByScope(loans, 'ALL', officerSettings, summaries[0].officerCode).loans.map(
+        (l) => l.ldsNo
+      )
+    ).toEqual(['LDS_B1']);
   });
 });

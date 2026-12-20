@@ -16,15 +16,17 @@ interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
   settings: AppSettings;
+  isViewer: boolean;
   onSaveSettings: (next: AppSettings) => Promise<void>;
   onImportLocalFiles: (files: FileList) => Promise<string>;
-  onSyncDrive: () => Promise<string>;
+  onSyncDrive: (draftSettings?: AppSettings) => Promise<string>;
 }
 
 export function SettingsModal({
   open,
   onClose,
   settings,
+  isViewer,
   onSaveSettings,
   onImportLocalFiles,
   onSyncDrive,
@@ -57,6 +59,11 @@ export function SettingsModal({
     setStatusMsg(null);
     try {
       const res = await pingGas(draft.gasUrl, draft.gasApiKey);
+      if (res.role) {
+        const nextDraft: AppSettings = { ...draft, accessRole: res.role };
+        setDraft(nextDraft);
+        await onSaveSettings(nextDraft);
+      }
       setStatusMsg({ type: 'ok', text: res.message || 'Kết nối Apps Script thành công!' });
     } catch (err) {
       setStatusMsg({ type: 'err', text: err instanceof Error ? err.message : 'Lỗi kết nối.' });
@@ -70,7 +77,7 @@ export function SettingsModal({
     setStatusMsg(null);
     try {
       await onSaveSettings(draft);
-      const msg = await onSyncDrive();
+      const msg = await onSyncDrive(draft);
       setStatusMsg({ type: 'ok', text: msg });
     } catch (err) {
       setStatusMsg({ type: 'err', text: err instanceof Error ? err.message : 'Lỗi đồng bộ Drive.' });
@@ -113,6 +120,20 @@ export function SettingsModal({
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          <div
+            className={`p-3 rounded-2xl border text-xs font-semibold flex items-center justify-between gap-2 ${
+              isViewer
+                ? 'bg-sky-50 border-sky-200 text-sky-900'
+                : 'bg-rose-50 border-rose-200 text-[#8B1D3B]'
+            }`}
+          >
+            <span>
+              {isViewer
+                ? '👁️ Đang dùng Chế độ Chỉ xem — Lãnh đạo PGD (Mục 1, 4, 6)'
+                : '🔑 Đang dùng Chế độ Chủ sở hữu (Toàn quyền 6 mục)'}
+            </span>
+          </div>
+
           {statusMsg && (
             <div
               className={`p-3 rounded-2xl text-xs font-medium flex items-start gap-2 ${
@@ -131,32 +152,34 @@ export function SettingsModal({
           )}
 
           {/* 1. Nhập file .XLS trực tiếp */}
-          <section className="p-4 rounded-2xl border border-rose-200 bg-rose-50/50 space-y-2.5">
-            <div className="flex items-center gap-2 font-bold text-sm text-[#8B1D3B]">
-              <Upload className="w-4 h-4" />
-              Nạp nhanh từ file .XLS trên máy (Dùng thử ngay)
-            </div>
-            <p className="text-xs text-slate-600">
-              Chọn 1 hoặc nhiều file cùng lúc (<code>SK DN</code>, <code>Goc den han</code>,{' '}
-              <code>Lai den han</code>). Dữ liệu được xử lý ngay trên thiết bị, không gửi ra ngoài.
-            </p>
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept=".xls,.xlsx,.XLS,.XLSX"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => fileInputRef.current?.click()}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#8B1D3B] text-white text-sm font-semibold active:bg-[#6E142D] disabled:opacity-50"
-            >
-              {busy ? 'Đang xử lý...' : 'Chọn file .XLS / .XLSX từ thiết bị'}
-            </button>
-          </section>
+          {!isViewer && (
+            <section className="p-4 rounded-2xl border border-rose-200 bg-rose-50/50 space-y-2.5">
+              <div className="flex items-center gap-2 font-bold text-sm text-[#8B1D3B]">
+                <Upload className="w-4 h-4" />
+                Nạp nhanh từ file .XLS trên máy (Dùng thử ngay)
+              </div>
+              <p className="text-xs text-slate-600">
+                Chọn 1 hoặc nhiều file cùng lúc (<code>SK DN</code>, <code>Goc den han</code>,{' '}
+                <code>Lai den han</code>). Dữ liệu được xử lý ngay trên thiết bị, không gửi ra ngoài.
+              </p>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept=".xls,.xlsx,.XLS,.XLSX"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full py-2.5 px-4 rounded-xl bg-[#8B1D3B] text-white text-sm font-semibold active:bg-[#6E142D] disabled:opacity-50"
+              >
+                {busy ? 'Đang xử lý...' : 'Chọn file .XLS / .XLSX từ thiết bị'}
+              </button>
+            </section>
+          )}
 
           {/* 2. Kết nối Google Drive / Apps Script */}
           <section className="p-4 rounded-2xl border border-slate-200 space-y-3">
@@ -178,7 +201,7 @@ export function SettingsModal({
             </div>
             <div className="space-y-2">
               <label className="block text-xs font-semibold text-slate-600">
-                Mã khóa bí mật (API Key tự đặt trong Code.gs)
+                Mã khóa bí mật (API Key Chủ sở hữu hoặc Key Chỉ xem Trưởng/Phó phòng)
               </label>
               <input
                 type="password"
@@ -203,42 +226,44 @@ export function SettingsModal({
                 onClick={handleDriveSync}
                 className="flex-1 py-2 px-3 rounded-xl bg-sky-600 text-white text-xs font-semibold disabled:opacity-40"
               >
-                Quét Drive & Đồng bộ
+                {isViewer ? 'Đồng bộ dữ liệu từ Drive' : 'Quét Drive & Đồng bộ'}
               </button>
             </div>
           </section>
 
           {/* 3. Cấu hình CBTD */}
-          <section className="p-4 rounded-2xl border border-slate-200 space-y-3">
-            <div className="flex items-center gap-2 font-bold text-sm text-slate-800">
-              <UserCheck className="w-4 h-4 text-[#8B1D3B]" />
-              Thông tin Cán bộ tín dụng (lọc chế độ "Của tôi")
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Mã CBTD (Officeruser)
-                </label>
-                <input
-                  type="text"
-                  value={draft.officerCode}
-                  onChange={(e) => setDraft({ ...draft, officerCode: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-base"
-                />
+          {!isViewer && (
+            <section className="p-4 rounded-2xl border border-slate-200 space-y-3">
+              <div className="flex items-center gap-2 font-bold text-sm text-slate-800">
+                <UserCheck className="w-4 h-4 text-[#8B1D3B]" />
+                Thông tin Cán bộ tín dụng (lọc chế độ "Của tôi")
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Họ tên CBTD
-                </label>
-                <input
-                  type="text"
-                  value={draft.officerName}
-                  onChange={(e) => setDraft({ ...draft, officerName: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-base"
-                />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Mã CBTD (Officeruser)
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.officerCode}
+                    onChange={(e) => setDraft({ ...draft, officerCode: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-base"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Họ tên CBTD
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.officerName}
+                    onChange={(e) => setDraft({ ...draft, officerName: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-base"
+                  />
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
+          )}
 
           {/* 4. Trợ lý AI */}
           <section className="p-4 rounded-2xl border border-slate-200 space-y-3">

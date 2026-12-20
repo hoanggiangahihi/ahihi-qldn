@@ -29,6 +29,7 @@ import { DepositRatesTab } from './DepositRatesTab';
 import { FtpNimTab } from './FtpNimTab';
 
 interface PromoPackagesViewProps {
+  readOnly?: boolean;
   packages: PromoPackage[];
   onSavePackages: (next: PromoPackage[]) => Promise<void>;
   depositRates: DepositRateConfig;
@@ -63,6 +64,7 @@ const EMPTY_FORM = (): PromoPackage => ({
 });
 
 export function PromoPackagesView({
+  readOnly = false,
   packages,
   onSavePackages,
   depositRates,
@@ -169,7 +171,7 @@ export function PromoPackagesView({
           </div>
 
           <div className="flex items-center gap-1.5">
-            {activeTab === 'PROMOS' && (
+            {!readOnly && activeTab === 'PROMOS' && (
               <button
                 type="button"
                 onClick={() => setEditingPkg(EMPTY_FORM())}
@@ -238,6 +240,7 @@ export function PromoPackagesView({
 
         {activeTab === 'DEPOSIT' && (
           <DepositRatesTab
+            readOnly={readOnly}
             config={depositRates}
             onSave={onSaveDepositRates}
             onToast={showToast}
@@ -245,7 +248,12 @@ export function PromoPackagesView({
         )}
 
         {activeTab === 'FTP' && (
-          <FtpNimTab config={ftpConfig} onSave={onSaveFtpConfig} onToast={showToast} />
+          <FtpNimTab
+            readOnly={readOnly}
+            config={ftpConfig}
+            onSave={onSaveFtpConfig}
+            onToast={showToast}
+          />
         )}
 
         {activeTab === 'PROMOS' && (
@@ -295,7 +303,7 @@ export function PromoPackagesView({
                 ? 'Chưa có gói vay ưu đãi nào trong thư viện.'
                 : 'Không tìm thấy gói vay phù hợp với bộ lọc hiện tại.'}
             </div>
-            {packages.length === 0 && (
+            {!readOnly && packages.length === 0 && (
               <button
                 type="button"
                 onClick={async () => {
@@ -346,24 +354,26 @@ export function PromoPackagesView({
                         {pkg.docRef && <div className="text-xs text-slate-500">CV: {pkg.docRef}</div>}
                       </div>
 
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setEditingPkg(pkg)}
-                          className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"
-                          title="Sửa gói"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(pkg.id)}
-                          className="p-2 rounded-xl text-slate-400 hover:text-red-600"
-                          title="Xóa gói"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
+                      {!readOnly && (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setEditingPkg(pkg)}
+                            className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"
+                            title="Sửa gói"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(pkg.id)}
+                            className="p-2 rounded-xl text-slate-400 hover:text-red-600"
+                            title="Xóa gói"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     {/* Các mức lãi suất ưu đãi */}
@@ -474,7 +484,7 @@ export function PromoPackagesView({
       </main>
 
       {/* Modal Thêm / Sửa gói ưu đãi */}
-      {editingPkg && (
+      {!readOnly && editingPkg && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3">
           <div className="w-full max-w-lg max-h-[90vh] bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden">
             <div className="px-5 py-4 bg-[#8B1D3B] text-white flex items-center justify-between">

@@ -33,6 +33,7 @@ import { exportPlannerExcel } from '../utils/plannerExport';
 import { formatMillionOrBillion, formatVND } from '../utils/vn';
 
 interface LoanPlannerViewProps {
+  readOnly?: boolean;
   plan: FinancialPlanInput;
   onChangePlan: (next: FinancialPlanInput) => void;
   result: FinancialPlanResult;
@@ -88,6 +89,7 @@ const DOC_PRESETS: Record<IncomeCategory, string[]> = {
 };
 
 export function LoanPlannerView({
+  readOnly = false,
   plan,
   onChangePlan,
   result,
@@ -843,13 +845,15 @@ export function LoanPlannerView({
                     <Save className="w-4 h-4" />
                     Lưu phương án
                   </button>
-                  <button
-                    type="button"
-                    onClick={onCreateCaseFromPlan}
-                    className="px-3.5 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold flex items-center gap-1.5"
-                  >
-                    Chốt & Tạo Hồ sơ (Nút 2/3)
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={onCreateCaseFromPlan}
+                      className="px-3.5 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold flex items-center gap-1.5"
+                    >
+                      Chốt & Tạo Hồ sơ (Nút 2/3)
+                    </button>
+                  )}
                 </div>
               </div>
 

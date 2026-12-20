@@ -1,9 +1,10 @@
-import type { LnmaRecord, LoanRecord, ReminderStatus, SyncMeta } from '../types/loan';
+import type { AccessRole, LnmaRecord, LoanRecord, ReminderStatus, SyncMeta } from '../types/loan';
 import type { CollateralRecord, PostLoanState } from '../types/postLoan';
 import type { WorkspaceData } from '../types/workflow';
 
 export interface GasSyncResponse {
   ok: boolean;
+  role?: AccessRole;
   message?: string;
   loans?: LoanRecord[];
   lnmaRecords?: LnmaRecord[];
@@ -46,7 +47,10 @@ async function postToGas<T>(
   return data;
 }
 
-export async function pingGas(gasUrl: string, apiKey: string): Promise<{ ok: boolean; message: string }> {
+export async function pingGas(
+  gasUrl: string,
+  apiKey: string
+): Promise<{ ok: boolean; message: string; role?: AccessRole }> {
   return postToGas(gasUrl, apiKey, 'ping');
 }
 

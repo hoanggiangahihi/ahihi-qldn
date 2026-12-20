@@ -15,10 +15,12 @@ import {
   Upload,
   RefreshCw,
   AlertTriangle,
+  Users,
 } from 'lucide-react';
 import type {
   LavStatus,
   LoanTermKey,
+  OfficerSummary,
   PortfolioBreakdown,
   PortfolioKpi,
   ReminderStatus,
@@ -42,8 +44,13 @@ import {
 import { exportLoanReportExcel } from '../utils/excelExport';
 
 interface LoanManagementViewProps {
+  readOnly?: boolean;
   scope: ScopeMode;
   onChangeScope: (s: ScopeMode) => void;
+  officers: OfficerSummary[];
+  selectedOfficer: string;
+  onChangeOfficer: (code: string) => void;
+  scopeLabel: string;
   fallbackScopeUsed: boolean;
   privacyMode: boolean;
   onTogglePrivacy: () => void;
@@ -66,8 +73,13 @@ type Table1Filter = 'ALL' | 'OVERDUE' | 'THIS_MONTH' | 'CA_NHAN' | 'TO_CHUC' | '
 type Table2Filter = 'ALL' | LavStatus;
 
 export function LoanManagementView({
+  readOnly = false,
   scope,
   onChangeScope,
+  officers,
+  selectedOfficer,
+  onChangeOfficer,
+  scopeLabel,
   fallbackScopeUsed,
   privacyMode,
   onTogglePrivacy,
@@ -95,6 +107,7 @@ export function LoanManagementView({
   const [expandedLav, setExpandedLav] = useState<string | null>(null);
   const [sectorExpanded, setSectorExpanded] = useState(false);
   const [expandedSectorLabel, setExpandedSectorLabel] = useState<string | null>(null);
+  const [officerTableOpen, setOfficerTableOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -113,15 +126,15 @@ export function LoanManagementView({
       if (t1Filter === 'CA_NHAN' && r.customerType !== 'CA_NHAN') return false;
       if (t1Filter === 'TO_CHUC' && r.customerType !== 'TO_CHUC') return false;
       if (t1Filter === 'BAD_DEBT' && !r.isBadDebt) return false;
-      if (t1Filter === 'UNREMINDED' && reminders[r.ldsNo]?.reminded) return false;
+      if (!readOnly && t1Filter === 'UNREMINDED' && reminders[r.ldsNo]?.reminded) return false;
 
       if (!qNorm) return true;
       const hay = removeDiacritics(
-        `${r.customerName} ${r.cif} ${r.lavNo} ${r.ldsNo} ${r.phone || ''}`
+        `${r.customerName} ${r.cif} ${r.lavNo} ${r.ldsNo} ${r.phone || ''} ${r.officerName} ${r.officerCode}`
       );
       return hay.includes(qNorm);
     });
-  }, [table1Rows, t1Filter, qNorm, reminders]);
+  }, [table1Rows, t1Filter, qNorm, reminders, readOnly]);
 
   const t2Counts = useMemo(() => {
     let overdue = 0;
@@ -140,7 +153,7 @@ export function LoanManagementView({
       if (t2Filter !== 'ALL' && lav.status !== t2Filter) return false;
       if (!qNorm) return true;
       const hay = removeDiacritics(
-        `${lav.customerName} ${lav.cif} ${lav.lavNo} ${lav.loanType}`
+        `${lav.customerName} ${lav.cif} ${lav.lavNo} ${lav.loanType} ${lav.officerName} ${lav.officerCode}`
       );
       return hay.includes(qNorm);
     });
@@ -154,7 +167,7 @@ export function LoanManagementView({
         table1Rows: filteredT1,
         table2Rows: filteredT2,
         reminders,
-        scopeLabel: scope === 'MINE' ? 'Danh mục cá nhân' : 'Toàn PGD',
+        scopeLabel,
         todayISO,
         breakdown,
       });
@@ -270,6 +283,16 @@ export function LoanManagementView({
 
   const visibleSectors = sectorExpanded ? breakdown.sectors : breakdown.sectors.slice(0, 2);
   const canExpandSectors = breakdown.sectors.length > 2;
+  const totalPgdBalance = useMemo(
+    () => officers.reduce((s, o) => s + o.totalBalance, 0),
+    [officers]
+  );
+
+  const shortOfficerName = (name: string) => {
+    const parts = name.trim().split(/\s+/);
+    if (parts.length <= 2) return name;
+    return parts.slice(-2).join(' ');
+  };
 
   return (
     <div className="min-h-screen liquid-canvas-subtle flex flex-col safe-bottom">
@@ -291,23 +314,29 @@ export function LoanManagementView({
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
-            {/* Scope Switch */}
-            <div className="glass-scope-shell">
-              <button
-                type="button"
-                onClick={() => onChangeScope('MINE')}
-                className={scope === 'MINE' ? 'glass-scope-btn-active' : 'glass-scope-btn'}
-              >
-                Của tôi
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeScope('ALL')}
-                className={scope === 'ALL' ? 'glass-scope-btn-active' : 'glass-scope-btn'}
-              >
-                Toàn PGD
-              </button>
-            </div>
+            {/* Scope Switch hoặc Badge Chỉ xem */}
+            {readOnly ? (
+              <span className="px-3 py-1.5 rounded-full bg-white/15 border border-white/30 text-xs font-extrabold">
+                👁️ Chỉ xem
+              </span>
+            ) : (
+              <div className="glass-scope-shell">
+                <button
+                  type="button"
+                  onClick={() => onChangeScope('MINE')}
+                  className={scope === 'MINE' ? 'glass-scope-btn-active' : 'glass-scope-btn'}
+                >
+                  Của tôi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeScope('ALL')}
+                  className={scope === 'ALL' ? 'glass-scope-btn-active' : 'glass-scope-btn'}
+                >
+                  Toàn PGD
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
@@ -318,27 +347,31 @@ export function LoanManagementView({
               {privacyMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
 
-            <input
-              ref={fileRef}
-              type="file"
-              multiple
-              accept=".xls,.xlsx,.XLS,.XLSX"
-              onChange={(e) => {
-                if (e.target.files && e.target.files.length > 0) {
-                  onImportLocalFiles(e.target.files);
-                }
-              }}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="px-2.5 py-2 glass-header-btn text-xs font-bold flex items-center gap-1"
-              title="Nạp file .XLS từ máy"
-            >
-              <Upload className="w-4 h-4" />
-              <span className="hidden md:inline">Nạp .XLS</span>
-            </button>
+            {!readOnly && (
+              <>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  multiple
+                  accept=".xls,.xlsx,.XLS,.XLSX"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files.length > 0) {
+                      onImportLocalFiles(e.target.files);
+                    }
+                  }}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="px-2.5 py-2 glass-header-btn text-xs font-bold flex items-center gap-1"
+                  title="Nạp file .XLS từ máy"
+                >
+                  <Upload className="w-4 h-4" />
+                  <span className="hidden md:inline">Nạp .XLS</span>
+                </button>
+              </>
+            )}
 
             {hasGasConfigured && (
               <button
@@ -390,6 +423,219 @@ export function LoanManagementView({
               trong file.
             </span>
           </div>
+        )}
+
+        {/* Bộ lọc & So sánh theo CBTD (dành cho Trưởng/Phó phòng & chế độ Toàn PGD) */}
+        {(readOnly || scope === 'ALL') && officers.length > 0 && (
+          <section className="glass-surface-card rounded-3xl p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase text-[#8B1D3B]">
+                <Users className="w-4 h-4" />
+                <span>Lọc theo Cán bộ tín dụng (CBTD)</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {selectedOfficer && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeOfficer('')}
+                    className="px-2.5 py-1 rounded-full bg-rose-100 text-[#8B1D3B] text-[11px] font-bold"
+                  >
+                    Xem toàn PGD
+                  </button>
+                )}
+                {officers.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setOfficerTableOpen((v) => !v)}
+                    className="px-2.5 py-1 rounded-full bg-white border border-slate-300 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1"
+                  >
+                    {officerTableOpen ? 'Thu gọn bảng CBTD' : `So sánh ${officers.length} CBTD`}
+                    {officerTableOpen ? (
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <select
+              aria-label="Chọn Cán bộ tín dụng"
+              value={selectedOfficer}
+              onChange={(e) => onChangeOfficer(e.target.value)}
+              className="w-full px-3 py-2.5 rounded-2xl border border-slate-300 bg-white text-base font-bold text-slate-900 focus:outline-none focus:border-[#8B1D3B]"
+            >
+              <option value="">
+                Toàn PGD — Tất cả CBTD ({officers.length} CBTD •{' '}
+                {formatBillionVN(totalPgdBalance, privacyMode)})
+              </option>
+              {officers.map((o) => (
+                <option key={o.officerCode} value={o.officerCode}>
+                  {o.officerName}
+                  {!o.officerCode.startsWith('NAME:') ? ` (${o.officerCode})` : ''} —{' '}
+                  {formatBillionVN(o.totalBalance, privacyMode)} • {o.customerCount} KH
+                  {o.overdueLdss > 0 ? ` • ${o.overdueLdss} QH` : ''}
+                </option>
+              ))}
+            </select>
+
+            {/* Quick-select chips */}
+            {officers.length > 1 && (
+              <div className="flex items-center gap-2 overflow-x-auto py-1 px-0.5">
+                <button
+                  type="button"
+                  onClick={() => onChangeOfficer('')}
+                  className={`shrink-0 px-3 py-1.5 text-xs font-bold ${
+                    selectedOfficer === '' ? 'glass-pill-active' : 'glass-pill'
+                  }`}
+                >
+                  Tất cả ({officers.length})
+                </button>
+                {officers.map((o) => {
+                  const active = selectedOfficer === o.officerCode;
+                  return (
+                    <button
+                      key={o.officerCode}
+                      type="button"
+                      onClick={() => onChangeOfficer(active ? '' : o.officerCode)}
+                      className={`shrink-0 px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 ${
+                        active ? 'glass-pill-active' : 'glass-pill'
+                      }`}
+                    >
+                      <span>{shortOfficerName(o.officerName)}</span>
+                      <span className="opacity-80 tabular-nums">
+                        {formatBillionVN(o.totalBalance, privacyMode)}
+                      </span>
+                      {o.overdueLdss > 0 && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${
+                            active ? 'bg-white text-[#8B1D3B]' : 'bg-red-600 text-white'
+                          }`}
+                        >
+                          {o.overdueLdss}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Bảng so sánh nhanh theo CBTD */}
+            {officerTableOpen && officers.length > 1 && (
+              <>
+                <div className="space-y-2 md:hidden pt-1">
+                  {officers.map((o) => {
+                    const active = selectedOfficer === o.officerCode;
+                    const share = totalPgdBalance > 0 ? (o.totalBalance / totalPgdBalance) * 100 : 0;
+                    return (
+                      <button
+                        key={o.officerCode}
+                        type="button"
+                        onClick={() => onChangeOfficer(active ? '' : o.officerCode)}
+                        className={`w-full text-left rounded-2xl border p-3 transition-colors ${
+                          active
+                            ? 'bg-rose-50 border-[#8B1D3B]'
+                            : 'bg-white/90 border-slate-200 hover:bg-rose-50/40'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="font-bold text-xs text-slate-900">
+                            {o.officerName}
+                            {!o.officerCode.startsWith('NAME:') && (
+                              <span className="ml-1 font-mono text-[11px] text-slate-500">
+                                ({o.officerCode})
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-extrabold text-xs text-[#8B1D3B] tabular-nums">
+                            {formatBillionVN(o.totalBalance, privacyMode)} ({formatPercentVN(share, privacyMode)})
+                          </div>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 tabular-nums">
+                          <span>{o.customerCount} KH • {o.ldsCount} LDS</span>
+                          {o.group2Balance > 0 && (
+                            <span className="text-amber-700 font-semibold">
+                              N2: {formatBillionVN(o.group2Balance, privacyMode)}
+                            </span>
+                          )}
+                          {o.badDebtBalance > 0 && (
+                            <span className="text-red-700 font-semibold">
+                              NX: {formatBillionVN(o.badDebtBalance, privacyMode)} ({formatPercentVN(o.badDebtRatio, privacyMode)})
+                            </span>
+                          )}
+                          {o.overdueLdss > 0 && (
+                            <span className="text-red-700 font-bold">🔴 {o.overdueLdss} quá hạn</span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden md:block bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-100 text-slate-700 uppercase text-[11px]">
+                        <th className="py-2 px-3 font-bold">CBTD</th>
+                        <th className="py-2 px-2.5 text-right font-bold">KH</th>
+                        <th className="py-2 px-2.5 text-right font-bold">LDS</th>
+                        <th className="py-2 px-3 text-right font-bold">Dư nợ</th>
+                        <th className="py-2 px-2.5 text-right font-bold">Tỷ trọng</th>
+                        <th className="py-2 px-2.5 text-right font-bold">Nhóm 2</th>
+                        <th className="py-2 px-2.5 text-right font-bold">Nợ xấu (N3–5)</th>
+                        <th className="py-2 px-3 text-right font-bold">Quá hạn</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {officers.map((o) => {
+                        const active = selectedOfficer === o.officerCode;
+                        const share = totalPgdBalance > 0 ? (o.totalBalance / totalPgdBalance) * 100 : 0;
+                        return (
+                          <tr
+                            key={o.officerCode}
+                            onClick={() => onChangeOfficer(active ? '' : o.officerCode)}
+                            className={`cursor-pointer transition-colors ${
+                              active ? 'bg-rose-50 font-semibold' : 'hover:bg-rose-50/40'
+                            }`}
+                          >
+                            <td className="py-2 px-3 font-bold text-slate-900">
+                              {o.officerName}
+                              {!o.officerCode.startsWith('NAME:') && (
+                                <span className="ml-1.5 font-mono text-[11px] font-normal text-slate-500">
+                                  {o.officerCode}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2 px-2.5 text-right tabular-nums">{o.customerCount}</td>
+                            <td className="py-2 px-2.5 text-right tabular-nums">{o.ldsCount}</td>
+                            <td className="py-2 px-3 text-right tabular-nums font-extrabold text-[#8B1D3B]">
+                              {formatBillionVN(o.totalBalance, privacyMode)}
+                            </td>
+                            <td className="py-2 px-2.5 text-right tabular-nums font-semibold">
+                              {formatPercentVN(share, privacyMode)}
+                            </td>
+                            <td className="py-2 px-2.5 text-right tabular-nums text-amber-700 font-semibold">
+                              {o.group2Balance > 0 ? formatBillionVN(o.group2Balance, privacyMode) : '—'}
+                            </td>
+                            <td className="py-2 px-2.5 text-right tabular-nums text-red-700 font-semibold">
+                              {o.badDebtBalance > 0
+                                ? `${formatBillionVN(o.badDebtBalance, privacyMode)} (${formatPercentVN(o.badDebtRatio, privacyMode)})`
+                                : '—'}
+                            </td>
+                            <td className="py-2 px-3 text-right tabular-nums font-bold text-red-700">
+                              {o.overdueLdss > 0 ? `🔴 ${o.overdueLdss}` : '0'}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </section>
         )}
 
         {/* KPI Bar (4 thẻ to) */}
@@ -802,7 +1048,7 @@ export function LoanManagementView({
                 ['ALL', `Tất cả (${table1Rows.length})`],
                 ['OVERDUE', `🔴 Quá hạn (${kpi.overdueLdss})`],
                 ['THIS_MONTH', `🟠 Tháng này (${kpi.thisMonthLdss})`],
-                ['UNREMINDED', 'Chưa nhắc'],
+                ...(readOnly ? [] : ([['UNREMINDED', 'Chưa nhắc']] as Array<[Table1Filter, string]>)),
                 ['CA_NHAN', 'Cá nhân'],
                 ['TO_CHUC', 'Tổ chức'],
                 ['BAD_DEBT', `Nợ xấu (${kpi.badDebtLdss})`],
@@ -903,12 +1149,17 @@ export function LoanManagementView({
                         </div>
                       </div>
 
-                      <div className="text-[11px] text-slate-500 font-mono flex items-center justify-between">
+                      <div className="text-[11px] text-slate-500 font-mono flex items-center justify-between gap-2 flex-wrap">
                         <span>LDS: {row.ldsNo}</span>
+                        {scope === 'ALL' && row.officerName && (
+                          <span className="font-sans font-semibold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">
+                            CBTD: {row.officerName}
+                          </span>
+                        )}
                         {row.phone && <span>SĐT: {maskPhone(row.phone, privacyMode)}</span>}
                       </div>
 
-                      {rem?.note || rem?.promisedDate ? (
+                      {!readOnly && (rem?.note || rem?.promisedDate) ? (
                         <div className="text-xs bg-white/80 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700">
                           {rem.promisedDate && (
                             <span className="font-bold text-emerald-700 mr-2">
@@ -921,31 +1172,37 @@ export function LoanManagementView({
 
                       {/* Actions */}
                       <div className="flex items-center gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleReminded(row)}
-                          className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1 border ${
-                            rem?.reminded
-                              ? 'bg-emerald-600 border-emerald-600 text-white'
-                              : 'bg-white border-slate-300 text-slate-700'
-                          }`}
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          {rem?.reminded ? 'Đã nhắc' : 'Tích nhắc'}
-                        </button>
+                        {!readOnly && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleReminded(row)}
+                              className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1 border ${
+                                rem?.reminded
+                                  ? 'bg-emerald-600 border-emerald-600 text-white'
+                                  : 'bg-white border-slate-300 text-slate-700'
+                              }`}
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              {rem?.reminded ? 'Đã nhắc' : 'Tích nhắc'}
+                            </button>
 
-                        <button
-                          type="button"
-                          onClick={() => (isEditing ? setEditingLds(null) : openNoteEditor(row))}
-                          className="py-2 px-2.5 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700"
-                        >
-                          Hẹn/Note
-                        </button>
+                            <button
+                              type="button"
+                              onClick={() => (isEditing ? setEditingLds(null) : openNoteEditor(row))}
+                              className="py-2 px-2.5 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700"
+                            >
+                              Hẹn/Note
+                            </button>
+                          </>
+                        )}
 
                         <button
                           type="button"
                           onClick={() => handleCopyZalo(row)}
-                          className="py-2 px-2.5 rounded-xl text-xs font-bold bg-white border border-slate-300 text-sky-700 flex items-center gap-1"
+                          className={`${
+                            readOnly ? 'flex-1 justify-center' : ''
+                          } py-2 px-2.5 rounded-xl text-xs font-bold bg-white border border-slate-300 text-sky-700 flex items-center gap-1`}
                         >
                           {copiedLds === row.ldsNo ? (
                             <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -958,7 +1215,9 @@ export function LoanManagementView({
                         {row.phone && (
                           <a
                             href={`tel:${row.phone}`}
-                            className="py-2 px-2.5 rounded-xl text-xs font-bold bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-1"
+                            className={`${
+                              readOnly ? 'flex-1 justify-center' : ''
+                            } py-2 px-2.5 rounded-xl text-xs font-bold bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-1`}
                           >
                             <Phone className="w-3.5 h-3.5" />
                             Gọi
@@ -966,7 +1225,7 @@ export function LoanManagementView({
                         )}
                       </div>
 
-                      {isEditing && (
+                      {!readOnly && isEditing && (
                         <div className="p-3 rounded-xl bg-white border border-rose-200 space-y-2">
                           <input
                             type="date"
@@ -1062,14 +1321,15 @@ export function LoanManagementView({
                               </div>
                               <div className="text-xs text-slate-500 tabular-nums mt-0.5">
                                 Ngày LDS: {formatDateVN(row.ldsDate)}
+                                {scope === 'ALL' && row.officerName ? ` • CBTD: ${row.officerName}` : ''}
                               </div>
-                              {(rem?.note || rem?.promisedDate) && (
+                              {!readOnly && (rem?.note || rem?.promisedDate) && (
                                 <div className="text-xs text-emerald-800 mt-1">
                                   {rem.promisedDate ? `Hẹn ${formatDateVN(rem.promisedDate)}: ` : ''}
                                   {rem.note}
                                 </div>
                               )}
-                              {isEditing && (
+                              {!readOnly && isEditing && (
                                 <div className="mt-2 p-2.5 rounded-xl bg-white border border-rose-200 flex items-center gap-2">
                                   <input
                                     type="date"
@@ -1128,26 +1388,30 @@ export function LoanManagementView({
 
                             <td className="py-3 px-3 whitespace-nowrap align-top text-center">
                               <div className="inline-flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => handleToggleReminded(row)}
-                                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border ${
-                                    rem?.reminded
-                                      ? 'bg-emerald-600 border-emerald-600 text-white'
-                                      : 'bg-white border-slate-300 text-slate-700'
-                                  }`}
-                                >
-                                  {rem?.reminded ? '✓ Đã nhắc' : 'Nhắc'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    isEditing ? setEditingLds(null) : openNoteEditor(row)
-                                  }
-                                  className="px-2 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700"
-                                >
-                                  Note
-                                </button>
+                                {!readOnly && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleReminded(row)}
+                                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border ${
+                                        rem?.reminded
+                                          ? 'bg-emerald-600 border-emerald-600 text-white'
+                                          : 'bg-white border-slate-300 text-slate-700'
+                                      }`}
+                                    >
+                                      {rem?.reminded ? '✓ Đã nhắc' : 'Nhắc'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        isEditing ? setEditingLds(null) : openNoteEditor(row)
+                                      }
+                                      className="px-2 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700"
+                                    >
+                                      Note
+                                    </button>
+                                  </>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => handleCopyZalo(row)}
@@ -1240,6 +1504,9 @@ export function LoanManagementView({
                           <span>Ngày LAV: <b>{formatDateVN(lav.lavDate)}</b></span>
                           <span>Hết hạn LAV: <b>{formatDateVN(lav.lavMaturityDate)}</b></span>
                           <span>Loại vay: <b>{lav.loanType}</b></span>
+                          {scope === 'ALL' && lav.officerName && (
+                            <span>CBTD: <b>{lav.officerName}</b></span>
+                          )}
                         </div>
                       </div>
 

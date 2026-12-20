@@ -14,15 +14,19 @@ import {
   Upload,
   RefreshCw,
 } from 'lucide-react';
-import type { PortfolioKpi, ScopeMode, SyncMeta } from '../types/loan';
+import type { OfficerSummary, PortfolioKpi, ScopeMode, SyncMeta } from '../types/loan';
 import type { PostLoanSummary } from '../utils/postLoanEngine';
-import { formatDateVN, formatMillionOrBillion } from '../utils/vn';
+import { formatBillionVN, formatDateVN, formatMillionOrBillion } from '../utils/vn';
 
 export type ActiveRoute = 'HOME' | 'BTN1' | 'BTN2' | 'BTN3' | 'BTN4' | 'BTN5' | 'BTN6';
 
 interface HomeDashboardProps {
+  isViewer: boolean;
   scope: ScopeMode;
   onChangeScope: (s: ScopeMode) => void;
+  officers: OfficerSummary[];
+  selectedOfficer: string;
+  onChangeOfficer: (code: string) => void;
   privacyMode: boolean;
   onTogglePrivacy: () => void;
   pinEnabled: boolean;
@@ -92,8 +96,12 @@ const HOME_TILES: HomeTileConfig[] = [
 ];
 
 export function HomeDashboard({
+  isViewer,
   scope,
   onChangeScope,
+  officers,
+  selectedOfficer,
+  onChangeOfficer,
   privacyMode,
   onTogglePrivacy,
   pinEnabled,
@@ -123,8 +131,12 @@ export function HomeDashboard({
   const [pointerPos, setPointerPos] = useState<{ x: number; y: number } | null>(null);
   const [launchingRoute, setLaunchingRoute] = useState<ActiveRoute | null>(null);
 
+  const visibleTiles = isViewer
+    ? HOME_TILES.filter((t) => t.route === 'BTN1' || t.route === 'BTN4' || t.route === 'BTN6')
+    : HOME_TILES;
+
   const captureTileRects = () => {
-    baseRectsRef.current = tileRefs.current.map((el) => {
+    baseRectsRef.current = tileRefs.current.slice(0, visibleTiles.length).map((el) => {
       if (!el) return { cx: 0, cy: 0, left: 0, top: 0 };
       const r = el.getBoundingClientRect();
       return {
@@ -135,6 +147,11 @@ export function HomeDashboard({
       };
     });
   };
+
+  useEffect(() => {
+    tileRefs.current = tileRefs.current.slice(0, visibleTiles.length);
+    baseRectsRef.current = [];
+  }, [visibleTiles.length]);
 
   useEffect(() => {
     const onResize = () => {
@@ -174,9 +191,11 @@ export function HomeDashboard({
       case 'BTN1':
         return (
           <div className="text-xs text-sky-50/90 mt-1 line-clamp-2">
-            {savedPlansCount > 0
-              ? `${savedPlansCount} phương án đã lưu • Tính vay & hồ sơ`
-              : 'Tính gốc lãi, khả năng trả nợ & xuất Zalo/Excel'}
+            {isViewer
+              ? 'Tính nhanh gốc lãi, DSR & xuất Excel'
+              : savedPlansCount > 0
+                ? `${savedPlansCount} phương án đã lưu • Tính vay & hồ sơ`
+                : 'Tính gốc lãi, khả năng trả nợ & xuất Zalo/Excel'}
           </div>
         );
       case 'BTN2':
@@ -246,7 +265,9 @@ export function HomeDashboard({
       case 'BTN6':
         return (
           <div className="text-xs text-purple-50/90 mt-1 line-clamp-2">
-            {promoCount} gói đang lưu • Đưa thẳng vào Nút 1
+            {isViewer
+              ? `${promoCount} gói • LS huy động & Tính NIM`
+              : `${promoCount} gói đang lưu • Đưa thẳng vào Nút 1`}
           </div>
         );
       default:
@@ -261,9 +282,16 @@ export function HomeDashboard({
         <div className="max-w-5xl mx-auto space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h1 className="text-lg md:text-xl font-extrabold tracking-tight drop-shadow-sm">
-                AHihi QLDN Cá Nhân
-              </h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg md:text-xl font-extrabold tracking-tight drop-shadow-sm">
+                  {isViewer ? 'AHihi QLDN — Lãnh đạo PGD' : 'AHihi QLDN Cá Nhân'}
+                </h1>
+                {isViewer && (
+                  <span className="px-2 py-0.5 rounded-full bg-white/20 border border-white/30 text-[11px] font-bold">
+                    👁️ Chỉ xem • Mục 1, 4, 6
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-rose-100/95">
                 Hôm nay: {formatDateVN(todayISO)}
                 {syncMeta ? ` • Nạp ${syncMeta.fileNames[0] || 'dữ liệu'}` : ' • Chưa nạp dữ liệu'}
@@ -320,23 +348,49 @@ export function HomeDashboard({
             </div>
           </div>
 
-          {/* Scope Toggle + Quick Status */}
+          {/* Scope Toggle + Lọc CBTD + Quick Status */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="glass-scope-shell">
-              <button
-                type="button"
-                onClick={() => onChangeScope('MINE')}
-                className={scope === 'MINE' ? 'glass-scope-btn-active' : 'glass-scope-btn'}
-              >
-                Của tôi
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeScope('ALL')}
-                className={scope === 'ALL' ? 'glass-scope-btn-active' : 'glass-scope-btn'}
-              >
-                Toàn PGD
-              </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {isViewer ? (
+                <span className="px-3 py-1.5 rounded-full bg-white/20 border border-white/30 text-xs font-extrabold">
+                  Toàn PGD
+                </span>
+              ) : (
+                <div className="glass-scope-shell">
+                  <button
+                    type="button"
+                    onClick={() => onChangeScope('MINE')}
+                    className={scope === 'MINE' ? 'glass-scope-btn-active' : 'glass-scope-btn'}
+                  >
+                    Của tôi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeScope('ALL')}
+                    className={scope === 'ALL' ? 'glass-scope-btn-active' : 'glass-scope-btn'}
+                  >
+                    Toàn PGD
+                  </button>
+                </div>
+              )}
+
+              {(isViewer ? officers.length > 0 : scope === 'ALL' && officers.length > 1) && (
+                <select
+                  aria-label="Lọc theo CBTD"
+                  value={selectedOfficer}
+                  onChange={(e) => onChangeOfficer(e.target.value)}
+                  className="px-3 py-1.5 rounded-full bg-white/15 border border-white/30 text-white text-base sm:text-xs font-bold focus:outline-none focus:bg-[#6E142D]"
+                >
+                  <option value="" className="text-slate-900">
+                    Tất cả CBTD ({officers.length})
+                  </option>
+                  {officers.map((o) => (
+                    <option key={o.officerCode} value={o.officerCode} className="text-slate-900">
+                      {o.officerName} ({formatBillionVN(o.totalBalance, privacyMode)})
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             {hasData && (
@@ -365,37 +419,59 @@ export function HomeDashboard({
                 Chưa có dữ liệu Sao kê dư nợ
               </h2>
               <p className="text-xs text-slate-600 mt-1">
-                Chọn file <code>SK DN ... .XLS</code> (có thể chọn kèm{' '}
-                <code>Goc/Lai den han_lnma01.XLS</code>) ngay trên máy để trải nghiệm Nút 4 lập
-                tức, hoặc kết nối Google Drive trong Cài đặt.
+                {isViewer
+                  ? 'Bấm Đồng bộ dữ liệu từ Google Drive để xem báo cáo dư nợ toàn PGD và từng CBTD.'
+                  : (
+                    <>
+                      Chọn file <code>SK DN ... .XLS</code> (có thể chọn kèm{' '}
+                      <code>Goc/Lai den han_lnma01.XLS</code>) ngay trên máy để trải nghiệm Nút 4 lập
+                      tức, hoặc kết nối Google Drive trong Cài đặt.
+                    </>
+                  )}
               </p>
             </div>
-            <input
-              ref={fileRef}
-              type="file"
-              multiple
-              accept=".xls,.xlsx,.XLS,.XLSX"
-              onChange={(e) => {
-                if (e.target.files && e.target.files.length > 0) {
-                  onImportLocalFiles(e.target.files);
-                }
-              }}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="shrink-0 w-full sm:w-auto px-5 py-3 glass-pill-active text-sm font-extrabold flex items-center justify-center gap-2"
-            >
-              <Upload className="w-4 h-4" />
-              Chọn file .XLS ngay
-            </button>
+            {isViewer ? (
+              <button
+                type="button"
+                disabled={syncing}
+                onClick={() => (hasGasConfigured ? onSyncDrive() : onOpenSettings())}
+                className="shrink-0 w-full sm:w-auto px-5 py-3 glass-pill-active text-sm font-extrabold flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
+                {hasGasConfigured ? 'Đồng bộ dữ liệu Drive' : 'Mở Cài đặt kết nối'}
+              </button>
+            ) : (
+              <>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  multiple
+                  accept=".xls,.xlsx,.XLS,.XLSX"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files.length > 0) {
+                      onImportLocalFiles(e.target.files);
+                    }
+                  }}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="shrink-0 w-full sm:w-auto px-5 py-3 glass-pill-active text-sm font-extrabold flex items-center justify-center gap-2"
+                >
+                  <Upload className="w-4 h-4" />
+                  Chọn file .XLS ngay
+                </button>
+              </>
+            )}
           </div>
         )}
 
-        {/* Grid 6 nút bấm TO: Kính chảy 3D + Hiệu ứng phóng to Dock */}
+        {/* Grid nút bấm TO: Kính chảy 3D + Hiệu ứng phóng to Dock */}
         <div
-          className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-5 overflow-visible py-2"
+          className={`grid ${
+            isViewer ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 md:grid-cols-3'
+          } gap-4 md:gap-5 overflow-visible py-2`}
           onPointerEnter={(e) => {
             if (e.pointerType === 'mouse') {
               captureTileRects();
@@ -412,7 +488,7 @@ export function HomeDashboard({
             setPointerPos(null);
           }}
         >
-          {HOME_TILES.map((tile, idx) => {
+          {visibleTiles.map((tile, idx) => {
             const rect = baseRectsRef.current[idx];
             let influence = 0;
             let mx = '50%';

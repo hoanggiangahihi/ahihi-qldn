@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   DEFAULT_SETTINGS,
+  type AccessRole,
   type AppSettings,
   type LnmaRecord,
   type LoanRecord,
@@ -65,6 +66,7 @@ import { LoanPipelineView } from './components/LoanPipelineView';
 import { mergeLoansWithLnma, parseXlsBuffer } from './utils/xlsParser';
 import {
   computeKpi,
+  computeOfficerSummaries,
   computePortfolioBreakdown,
   computeTable1,
   computeTable2,
@@ -84,6 +86,8 @@ import { AiAssistantDrawer } from './components/AiAssistantDrawer';
 import { SettingsModal } from './components/SettingsModal';
 import { LiquidGlassDock } from './components/LiquidGlassDock';
 
+const VIEWER_ALLOWED_ROUTES: ActiveRoute[] = ['HOME', 'BTN1', 'BTN4', 'BTN6'];
+
 export function App() {
   const [ready, setReady] = useState(false);
   const [loans, setLoans] = useState<LoanRecord[]>([]);
@@ -93,6 +97,7 @@ export function App() {
   const [syncMeta, setSyncMeta] = useState<SyncMeta | null>(null);
 
   const [scope, setScope] = useState<ScopeMode>('MINE');
+  const [selectedOfficer, setSelectedOfficer] = useState<string>('');
   const [privacyMode, setPrivacyMode] = useState(false);
   const [locked, setLocked] = useState(false);
   const [route, setRoute] = useState<ActiveRoute>('HOME');
@@ -140,12 +145,17 @@ export function App() {
       setLoanCases(ws.loanCases);
       if (ws.depositRates) setDepositRates(ws.depositRates);
       if (ws.ftpConfig) setFtpConfig(ws.ftpConfig);
+      if (state.settings.accessRole === 'VIEWER') {
+        setScope('ALL');
+      }
       if (state.settings.pinEnabled && /^\d{6}$/.test(state.settings.pinCode)) {
         setLocked(true);
       }
       setReady(true);
     });
   }, [todayISO]);
+
+  const isViewer = settings.accessRole === 'VIEWER';
 
   const plannerResult = useMemo(() => calculateFinancialPlan(currentPlan), [currentPlan]);
 
@@ -154,10 +164,57 @@ export function App() {
     [loans, lnmaRecords]
   );
 
-  const scoped = useMemo(
-    () => filterByScope(mergedLoans, scope, settings),
-    [mergedLoans, scope, settings]
+  const officers = useMemo(
+    () => computeOfficerSummaries(mergedLoans, todayISO),
+    [mergedLoans, todayISO]
   );
+
+  const effectiveScope: ScopeMode = isViewer ? 'ALL' : scope;
+
+  const effectiveOfficer = useMemo(() => {
+    if (effectiveScope !== 'ALL' || !selectedOfficer) return '';
+    return officers.some((o) => o.officerCode === selectedOfficer) ? selectedOfficer : '';
+  }, [effectiveScope, selectedOfficer, officers]);
+
+  const scoped = useMemo(
+    () => filterByScope(mergedLoans, effectiveScope, settings, effectiveOfficer),
+    [mergedLoans, effectiveScope, settings, effectiveOfficer]
+  );
+
+  const activeOfficerObj = useMemo(
+    () => officers.find((o) => o.officerCode === effectiveOfficer) || null,
+    [officers, effectiveOfficer]
+  );
+
+  const scopeLabel =
+    effectiveScope === 'MINE'
+      ? 'Danh mục cá nhân'
+      : activeOfficerObj
+        ? `CBTD ${activeOfficerObj.officerName}${
+            activeOfficerObj.officerCode && !activeOfficerObj.officerCode.startsWith('NAME:')
+              ? ` (${activeOfficerObj.officerCode})`
+              : ''
+          }`
+        : 'Toàn PGD';
+
+  const handleChangeScope = (nextScope: ScopeMode) => {
+    if (isViewer) {
+      setScope('ALL');
+      return;
+    }
+    setScope(nextScope);
+    if (nextScope === 'MINE') {
+      setSelectedOfficer('');
+    }
+  };
+
+  const handleNavigate = (nextRoute: ActiveRoute) => {
+    if (isViewer && !VIEWER_ALLOWED_ROUTES.includes(nextRoute)) {
+      setRoute('HOME');
+      return;
+    }
+    setRoute(nextRoute);
+  };
 
   const table1Rows = useMemo(
     () => computeTable1(scoped.loans, todayISO),
@@ -186,8 +243,8 @@ export function App() {
 
   const revalList = useMemo(
     () =>
-      computeRevaluationList(collaterals, scoped.loans, scope, postLoanState, todayISO, false),
-    [collaterals, scoped.loans, scope, postLoanState, todayISO]
+      computeRevaluationList(collaterals, scoped.loans, effectiveScope, postLoanState, todayISO, false),
+    [collaterals, scoped.loans, effectiveScope, postLoanState, todayISO]
   );
 
   const postLoanSummary = useMemo(
@@ -196,6 +253,7 @@ export function App() {
   );
 
   const persistWorkspace = async (nextWs: WorkspaceData) => {
+    if (isViewer) return;
     await saveWorkspaceLocal(nextWs);
     if (settings.gasUrl) {
       saveWorkspaceToGas(settings.gasUrl, settings.gasApiKey, nextWs).catch(() => {});
@@ -203,6 +261,9 @@ export function App() {
   };
 
   const handleImportLocalFiles = async (fileList: FileList): Promise<string> => {
+    if (isViewer) {
+      throw new Error('Chế độ Chỉ xem (Trưởng/Phó phòng) không hỗ trợ nạp file thủ công.');
+    }
     let nextLoans = loans;
     let nextLnma = lnmaRecords;
     let nextCollaterals = collaterals;
@@ -248,15 +309,75 @@ export function App() {
     return `Đã nạp thành công ${loadedNames.length} file (${nextLoans.length} LDS, ${nextCollaterals.length} TSBD).`;
   };
 
-  const handleSyncDrive = async (): Promise<string> => {
-    if (!settings.gasUrl) {
+  const handleSyncDrive = async (overrideSettings?: AppSettings): Promise<string> => {
+    const activeSettings = overrideSettings || settings;
+    if (!activeSettings.gasUrl) {
       throw new Error('Chưa cấu hình URL Google Apps Script.');
     }
     setSyncing(true);
     try {
-      const res = await scanDriveAndSync(settings.gasUrl, settings.gasApiKey);
+      const res = await scanDriveAndSync(activeSettings.gasUrl, activeSettings.gasApiKey);
+      const detectedRole: AccessRole = res.role === 'VIEWER' ? 'VIEWER' : 'OWNER';
+
+      if (detectedRole !== activeSettings.accessRole) {
+        const nextSettings: AppSettings = { ...activeSettings, accessRole: detectedRole };
+        setSettings(nextSettings);
+        await saveSettingsLocal(nextSettings);
+      }
+
       const nextLoans = res.loans || loans;
       const nextLnma = res.lnmaRecords || lnmaRecords;
+
+      if (detectedRole === 'VIEWER') {
+        const remotePromos = res.workspace?.promoPackages;
+        const syncedPromos =
+          remotePromos && remotePromos.length > 0 ? remotePromos : promoPackages;
+        const nextWs: WorkspaceData = {
+          promoPackages: syncedPromos,
+          quickNotes: [],
+          loanCases: [],
+          depositRates: res.workspace?.depositRates || depositRates,
+          ftpConfig: res.workspace?.ftpConfig || ftpConfig,
+        };
+        const meta: SyncMeta = res.syncMeta || {
+          lastSyncedAt: new Date().toISOString(),
+          source: 'GOOGLE_DRIVE',
+          fileNames: ['Google Drive'],
+          totalRawRows: nextLoans.length,
+        };
+
+        setScope('ALL');
+        setSelectedOfficer('');
+        if (!VIEWER_ALLOWED_ROUTES.includes(route)) {
+          setRoute('HOME');
+        }
+
+        setLoans(nextLoans);
+        setLnmaRecords(nextLnma);
+        setCollaterals([]);
+        setReminders({});
+        setPostLoanState(DEFAULT_POST_LOAN_STATE);
+        setPromoPackages(nextWs.promoPackages);
+        setQuickNotes([]);
+        setLoanCases([]);
+        if (nextWs.depositRates) setDepositRates(nextWs.depositRates);
+        if (nextWs.ftpConfig) setFtpConfig(nextWs.ftpConfig);
+        setSyncMeta(meta);
+
+        await Promise.all([
+          saveLoansLocal(nextLoans, nextLnma, meta),
+          saveCollateralsLocal([]),
+          saveRemindersLocal({}),
+          savePostLoanStateLocal(DEFAULT_POST_LOAN_STATE),
+          saveWorkspaceLocal(nextWs),
+        ]);
+
+        return (
+          res.message ||
+          `Đã đồng bộ dữ liệu từ Drive (${nextLoans.length} LDS — Chế độ Chỉ xem).`
+        );
+      }
+
       const nextCollaterals = res.collaterals || collaterals;
       const nextReminders = { ...(res.reminders || {}), ...reminders };
       const nextPostLoan = res.postLoanState
@@ -334,7 +455,7 @@ export function App() {
       ]);
 
       if (migratedRemotePromos) {
-        saveWorkspaceToGas(settings.gasUrl, settings.gasApiKey, nextWs).catch(() => {});
+        saveWorkspaceToGas(activeSettings.gasUrl, activeSettings.gasApiKey, nextWs).catch(() => {});
       }
 
       return (
@@ -347,6 +468,7 @@ export function App() {
   };
 
   const handleSaveReminder = async (rem: ReminderStatus) => {
+    if (isViewer) return;
     const next = { ...reminders, [rem.ldsNo]: rem };
     setReminders(next);
     await saveRemindersLocal(next);
@@ -358,6 +480,13 @@ export function App() {
   const handleSaveSettings = async (next: AppSettings) => {
     setSettings(next);
     await saveSettingsLocal(next);
+    if (next.accessRole === 'VIEWER') {
+      setScope('ALL');
+      setSelectedOfficer('');
+      if (!VIEWER_ALLOWED_ROUTES.includes(route)) {
+        setRoute('HOME');
+      }
+    }
   };
 
   const handleSaveCurrentPlan = async () => {
@@ -378,6 +507,7 @@ export function App() {
   };
 
   const handleUpdatePostLoanState = async (next: PostLoanState) => {
+    if (isViewer) return;
     setPostLoanState(next);
     await savePostLoanStateLocal(next);
     if (settings.gasUrl) {
@@ -485,13 +615,17 @@ export function App() {
     <>
       {route === 'HOME' && (
         <HomeDashboard
-          scope={scope}
-          onChangeScope={setScope}
+          isViewer={isViewer}
+          scope={effectiveScope}
+          onChangeScope={handleChangeScope}
+          officers={officers}
+          selectedOfficer={effectiveOfficer}
+          onChangeOfficer={setSelectedOfficer}
           privacyMode={privacyMode}
           onTogglePrivacy={() => setPrivacyMode((v) => !v)}
           pinEnabled={settings.pinEnabled && /^\d{6}$/.test(settings.pinCode)}
           onLockNow={() => setLocked(true)}
-          onNavigate={setRoute}
+          onNavigate={handleNavigate}
           onOpenAi={() => setAiOpen(true)}
           onOpenSettings={() => setSettingsOpen(true)}
           onImportLocalFiles={async (files) => {
@@ -516,6 +650,7 @@ export function App() {
 
       {route === 'BTN1' && (
         <LoanPlannerView
+          readOnly={isViewer}
           plan={currentPlan}
           onChangePlan={setCurrentPlan}
           result={plannerResult}
@@ -524,6 +659,7 @@ export function App() {
           onLoadPlan={(p) => setCurrentPlan(p)}
           onDeletePlan={handleDeletePlan}
           onCreateCaseFromPlan={async () => {
+            if (isViewer) return;
             const newCase = createCaseFromPlan(currentPlan);
             await handleSaveCase(newCase);
             setSelectedCaseId(newCase.id);
@@ -534,7 +670,7 @@ export function App() {
         />
       )}
 
-      {route === 'BTN2' && (
+      {!isViewer && route === 'BTN2' && (
         <CustomerNotesView
           loanCases={loanCases}
           quickNotes={quickNotes}
@@ -555,7 +691,7 @@ export function App() {
         />
       )}
 
-      {route === 'BTN3' && (
+      {!isViewer && route === 'BTN3' && (
         <LoanPipelineView
           loanCases={loanCases}
           selectedCaseId={selectedCaseId}
@@ -586,8 +722,13 @@ export function App() {
 
       {route === 'BTN4' && (
         <LoanManagementView
-          scope={scope}
-          onChangeScope={setScope}
+          readOnly={isViewer}
+          scope={effectiveScope}
+          onChangeScope={handleChangeScope}
+          officers={officers}
+          selectedOfficer={effectiveOfficer}
+          onChangeOfficer={setSelectedOfficer}
+          scopeLabel={scopeLabel}
           fallbackScopeUsed={scoped.fallbackUsed}
           privacyMode={privacyMode}
           onTogglePrivacy={() => setPrivacyMode((v) => !v)}
@@ -611,10 +752,10 @@ export function App() {
         />
       )}
 
-      {route === 'BTN5' && (
+      {!isViewer && route === 'BTN5' && (
         <PostLoanView
-          scope={scope}
-          onChangeScope={setScope}
+          scope={effectiveScope}
+          onChangeScope={handleChangeScope}
           privacyMode={privacyMode}
           onTogglePrivacy={() => setPrivacyMode((v) => !v)}
           scopedLoans={scoped.loans}
@@ -637,6 +778,7 @@ export function App() {
 
       {route === 'BTN6' && (
         <PromoPackagesView
+          readOnly={isViewer}
           packages={promoPackages}
           onSavePackages={handleSavePromos}
           depositRates={depositRates}
@@ -664,17 +806,22 @@ export function App() {
       )}
 
       <LiquidGlassDock
+        isViewer={isViewer}
         activeRoute={route}
-        onNavigate={setRoute}
+        onNavigate={handleNavigate}
         overdueCount={kpi.overdueLdss}
-        postLoanUrgentCount={postLoanSummary.totalUrgent}
+        postLoanUrgentCount={isViewer ? 0 : postLoanSummary.totalUrgent}
         hidden={aiOpen || settingsOpen}
       />
 
       <AiAssistantDrawer
         open={aiOpen}
         onClose={() => setAiOpen(false)}
-        tabName={routeTitles[route]}
+        tabName={
+          route === 'HOME' || route === 'BTN4'
+            ? `${routeTitles[route]} (${scopeLabel})`
+            : routeTitles[route]
+        }
         kpi={kpi}
         breakdown={breakdown}
         table1Rows={table1Rows}
@@ -688,11 +835,11 @@ export function App() {
         customContextBuilder={
           route === 'BTN1'
             ? (anon) => buildPlannerAiContext(currentPlan, plannerResult, anon)
-            : route === 'BTN2'
+            : !isViewer && route === 'BTN2'
               ? (anon) => buildNotesAiContext(quickNotes, loanCases, anon)
-              : route === 'BTN3'
+              : !isViewer && route === 'BTN3'
                 ? (anon) => buildPipelineAiContext(loanCases, anon)
-                : route === 'BTN5'
+                : !isViewer && route === 'BTN5'
                   ? (anon) =>
                       buildPostLoanAiContext(
                         postLoanSummary,
@@ -714,17 +861,17 @@ export function App() {
                 'Viết giúp tôi tin nhắn Zalo ngắn gọn, lịch sự giải thích phương án vay này cho khách.',
                 'Kiểm tra nhanh xem còn cần lưu ý giấy tờ chứng minh thu nhập hoặc mục đích vay nào không.',
               ]
-            : route === 'BTN2'
+            : !isViewer && route === 'BTN2'
               ? [
                   'Tóm tắt các đầu việc gấp cần nhắc khách hàng dựa trên ghi chú đã chốt.',
                   'Soạn mẫu tin nhắn Zalo lịch sự xác nhận lại các điều khoản vay vừa chốt với khách.',
                 ]
-              : route === 'BTN3'
+              : !isViewer && route === 'BTN3'
                 ? [
                     'Rà soát các hồ sơ đang chạy xem bước nào dễ bị ách tắc nhất để ưu tiên xử lý trước.',
                     'Gợi ý checklist kiểm tra kỹ trước khi trình ký công chứng HĐTC và đăng ký GDBĐ.',
                   ]
-                : route === 'BTN5'
+                : !isViewer && route === 'BTN5'
                   ? [
                       'Lập thứ tự ưu tiên xử lý các việc sau cho vay (KT 30 ngày & ĐGL 12 tháng) trong tuần này.',
                       'Soạn mẫu tin nhắn Zalo hẹn khách hàng đi kiểm tra sử dụng vốn sau giải ngân 30 ngày.',
@@ -735,18 +882,27 @@ export function App() {
                         'So sánh ưu nhược điểm giữa các gói ưu đãi hiện có để tư vấn cho khách mua nhà.',
                         'Viết đoạn giới thiệu ngắn gọn các gói lãi suất ưu đãi để đăng/gửi Zalo khách hàng.',
                       ]
-                    : undefined
+                    : isViewer && (route === 'HOME' || route === 'BTN4')
+                      ? [
+                          `Đánh giá tổng quan chất lượng tín dụng, nợ xấu và tỷ lệ Nhóm 2 của ${scopeLabel}.`,
+                          `Phân tích cơ cấu dư nợ theo thời hạn và ngành kinh tế TT 15/2023 của ${scopeLabel}.`,
+                          `Liệt kê các khoản LDS quá hạn và hợp đồng LAV sắp hết hạn cần chỉ đạo đôn đốc ngay.`,
+                        ]
+                      : undefined
         }
       />
 
-      <SettingsModal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        settings={settings}
-        onSaveSettings={handleSaveSettings}
-        onImportLocalFiles={handleImportLocalFiles}
-        onSyncDrive={handleSyncDrive}
-      />
+      {settingsOpen && (
+        <SettingsModal
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          settings={settings}
+          isViewer={isViewer}
+          onSaveSettings={handleSaveSettings}
+          onImportLocalFiles={handleImportLocalFiles}
+          onSyncDrive={handleSyncDrive}
+        />
+      )}
     </>
   );
 }

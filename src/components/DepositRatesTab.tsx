@@ -9,12 +9,18 @@ import { formatDateVN } from '../utils/vn';
 import { formatRateVN } from '../utils/workflowEngine';
 
 interface DepositRatesTabProps {
+  readOnly?: boolean;
   config: DepositRateConfig;
   onSave: (next: DepositRateConfig) => Promise<void>;
   onToast: (msg: string) => void;
 }
 
-export function DepositRatesTab({ config, onSave, onToast }: DepositRatesTabProps) {
+export function DepositRatesTab({
+  readOnly = false,
+  config,
+  onSave,
+  onToast,
+}: DepositRatesTabProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<DepositRateConfig>(config);
   const [capMode, setCapMode] = useState<'LARGE' | 'VIP'>('LARGE');
@@ -62,7 +68,11 @@ export function DepositRatesTab({ config, onSave, onToast }: DepositRatesTabProp
         <div className="bg-sky-50 border border-sky-200 text-sky-900 rounded-2xl p-3 text-xs leading-relaxed">
           ⏳ Đang hiển thị số liệu mẫu mốc{' '}
           <b>{formatDateVN(activeConfig.effectiveDate)}</b> ({activeConfig.docRef}) để xem trước
-          khung — chờ bổ sung văn bản mới nhất (hoặc bấm <b>Sửa biểu LS</b> để nhập ngay).
+          khung — chờ bổ sung văn bản mới nhất{readOnly ? '.' : (
+            <>
+              {' '}(hoặc bấm <b>Sửa biểu LS</b> để nhập ngay).
+            </>
+          )}
         </div>
       )}
 
@@ -81,35 +91,36 @@ export function DepositRatesTab({ config, onSave, onToast }: DepositRatesTabProp
             </div>
           </div>
 
-          {!editing ? (
-            <button
-              type="button"
-              onClick={startEdit}
-              className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700"
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-              Sửa biểu LS
-            </button>
-          ) : (
-            <div className="flex items-center gap-1.5 shrink-0">
+          {!readOnly &&
+            (!editing ? (
               <button
                 type="button"
-                onClick={() => setEditing(false)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-600"
+                onClick={startEdit}
+                className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700"
               >
-                <X className="w-3.5 h-3.5" />
-                Hủy
+                <Edit3 className="w-3.5 h-3.5" />
+                Sửa biểu LS
               </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold"
-              >
-                <Save className="w-3.5 h-3.5" />
-                Lưu
-              </button>
-            </div>
-          )}
+            ) : (
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setEditing(false)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-600"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  Lưu
+                </button>
+              </div>
+            ))}
         </div>
 
         {editing && (

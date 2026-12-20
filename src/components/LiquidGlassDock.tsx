@@ -10,6 +10,7 @@ import {
 import type { ActiveRoute } from './HomeDashboard';
 
 interface LiquidGlassDockProps {
+  isViewer?: boolean;
   activeRoute: ActiveRoute;
   onNavigate: (route: ActiveRoute) => void;
   overdueCount: number;
@@ -88,12 +89,19 @@ function renderDockIcon(route: ActiveRoute) {
 }
 
 export function LiquidGlassDock({
+  isViewer = false,
   activeRoute,
   onNavigate,
   overdueCount,
   postLoanUrgentCount,
   hidden = false,
 }: LiquidGlassDockProps) {
+  const visibleItems = isViewer
+    ? DOCK_ITEMS.filter(
+        (it) =>
+          it.route === 'HOME' || it.route === 'BTN1' || it.route === 'BTN4' || it.route === 'BTN6'
+      )
+    : DOCK_ITEMS;
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const baseCentersRef = useRef<number[]>([]);
   const lastTouchNavRef = useRef<number>(0);
@@ -107,12 +115,17 @@ export function LiquidGlassDock({
   );
 
   const captureBaseCenters = () => {
-    baseCentersRef.current = itemRefs.current.map((el) => {
+    baseCentersRef.current = itemRefs.current.slice(0, visibleItems.length).map((el) => {
       if (!el) return 0;
       const rect = el.getBoundingClientRect();
       return rect.left + rect.width / 2;
     });
   };
+
+  useEffect(() => {
+    itemRefs.current = itemRefs.current.slice(0, visibleItems.length);
+    baseCentersRef.current = [];
+  }, [visibleItems.length]);
 
   useEffect(() => {
     const onResize = () => {
@@ -233,8 +246,8 @@ export function LiquidGlassDock({
         onTouchEnd={() => {
           const targetIdx = activeIndex;
           lastTouchNavRef.current = Date.now();
-          if (targetIdx !== null && DOCK_ITEMS[targetIdx]) {
-            onNavigate(DOCK_ITEMS[targetIdx].route);
+          if (targetIdx !== null && visibleItems[targetIdx]) {
+            onNavigate(visibleItems[targetIdx].route);
           }
           touchClearTimerRef.current = window.setTimeout(() => {
             setPointerX(null);
@@ -247,7 +260,7 @@ export function LiquidGlassDock({
           setActiveIndex(null);
         }}
       >
-        {DOCK_ITEMS.map((item, idx) => {
+        {visibleItems.map((item, idx) => {
           const cx = baseCentersRef.current[idx];
           let wave = 0;
           if (pointerX !== null && typeof cx === 'number' && cx > 0) {

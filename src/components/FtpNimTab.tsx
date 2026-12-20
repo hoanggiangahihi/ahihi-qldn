@@ -6,6 +6,7 @@ import { formatDateVN } from '../utils/vn';
 import { formatRateVN } from '../utils/workflowEngine';
 
 interface FtpNimTabProps {
+  readOnly?: boolean;
   config: FtpConfig;
   onSave: (next: FtpConfig) => Promise<void>;
   onToast: (msg: string) => void;
@@ -17,7 +18,12 @@ const SEGMENT_LABELS: Record<RateCustomerSegment | 'CHUNG', string> = {
   CHUNG: 'Chung',
 };
 
-export function FtpNimTab({ config, onSave, onToast }: FtpNimTabProps) {
+export function FtpNimTab({
+  readOnly = false,
+  config,
+  onSave,
+  onToast,
+}: FtpNimTabProps) {
   const [nimMode, setNimMode] = useState<'CHO_VAY' | 'HUY_DONG'>('CHO_VAY');
   const [nimSegment, setNimSegment] = useState<RateCustomerSegment>('CA_NHAN');
   const [selectedSellId, setSelectedSellId] = useState<string>('ftp_dn7');
@@ -284,35 +290,36 @@ export function FtpNimTab({ config, onSave, onToast }: FtpNimTabProps) {
             </button>
           </div>
 
-          {!editing ? (
-            <button
-              type="button"
-              onClick={startEdit}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700"
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-              Sửa bảng FTP
-            </button>
-          ) : (
-            <div className="flex items-center gap-1.5">
+          {!readOnly &&
+            (!editing ? (
               <button
                 type="button"
-                onClick={() => setEditing(false)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-600"
+                onClick={startEdit}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700"
               >
-                <X className="w-3.5 h-3.5" />
-                Hủy
+                <Edit3 className="w-3.5 h-3.5" />
+                Sửa bảng FTP
               </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold"
-              >
-                <Save className="w-3.5 h-3.5" />
-                Lưu
-              </button>
-            </div>
-          )}
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setEditing(false)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-600"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  Lưu
+                </button>
+              </div>
+            ))}
         </div>
 
         {editing && (

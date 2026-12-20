@@ -6,6 +6,7 @@ import type {
   LoanRecord,
   LoanTermKey,
   LoanTermStat,
+  OfficerSummary,
   PortfolioBreakdown,
   PortfolioKpi,
   ScopeMode,
@@ -22,14 +23,36 @@ import {
 } from './vn';
 
 /**
- * Lọc danh sách theo phạm vi: Của tôi (theo mã/tên CBTD cấu hình) hoặc Toàn PGD.
+ * Chuẩn hóa khóa định danh CBTD để lọc & gom nhóm đồng nhất.
+ */
+export function normalizeOfficerKey(officerCode?: string, officerName?: string): string {
+  const code = (officerCode || '').trim().toUpperCase();
+  if (code) return code;
+  const nameNorm = removeDiacritics(officerName || '');
+  return nameNorm ? `NAME:${nameNorm}` : '';
+}
+
+/**
+ * Lọc danh sách theo phạm vi: Của tôi (theo mã/tên CBTD cấu hình) hoặc Toàn PGD (có thể lọc theo 1 CBTD).
  */
 export function filterByScope(
   loans: LoanRecord[],
   scope: ScopeMode,
-  settings: Pick<AppSettings, 'officerCode' | 'officerName'>
+  settings: Pick<AppSettings, 'officerCode' | 'officerName'>,
+  selectedOfficerCode = ''
 ): { loans: LoanRecord[]; fallbackUsed: boolean } {
-  if (scope === 'ALL' || loans.length === 0) {
+  if (scope === 'ALL') {
+    const target = selectedOfficerCode.trim();
+    if (!target || loans.length === 0) {
+      return { loans, fallbackUsed: false };
+    }
+    const filtered = loans.filter(
+      (item) => normalizeOfficerKey(item.officerCode, item.officerName) === target
+    );
+    return { loans: filtered, fallbackUsed: false };
+  }
+
+  if (loans.length === 0) {
     return { loans, fallbackUsed: false };
   }
 
@@ -532,4 +555,77 @@ export function computePortfolioBreakdown(loans: LoanRecord[]): PortfolioBreakdo
     sectors,
     hasSectorData: loans.length === 0 || hasAnySectorField,
   };
+}
+
+/**
+ * Tổng hợp chỉ số dư nợ, nợ xấu & quá hạn theo từng Cán bộ tín dụng (dành cho Trưởng/Phó phòng).
+ */
+export function computeOfficerSummaries(loans: LoanRecord[], todayISO: string): OfficerSummary[] {
+  interface OfficerAcc {
+    officerCode: string;
+    officerName: string;
+    cifs: Set<string>;
+    ldsCount: number;
+    totalBalance: number;
+    badDebtBalance: number;
+    group2Balance: number;
+    overdueLdss: number;
+  }
+
+  const map = new Map<string, OfficerAcc>();
+
+  for (const loan of loans) {
+    const key = normalizeOfficerKey(loan.officerCode, loan.officerName);
+    if (!key) continue;
+
+    let acc = map.get(key);
+    if (!acc) {
+      const displayName = (loan.officerName || '').trim() || (loan.officerCode || '').trim();
+      acc = {
+        officerCode: key,
+        officerName: displayName,
+        cifs: new Set<string>(),
+        ldsCount: 0,
+        totalBalance: 0,
+        badDebtBalance: 0,
+        group2Balance: 0,
+        overdueLdss: 0,
+      };
+      map.set(key, acc);
+    }
+
+    const cifKey = (loan.cif || loan.customerName || '').trim();
+    if (cifKey) acc.cifs.add(cifKey);
+    acc.ldsCount += 1;
+    const bal = loan.balance || 0;
+    acc.totalBalance += bal;
+    if (loan.debtGroup === 2) acc.group2Balance += bal;
+    if (loan.isBadDebt) acc.badDebtBalance += bal;
+
+    const ao = loan.nextPrincipalDate;
+    const ap = loan.nextInterestDate;
+    if (ao || ap) {
+      const earliest = ao && ap ? (ao < ap ? ao : ap) : ao || ap;
+      if (earliest && earliest < todayISO) {
+        acc.overdueLdss += 1;
+      }
+    }
+  }
+
+  return Array.from(map.values())
+    .map((acc) => ({
+      officerCode: acc.officerCode,
+      officerName: acc.officerName,
+      customerCount: acc.cifs.size,
+      ldsCount: acc.ldsCount,
+      totalBalance: acc.totalBalance,
+      badDebtBalance: acc.badDebtBalance,
+      badDebtRatio: acc.totalBalance > 0 ? (acc.badDebtBalance / acc.totalBalance) * 100 : 0,
+      group2Balance: acc.group2Balance,
+      overdueLdss: acc.overdueLdss,
+    }))
+    .sort((a, b) => {
+      if (b.totalBalance !== a.totalBalance) return b.totalBalance - a.totalBalance;
+      return compareViName(a.officerName, b.officerName);
+    });
 }
