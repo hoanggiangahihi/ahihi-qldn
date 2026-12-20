@@ -9,10 +9,12 @@ import {
   type SyncMeta,
 } from './types/loan';
 import {
+  hasMigratedGasPromosV3,
   loadAllLocalState,
   loadPostLoanLocal,
   loadSavedPlansLocal,
   loadWorkspaceLocal,
+  markMigratedGasPromosV3,
   saveCollateralsLocal,
   saveLoansLocal,
   savePostLoanStateLocal,
@@ -43,6 +45,7 @@ import {
   createCaseFromQuickNote,
   createDefaultPromoPackages,
   hasLegacySamplePromos,
+  HNI_REFINANCE_TCTD_PROMO_ID,
   migratePromoPackages,
 } from './utils/workflowEngine';
 import {
@@ -261,10 +264,18 @@ export function App() {
       let syncedPromos =
         remotePromos && remotePromos.length > 0 ? remotePromos : promoPackages;
       let migratedRemotePromos = false;
-      if (remotePromos && hasLegacySamplePromos(remotePromos)) {
-        const migrated = migratePromoPackages(remotePromos);
-        syncedPromos = migrated.packages;
-        migratedRemotePromos = migrated.changed;
+      if (remotePromos && remotePromos.length > 0) {
+        const gasV3Done = await hasMigratedGasPromosV3();
+        const needsTctdSeed =
+          !gasV3Done && !remotePromos.some((p) => p.id === HNI_REFINANCE_TCTD_PROMO_ID);
+        if (hasLegacySamplePromos(remotePromos) || needsTctdSeed) {
+          const migrated = migratePromoPackages(remotePromos);
+          syncedPromos = migrated.packages;
+          migratedRemotePromos = migrated.changed;
+        }
+        if (!gasV3Done) {
+          await markMigratedGasPromosV3();
+        }
       }
 
       const nextWs: WorkspaceData = {

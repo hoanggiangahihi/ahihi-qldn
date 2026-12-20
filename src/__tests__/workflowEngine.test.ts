@@ -10,6 +10,7 @@ import {
   createDefault9Steps,
   createDefaultPromoPackages,
   HNI_938_PROMO_ID,
+  HNI_REFINANCE_TCTD_PROMO_ID,
   migratePromoPackages,
 } from '../utils/workflowEngine';
 
@@ -76,9 +77,9 @@ describe('Nghiệp vụ Nút 2, Nút 3, Nút 6 (workflowEngine)', () => {
     expect(classifyPackageStatus({ ...pkg, validTo: '2026-12-10' }, '2026-12-19')).toBe('EXPIRED');
   });
 
-  it('Gói chuẩn mặc định 938/151/210/1115/1869 CN Hà Nội I khớp đầy đủ thông số', () => {
+  it('Gói chuẩn mặc định 938 & Trả nợ TCTD khác CN Hà Nội I khớp đầy đủ thông số', () => {
     const pkgs = createDefaultPromoPackages('2026-12-20');
-    expect(pkgs).toHaveLength(1);
+    expect(pkgs).toHaveLength(2);
     const pkg = pkgs[0];
 
     expect(pkg.id).toBe(HNI_938_PROMO_ID);
@@ -100,10 +101,25 @@ describe('Nghiệp vụ Nút 2, Nút 3, Nút 6 (workflowEngine)', () => {
     expect(pkg.prepaymentFee).toContain('1%');
     expect(pkg.validTo).toBe('2026-12-31');
     expect(classifyPackageStatus(pkg, '2026-12-20')).toBe('EXPIRING_SOON');
+
+    const tctd = pkgs[1];
+    expect(tctd.id).toBe(HNI_REFINANCE_TCTD_PROMO_ID);
+    expect(tctd.group).toBe('TRA_NO_TCTD_KHAC');
+    expect(tctd.docRef).toContain('11459');
+    expect(tctd.docRef).toContain('7399');
+    expect(tctd.docRef).toContain('920');
+    expect(tctd.tiers).toHaveLength(1);
+    expect(tctd.tiers[0]).toMatchObject({ months: 24, rate: 6.0 });
+    expect(tctd.regularRate).toBe(9.5);
+    expect(tctd.prepaymentFee).toContain('2%');
+    expect(tctd.prepaymentFee).toContain('1,5%');
+    expect(tctd.prepaymentFee).toContain('1%');
+    expect(tctd.validTo).toBe('');
+    expect(classifyPackageStatus(tctd, '2026-12-20')).toBe('ACTIVE');
   });
 
   it('Copy Zalo tách hoàn toàn ghi chú nội bộ và hiển thị kỳ hạn vay tối thiểu', () => {
-    const [pkg] = createDefaultPromoPackages('2026-12-20');
+    const [pkg, tctd] = createDefaultPromoPackages('2026-12-20');
     const zalo = buildPromoZaloText(pkg);
 
     expect(zalo).toContain('7,8%');
@@ -125,6 +141,30 @@ describe('Nghiệp vụ Nút 2, Nút 3, Nút 6 (workflowEngine)', () => {
     expect(zalo).not.toContain('A1');
     expect(zalo).not.toContain('80101');
     expect(zalo).not.toContain('938/NHNo-ALCO');
+
+    const zaloTctd = buildPromoZaloText(tctd);
+    expect(zaloTctd).toContain('6%/năm');
+    expect(zaloTctd).toContain('24 tháng đầu');
+    expect(zaloTctd).toContain('9,5%');
+    expect(zaloTctd).toContain('2%');
+    expect(zaloTctd).toContain('1,5%');
+    expect(zaloTctd).toContain('1%');
+    expect(zaloTctd).toContain('trả nợ trước hạn');
+    expect(zaloTctd).toContain('không áp dụng đầu tư kinh doanh chứng khoán');
+
+    expect(zaloTctd).not.toContain('CN-7399-2024-TH1');
+    expect(zaloTctd).not.toContain('CN-7399-2024-TH2');
+    expect(zaloTctd).not.toContain('180303');
+    expect(zaloTctd).not.toContain('Lnog01');
+    expect(zaloTctd).not.toContain('Lnbs07');
+    expect(zaloTctd).not.toContain('Gói UDP');
+    expect(zaloTctd).not.toContain('giá bán vốn');
+    expect(zaloTctd).not.toContain('RMS');
+    expect(zaloTctd).not.toContain('A1');
+    expect(zaloTctd).not.toContain('11459');
+    expect(zaloTctd).not.toContain('920/NHNo');
+    expect(zaloTctd).not.toContain('12868');
+    expect(zaloTctd).not.toContain('30 ngày làm việc');
   });
 
   it('Migration thay thế 4 mẫu tham khảo cũ nhưng vẫn giữ gói người dùng tự thêm/sửa', () => {
@@ -142,17 +182,29 @@ describe('Nghiệp vụ Nút 2, Nút 3, Nút 6 (workflowEngine)', () => {
     ];
     const res1 = migratePromoPackages(legacySamples);
     expect(res1.changed).toBe(true);
-    expect(res1.packages).toHaveLength(1);
-    expect(res1.packages[0].id).toBe(HNI_938_PROMO_ID);
+    expect(res1.packages).toHaveLength(2);
+    expect(res1.packages.map((p) => p.id)).toEqual([
+      HNI_938_PROMO_ID,
+      HNI_REFINANCE_TCTD_PROMO_ID,
+    ]);
 
+    const edited938 = {
+      ...createDefaultPromoPackages()[0],
+      name: 'Gói 938 đã chỉnh tay',
+    };
     const customUserPkg = {
       ...createDefaultPromoPackages()[0],
       id: 'promo_custom_user',
       name: 'Gói tự nhập của tôi',
       docRef: 'CV 999/NHNo',
     };
-    const res2 = migratePromoPackages([...legacySamples, customUserPkg]);
+    const res2 = migratePromoPackages([edited938, customUserPkg]);
     expect(res2.changed).toBe(true);
-    expect(res2.packages.map((p) => p.id)).toEqual([HNI_938_PROMO_ID, 'promo_custom_user']);
+    expect(res2.packages.map((p) => p.id)).toEqual([
+      HNI_REFINANCE_TCTD_PROMO_ID,
+      HNI_938_PROMO_ID,
+      'promo_custom_user',
+    ]);
+    expect(res2.packages[1].name).toBe('Gói 938 đã chỉnh tay');
   });
 });

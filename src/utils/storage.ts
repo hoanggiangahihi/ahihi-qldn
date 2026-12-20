@@ -26,7 +26,8 @@ const KEYS = {
   COLLATERALS: 'ahihi_collaterals_v1',
   POST_LOAN: 'ahihi_post_loan_v1',
   WORKSPACE: 'ahihi_workspace_v1',
-  PROMO_SEED_VERSION: 'ahihi_promo_seed_v2',
+  PROMO_SEED_VERSION: 'ahihi_promo_seed_v3',
+  PROMO_GAS_SEED_VERSION: 'ahihi_promo_gas_seed_v3',
 };
 
 export async function loadAllLocalState(): Promise<{
@@ -137,6 +138,14 @@ export async function loadWorkspaceLocal(todayISO: string): Promise<WorkspaceDat
     quickNotes,
     loanCases,
   };
+}
+
+export async function hasMigratedGasPromosV3(): Promise<boolean> {
+  return Boolean(await get<boolean>(KEYS.PROMO_GAS_SEED_VERSION));
+}
+
+export async function markMigratedGasPromosV3(): Promise<void> {
+  await set(KEYS.PROMO_GAS_SEED_VERSION, true);
 }
 
 export async function saveWorkspaceLocal(data: WorkspaceData): Promise<void> {

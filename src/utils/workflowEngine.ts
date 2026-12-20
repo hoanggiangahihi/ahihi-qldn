@@ -11,6 +11,7 @@ import { formatDateVN, formatVND } from './vn';
 
 export const PROMO_GROUP_LABELS: Record<PromoGroup, string> = {
   TRUNG_DAI_HAN_SXKD_DS: 'Trung dài hạn SXKD & Đời sống',
+  TRA_NO_TCTD_KHAC: 'Trả nợ TCTD khác',
   NGAN_HAN_SXKD: 'Ngắn hạn SXKD',
   TRUNG_DAI_HAN_BDS: 'Trung dài hạn BĐS',
   TIEU_DUNG: 'Tiêu dùng / CBCNV',
@@ -19,6 +20,7 @@ export const PROMO_GROUP_LABELS: Record<PromoGroup, string> = {
 };
 
 export const HNI_938_PROMO_ID = 'promo_hni_938_2026';
+export const HNI_REFINANCE_TCTD_PROMO_ID = 'promo_hni_tctd_khac_920';
 
 const LEGACY_SAMPLE_IDS = new Set([
   'promo_tdh_bds',
@@ -76,8 +78,44 @@ export function createHni938PromoPackage(): PromoPackage {
   };
 }
 
+export function createHniRefinanceTctdPromoPackage(): PromoPackage {
+  return {
+    id: HNI_REFINANCE_TCTD_PROMO_ID,
+    name: 'Cho vay KHCN Trả nợ trước hạn tại TCTD khác (CN Hà Nội I)',
+    group: 'TRA_NO_TCTD_KHAC',
+    docRef: '11459, 11460, 1229, 6189, 7399/NHNo-KHCN • 1571B, 920/NHNo.HNI-KH&QLRR',
+    tiers: [
+      {
+        id: 't_tctd_24t',
+        months: 24,
+        rate: 6.0,
+        note: 'Cho vay trung, dài hạn',
+      },
+    ],
+    regularRate: 9.5,
+    floatFormula:
+      'Năm thứ 3: LS TK 12T trả lãi cuối kỳ + 3,0%/năm (không thấp hơn sàn); Từ năm thứ 4 trở đi: LSCV thông thường (dự kiến 9,5%/năm)',
+    prepaymentFee:
+      'Năm thứ 1: 2% • Năm thứ 2: 1,5% • Từ năm thứ 3 trở đi: 1% (trên số tiền trả nợ trước hạn)',
+    conditions:
+      'Áp dụng cho KH Cá nhân vay VND trả nợ trước hạn khoản vay phục vụ kinh doanh hoặc đời sống tại TCTD khác (không áp dụng đầu tư kinh doanh chứng khoán). Vay ngắn hạn: giảm tối đa 2,0%/năm so với sàn LSCV từng kỳ hạn; Vay trung dài hạn: ưu đãi 24 tháng đầu. Mức vay tối đa 100% dư nợ gốc và số tiền cam kết còn lại chưa giải ngân; thời hạn vay tối đa bằng thời hạn còn lại của khoản vay cũ (không quá 30 năm). Bảo đảm 100% bằng BĐS có GCN, nhà ở dự án HTTTL hoặc sổ tiết kiệm/GTCG. Không có nợ nhóm 2 tại thời điểm thẩm định; không có nợ xấu/XLRR/bán VAMC-DATC trong 01 năm gần nhất; khoản vay cũ chưa từng cơ cấu lại thời hạn trả nợ.',
+    internalNote: [
+      '• Mức LS trung dài hạn 6,0%/năm (24T đầu) là mức TỐI THIỂU (sàn) áp dụng từ 10/06/2024 (VB 7399/NHNo-KHCN & 920/NHNo.HNI-KH&QLRR); vay ngắn hạn giảm tối đa 2,0%/năm so với sàn từng kỳ hạn.',
+      '• Khai báo IPCAS (TB 1928/TB-CNTT-HTCN): chọn "Gói UDP" = "VB 11459/HD-NHNo-KHCN" từ Lnog01 → Lnbs07; loại trừ mã mục đích 180303.',
+      '• Mã ưu đãi phí giảm giá bán vốn từ TSC (VB 7399 & 920): Ngắn hạn CN-7399-2024-TH1 (giảm 1,0%/năm khi chênh lệch LS - GBV ≤ 2,0%/năm) | Trung dài hạn CN-7399-2024-TH2 (giảm 1,5%/năm khi chênh lệch LS - GBV ≤ 1,5%/năm).',
+      '• Xếp hạng tín dụng nội bộ (RMS): A1 – A12 (nếu chưa có kỳ 31/12 năm nay thì kỳ 31/12 năm trước đạt A, AA, AAA). Chuyển về LS thông thường và dừng hỗ trợ phí nếu phát sinh nợ từ nhóm 2+, cơ cấu nợ, sai mục đích hoặc vi phạm HĐTD.',
+      '• Lưu ý quy trình (VB 11459 & 6189): KH nộp chứng từ đã tất toán TCTD cũ trong tối đa 05 ngày làm việc sau giải ngân; hoàn thiện BPBĐ TSBD gốc tối đa 30 ngày làm việc kể từ ngày giải ngân đầu tiên (được dùng ảnh chụp màn hình app ngân hàng có xác nhận của người quản lý KH nếu TCTD cũ không đóng dấu sao kê).',
+      '• Chuỗi văn bản KHCN: 11459, 11460, 1571B (03/10/2023) → 1928 IPCAS (19/12/2023) → 1229 (29/01/2024) → 6189 (10/05/2024) → 7399 (05/06/2024) & 920 CN HN I (07/06/2024, hiệu lực 10/06/2024, chưa ấn định ngày kết thúc).',
+      '• Ghi chú KHDN: VB 12868 (02/11/2023) & 4174 (08/04/2024) hướng dẫn quy trình trả nợ trước hạn TCTD khác cho KH Pháp nhân nhưng LSCV thực hiện theo quy định chung từng thời kỳ (chưa có mức ưu đãi riêng trong bộ VB này).',
+    ].join('\n'),
+    validFrom: '2024-06-10',
+    validTo: '',
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function createDefaultPromoPackages(_todayISO = '2026-12-20'): PromoPackage[] {
-  return [createHni938PromoPackage()];
+  return [createHni938PromoPackage(), createHniRefinanceTctdPromoPackage()];
 }
 
 export function hasLegacySamplePromos(existing: PromoPackage[] | undefined): boolean {
@@ -92,16 +130,25 @@ export function migratePromoPackages(existing: PromoPackage[] | undefined): {
   changed: boolean;
 } {
   if (!existing || existing.length === 0) {
-    return { packages: [createHni938PromoPackage()], changed: true };
+    return { packages: createDefaultPromoPackages(), changed: true };
   }
   const filtered = existing.filter(
     (p) => !(LEGACY_SAMPLE_IDS.has(p.id) && (p.docRef || '').includes('Mẫu tham khảo'))
   );
   let changed = filtered.length !== existing.length;
   const has938 = filtered.some((p) => p.id === HNI_938_PROMO_ID);
-  const packages = has938 ? filtered : [createHni938PromoPackage(), ...filtered];
-  if (!has938) changed = true;
-  return { packages, changed };
+  const hasTctd = filtered.some((p) => p.id === HNI_REFINANCE_TCTD_PROMO_ID);
+
+  const missingDefaults: PromoPackage[] = [];
+  if (!has938) missingDefaults.push(createHni938PromoPackage());
+  if (!hasTctd) missingDefaults.push(createHniRefinanceTctdPromoPackage());
+
+  if (missingDefaults.length > 0) {
+    changed = true;
+    return { packages: [...missingDefaults, ...filtered], changed };
+  }
+
+  return { packages: filtered, changed };
 }
 
 /**

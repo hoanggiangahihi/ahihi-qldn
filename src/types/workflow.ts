@@ -2,6 +2,7 @@ import type { LoanPurpose } from './planner';
 
 export type PromoGroup =
   | 'TRUNG_DAI_HAN_SXKD_DS'
+  | 'TRA_NO_TCTD_KHAC'
   | 'NGAN_HAN_SXKD'
   | 'TRUNG_DAI_HAN_BDS'
   | 'TIEU_DUNG'

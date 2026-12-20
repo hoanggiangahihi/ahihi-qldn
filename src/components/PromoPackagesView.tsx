@@ -18,7 +18,7 @@ import type { PromoGroup, PromoPackage, PromoRateTier } from '../types/workflow'
 import {
   buildPromoZaloText,
   classifyPackageStatus,
-  createHni938PromoPackage,
+  createDefaultPromoPackages,
   formatMinTermLabel,
   formatRateVN,
   PROMO_GROUP_LABELS,
@@ -233,13 +233,13 @@ export function PromoPackagesView({
               <button
                 type="button"
                 onClick={async () => {
-                  await onSavePackages([createHni938PromoPackage()]);
-                  showToast('Đã nạp gói chuẩn 938 (CN Hà Nội I).');
+                  await onSavePackages(createDefaultPromoPackages(todayISO));
+                  showToast('Đã nạp các gói chuẩn CN Hà Nội I.');
                 }}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#8B1D3B] text-white text-xs font-extrabold"
               >
                 <RotateCcw className="w-4 h-4" />
-                Nạp lại gói chuẩn 938 (CN Hà Nội I)
+                Nạp lại các gói chuẩn (CN Hà Nội I)
               </button>
             )}
           </div>
