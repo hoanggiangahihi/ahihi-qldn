@@ -10,9 +10,14 @@ import {
   createDefault9Steps,
   createDefaultPromoPackages,
   HNI_938_PROMO_ID,
+  HNI_NLD_AGRIBANK_18416_ID,
   HNI_REFINANCE_TCTD_PROMO_ID,
+  HNI_REGULAR_RATES_2026_ID,
   migratePromoPackages,
+  needsPromoV4Migration,
+  TCTD_KHAC_STOPPED_DATE,
 } from '../utils/workflowEngine';
+import { buildLoanFeeZaloText } from '../components/LoanFeeScheduleTab';
 
 describe('Nghiệp vụ Nút 2, Nút 3, Nút 6 (workflowEngine)', () => {
   it('Đúng thứ tự 9 bước: 5 -> 2 -> 1 -> 3 -> 4 -> 6 -> 7 -> 8 -> 9', () => {
@@ -77,62 +82,54 @@ describe('Nghiệp vụ Nút 2, Nút 3, Nút 6 (workflowEngine)', () => {
     expect(classifyPackageStatus({ ...pkg, validTo: '2026-12-10' }, '2026-12-19')).toBe('EXPIRED');
   });
 
-  it('Gói chuẩn mặc định 938 & Trả nợ TCTD khác CN Hà Nội I khớp đầy đủ thông số', () => {
-    const pkgs = createDefaultPromoPackages('2026-12-20');
-    expect(pkgs).toHaveLength(2);
-    const pkg = pkgs[0];
+  it('Gói chuẩn mặc định gồm 938, LSCV thông thường, NLĐ Agribank 18416 & TCTD khác (đã dừng)', () => {
+    const pkgs = createDefaultPromoPackages('2026-12-24');
+    expect(pkgs).toHaveLength(4);
+    const [pkg, reg, nld, tctd] = pkgs;
 
     expect(pkg.id).toBe(HNI_938_PROMO_ID);
     expect(pkg.group).toBe('TRUNG_DAI_HAN_SXKD_DS');
     expect(pkg.docRef).toContain('938');
-    expect(pkg.docRef).toContain('151');
-    expect(pkg.docRef).toContain('210');
-    expect(pkg.docRef).toContain('1115');
     expect(pkg.docRef).toContain('1869');
-
     expect(pkg.tiers).toHaveLength(3);
     expect(pkg.tiers[0]).toMatchObject({ months: 6, rate: 7.8, minTermMonths: 18 });
     expect(pkg.tiers[1]).toMatchObject({ months: 12, rate: 8.3, minTermMonths: 36 });
     expect(pkg.tiers[2]).toMatchObject({ months: 18, rate: 8.5, minTermMonths: 60 });
-
     expect(pkg.regularRate).toBe(9.3);
-    expect(pkg.prepaymentFee).toContain('2%');
-    expect(pkg.prepaymentFee).toContain('1,5%');
-    expect(pkg.prepaymentFee).toContain('1%');
     expect(pkg.validTo).toBe('2026-12-31');
-    expect(classifyPackageStatus(pkg, '2026-12-20')).toBe('EXPIRING_SOON');
+    expect(classifyPackageStatus(pkg, '2026-12-24')).toBe('EXPIRING_SOON');
 
-    const tctd = pkgs[1];
+    expect(reg.id).toBe(HNI_REGULAR_RATES_2026_ID);
+    expect(reg.group).toBe('LS_THONG_THUONG');
+    expect(reg.docRef).toContain('22289');
+    expect(reg.docRef).toContain('18246');
+    expect(reg.tiers.map((t) => t.rate)).toEqual([6.1, 6.3, 7.3, 8.5, 8.8]);
+    expect(classifyPackageStatus(reg, '2026-12-24')).toBe('ACTIVE');
+
+    expect(nld.id).toBe(HNI_NLD_AGRIBANK_18416_ID);
+    expect(nld.group).toBe('TIEU_DUNG');
+    expect(nld.docRef).toContain('18416');
+    expect(nld.validFrom).toBe('2026-10-21');
+    expect(classifyPackageStatus(nld, '2026-12-24')).toBe('ACTIVE');
+
     expect(tctd.id).toBe(HNI_REFINANCE_TCTD_PROMO_ID);
     expect(tctd.group).toBe('TRA_NO_TCTD_KHAC');
-    expect(tctd.docRef).toContain('11459');
-    expect(tctd.docRef).toContain('7399');
-    expect(tctd.docRef).toContain('920');
-    expect(tctd.tiers).toHaveLength(1);
-    expect(tctd.tiers[0]).toMatchObject({ months: 24, rate: 6.0 });
-    expect(tctd.regularRate).toBe(9.5);
-    expect(tctd.prepaymentFee).toContain('2%');
-    expect(tctd.prepaymentFee).toContain('1,5%');
-    expect(tctd.prepaymentFee).toContain('1%');
-    expect(tctd.validTo).toBe('');
-    expect(classifyPackageStatus(tctd, '2026-12-20')).toBe('ACTIVE');
+    expect(tctd.name).toContain('ĐÃ DỪNG');
+    expect(tctd.docRef).toContain('15024');
+    expect(tctd.validTo).toBe(TCTD_KHAC_STOPPED_DATE);
+    expect(classifyPackageStatus(tctd, '2026-12-24')).toBe('EXPIRED');
   });
 
   it('Copy Zalo tách hoàn toàn ghi chú nội bộ và hiển thị kỳ hạn vay tối thiểu', () => {
-    const [pkg, tctd] = createDefaultPromoPackages('2026-12-20');
+    const [pkg, reg, nld, tctd] = createDefaultPromoPackages('2026-12-24');
     const zalo = buildPromoZaloText(pkg);
 
     expect(zalo).toContain('7,8%');
     expect(zalo).toContain('8,3%');
     expect(zalo).toContain('8,5%');
-    expect(zalo).toContain('18 tháng');
     expect(zalo).toContain('3 năm (36 tháng)');
     expect(zalo).toContain('5 năm (60 tháng)');
     expect(zalo).toContain('9,3%');
-    expect(zalo).toContain('2%');
-    expect(zalo).toContain('1,5%');
-    expect(zalo).toContain('1%');
-    expect(zalo).toContain('nhà ở thương mại');
     expect(zalo).toContain('31/12/2026');
 
     expect(zalo).not.toContain('ALCO-CSTDH');
@@ -141,33 +138,47 @@ describe('Nghiệp vụ Nút 2, Nút 3, Nút 6 (workflowEngine)', () => {
     expect(zalo).not.toContain('A1');
     expect(zalo).not.toContain('80101');
     expect(zalo).not.toContain('938/NHNo-ALCO');
+    expect(zalo).not.toContain('22289');
+
+    const zaloReg = buildPromoZaloText(reg);
+    expect(zaloReg).toContain('6,1%');
+    expect(zaloReg).toContain('8,5%');
+    expect(zaloReg).not.toContain('22289');
+    expect(zaloReg).not.toContain('18246');
+    expect(zaloReg).not.toContain('InstantKB');
+    expect(zaloReg).not.toContain('2268');
+    expect(zaloReg).not.toContain('2345');
+
+    const zaloNld = buildPromoZaloText(nld);
+    expect(zaloNld).toContain('Người lao động Agribank');
+    expect(zaloNld).not.toContain('18416');
+    expect(zaloNld).not.toContain('17516');
+    expect(zaloNld).not.toContain('359/QĐ');
+    expect(zaloNld).not.toContain('Điều 134');
 
     const zaloTctd = buildPromoZaloText(tctd);
     expect(zaloTctd).toContain('6%/năm');
-    expect(zaloTctd).toContain('24 tháng đầu');
-    expect(zaloTctd).toContain('9,5%');
-    expect(zaloTctd).toContain('2%');
-    expect(zaloTctd).toContain('1,5%');
-    expect(zaloTctd).toContain('1%');
-    expect(zaloTctd).toContain('trả nợ trước hạn');
-    expect(zaloTctd).toContain('không áp dụng đầu tư kinh doanh chứng khoán');
-
+    expect(zaloTctd).not.toContain('15024');
     expect(zaloTctd).not.toContain('CN-7399-2024-TH1');
-    expect(zaloTctd).not.toContain('CN-7399-2024-TH2');
     expect(zaloTctd).not.toContain('180303');
     expect(zaloTctd).not.toContain('Lnog01');
-    expect(zaloTctd).not.toContain('Lnbs07');
-    expect(zaloTctd).not.toContain('Gói UDP');
-    expect(zaloTctd).not.toContain('giá bán vốn');
     expect(zaloTctd).not.toContain('RMS');
     expect(zaloTctd).not.toContain('A1');
     expect(zaloTctd).not.toContain('11459');
     expect(zaloTctd).not.toContain('920/NHNo');
-    expect(zaloTctd).not.toContain('12868');
-    expect(zaloTctd).not.toContain('30 ngày làm việc');
+
+    const feeZalo = buildLoanFeeZaloText();
+    expect(feeZalo).toContain('0,5%');
+    expect(feeZalo).toContain('2% – 4%');
+    expect(feeZalo).toContain('1,5% – 3%');
+    expect(feeZalo).toContain('1% – 2%');
+    expect(feeZalo).not.toContain('LN/1B');
+    expect(feeZalo).not.toContain('DP/LN');
+    expect(feeZalo).not.toContain('2929');
+    expect(feeZalo).not.toContain('2803');
   });
 
-  it('Migration thay thế 4 mẫu tham khảo cũ nhưng vẫn giữ gói người dùng tự thêm/sửa', () => {
+  it('Migration nâng cấp gói TCTD khác sang đã dừng, bổ sung gói mới và giữ gói người dùng tự sửa', () => {
     const legacySamples = [
       {
         ...createDefaultPromoPackages()[0],
@@ -182,15 +193,16 @@ describe('Nghiệp vụ Nút 2, Nút 3, Nút 6 (workflowEngine)', () => {
     ];
     const res1 = migratePromoPackages(legacySamples);
     expect(res1.changed).toBe(true);
-    expect(res1.packages).toHaveLength(2);
-    expect(res1.packages.map((p) => p.id)).toEqual([
-      HNI_938_PROMO_ID,
-      HNI_REFINANCE_TCTD_PROMO_ID,
-    ]);
+    expect(res1.packages).toHaveLength(4);
 
     const edited938 = {
       ...createDefaultPromoPackages()[0],
       name: 'Gói 938 đã chỉnh tay',
+    };
+    const oldTctd = {
+      ...createDefaultPromoPackages()[3],
+      name: 'Gói TCTD cũ chưa dừng',
+      validTo: '',
     };
     const customUserPkg = {
       ...createDefaultPromoPackages()[0],
@@ -198,13 +210,15 @@ describe('Nghiệp vụ Nút 2, Nút 3, Nút 6 (workflowEngine)', () => {
       name: 'Gói tự nhập của tôi',
       docRef: 'CV 999/NHNo',
     };
-    const res2 = migratePromoPackages([edited938, customUserPkg]);
+    expect(needsPromoV4Migration([edited938, oldTctd, customUserPkg])).toBe(true);
+
+    const res2 = migratePromoPackages([edited938, oldTctd, customUserPkg]);
     expect(res2.changed).toBe(true);
-    expect(res2.packages.map((p) => p.id)).toEqual([
-      HNI_REFINANCE_TCTD_PROMO_ID,
-      HNI_938_PROMO_ID,
-      'promo_custom_user',
-    ]);
-    expect(res2.packages[1].name).toBe('Gói 938 đã chỉnh tay');
+    expect(res2.packages.find((p) => p.id === HNI_938_PROMO_ID)?.name).toBe('Gói 938 đã chỉnh tay');
+    expect(res2.packages.find((p) => p.id === 'promo_custom_user')?.name).toBe('Gói tự nhập của tôi');
+    expect(res2.packages.find((p) => p.id === HNI_REFINANCE_TCTD_PROMO_ID)?.validTo).toBe(
+      TCTD_KHAC_STOPPED_DATE
+    );
+    expect(needsPromoV4Migration(res2.packages)).toBe(false);
   });
 });

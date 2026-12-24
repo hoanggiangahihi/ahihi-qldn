@@ -11,13 +11,13 @@ import {
   type SyncMeta,
 } from './types/loan';
 import {
-  hasMigratedGasPromosV3,
+  hasMigratedGasPromosV4,
   loadAllLocalState,
   loadLoanNotesLocal,
   loadPostLoanLocal,
   loadSavedPlansLocal,
   loadWorkspaceLocal,
-  markMigratedGasPromosV3,
+  markMigratedGasPromosV4,
   saveCollateralsLocal,
   saveLoanNotesLocal,
   saveLoansLocal,
@@ -58,8 +58,8 @@ import {
   createDefaultBankScreens,
   createDefaultPromoPackages,
   hasLegacySamplePromos,
-  HNI_REFINANCE_TCTD_PROMO_ID,
   migratePromoPackages,
+  needsPromoV4Migration,
 } from './utils/workflowEngine';
 import {
   buildNotesAiContext,
@@ -437,16 +437,15 @@ export function App() {
         remotePromos && remotePromos.length > 0 ? remotePromos : promoPackages;
       let migratedRemotePromos = false;
       if (remotePromos && remotePromos.length > 0) {
-        const gasV3Done = await hasMigratedGasPromosV3();
-        const needsTctdSeed =
-          !gasV3Done && !remotePromos.some((p) => p.id === HNI_REFINANCE_TCTD_PROMO_ID);
-        if (hasLegacySamplePromos(remotePromos) || needsTctdSeed) {
+        const gasV4Done = await hasMigratedGasPromosV4();
+        const needsV4 = !gasV4Done && needsPromoV4Migration(remotePromos);
+        if (hasLegacySamplePromos(remotePromos) || needsV4) {
           const migrated = migratePromoPackages(remotePromos);
           syncedPromos = migrated.packages;
           migratedRemotePromos = migrated.changed;
         }
-        if (!gasV3Done) {
-          await markMigratedGasPromosV3();
+        if (!gasV4Done) {
+          await markMigratedGasPromosV4();
         }
       }
 

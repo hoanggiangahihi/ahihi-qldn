@@ -218,6 +218,12 @@ export function buildPromoAiContext(
       `[Nội bộ CBTD - FTP bán VND (${ftpConfig.docRef}, hiệu lực ${ftpConfig.effectiveDate})]: ${sellSummary}`
     );
   }
+  extraLines.push(
+    'Biểu phí dịch vụ cho vay KHCN (QĐ 2929/QĐ-NHNo-TCKT, cập nhật QĐ 2803 ngày 25/09/2026): ngắn hạn >70% thời gian vay miễn phí, ≤70% thu 0,5%–1% (tối thiểu 500.000đ); trung dài hạn khi tất toán năm 1: 2%–4%, năm 2: 1,5%–3%, từ năm 3: 1%–2% (tối thiểu 1.000.000đ); không chịu thuế GTGT.'
+  );
+  extraLines.push(
+    '[Nội bộ CBTD]: Gói ưu đãi LS KHCN trả nợ trước hạn TCTD khác (11459/11460/7399/920) đã dừng triển khai từ 10/10/2025 theo VB 15024/NHNo-KHCN.'
+  );
 
   return [
     `Ngữ cảnh màn hình: 6. Thư viện gói vay ưu đãi & Lãi suất | Ngày hôm nay: ${formatDateVN(todayISO)}`,

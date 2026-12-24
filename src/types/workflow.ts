@@ -8,6 +8,7 @@ export type PromoGroup =
   | 'TRUNG_DAI_HAN_BDS'
   | 'TIEU_DUNG'
   | 'ND55_NONG_NGHIEP'
+  | 'LS_THONG_THUONG'
   | 'DOANH_NGHIEP';
 
 export interface PromoRateTier {
@@ -16,6 +17,7 @@ export interface PromoRateTier {
   rate: number;
   minTermMonths?: number;
   note?: string;
+  label?: string; // Nhãn hiển thị riêng (dùng cho bậc sàn LSCV không phải ưu đãi cố định)
 }
 
 export interface PromoPackage {

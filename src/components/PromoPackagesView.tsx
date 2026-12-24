@@ -3,6 +3,8 @@ import {
   ArrowLeft,
   Calculator,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Edit3,
   Lock,
@@ -27,6 +29,7 @@ import {
 import { formatDateVN, removeDiacritics } from '../utils/vn';
 import { DepositRatesTab } from './DepositRatesTab';
 import { FtpNimTab } from './FtpNimTab';
+import { LoanFeeScheduleTab } from './LoanFeeScheduleTab';
 
 interface PromoPackagesViewProps {
   readOnly?: boolean;
@@ -76,7 +79,8 @@ export function PromoPackagesView({
   onBack,
   onOpenAi,
 }: PromoPackagesViewProps) {
-  const [activeTab, setActiveTab] = useState<'PROMOS' | 'DEPOSIT' | 'FTP'>('PROMOS');
+  const [activeTab, setActiveTab] = useState<'PROMOS' | 'FEES' | 'DEPOSIT' | 'FTP'>('PROMOS');
+  const [summaryOpen, setSummaryOpen] = useState(true);
   const [groupFilter, setGroupFilter] = useState<'ALL' | PromoGroup>('ALL');
   const [search, setSearch] = useState('');
   const [selectedTierByPkg, setSelectedTierByPkg] = useState<Record<string, string>>({});
@@ -200,8 +204,8 @@ export function PromoPackagesView({
       )}
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-3 md:px-5 py-4 pb-28 space-y-4">
-        {/* Thanh chuyển 3 tab con */}
-        <nav className="glass-surface-card rounded-2xl p-1.5 grid grid-cols-3 gap-1.5">
+        {/* Thanh chuyển 4 tab con */}
+        <nav className="glass-surface-card rounded-2xl p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
           <button
             type="button"
             onClick={() => setActiveTab('PROMOS')}
@@ -212,6 +216,17 @@ export function PromoPackagesView({
             }`}
           >
             Gói vay ưu đãi
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('FEES')}
+            className={`py-2 px-2 rounded-xl text-xs font-extrabold transition ${
+              activeTab === 'FEES'
+                ? 'bg-[#8B1D3B] text-white shadow-sm'
+                : 'text-slate-700 hover:bg-white/60'
+            }`}
+          >
+            Biểu phí cho vay
           </button>
           <button
             type="button"
@@ -238,6 +253,8 @@ export function PromoPackagesView({
           </button>
         </nav>
 
+        {activeTab === 'FEES' && <LoanFeeScheduleTab onToast={showToast} />}
+
         {activeTab === 'DEPOSIT' && (
           <DepositRatesTab
             readOnly={readOnly}
@@ -258,6 +275,45 @@ export function PromoPackagesView({
 
         {activeTab === 'PROMOS' && (
           <>
+        {/* Danh mục văn bản hiệu lực & hết hiệu lực */}
+        <section className="glass-surface-card rounded-3xl p-3.5 space-y-2">
+          <button
+            type="button"
+            onClick={() => setSummaryOpen((v) => !v)}
+            className="w-full flex items-center justify-between gap-2 text-left"
+          >
+            <span className="text-xs font-extrabold uppercase text-[#8B1D3B]">
+              Danh mục văn bản còn hiệu lực &amp; đã hết hiệu lực (12/2026)
+            </span>
+            {summaryOpen ? (
+              <ChevronUp className="w-4 h-4 text-slate-500 shrink-0" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+            )}
+          </button>
+          {summaryOpen && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs pt-1">
+              <div className="rounded-2xl bg-emerald-50/90 border border-emerald-200 p-2.5 space-y-1 text-emerald-950">
+                <div className="font-extrabold text-emerald-900">✅ Văn bản còn hiệu lực</div>
+                <div>• LSCV thông thường: <b>22289</b> (15/12/2026) &amp; <b>18246/NHNo-ALCO</b> (19/10/2026) — LS tham chiếu TDH <b>6,3%/năm</b> từ 18/12/2026.</div>
+                <div>• Chính sách TDH <b>938/NHNo-ALCO</b> (6T: 7,8% • 12T: 8,3% • 18T: 8,5%) — hạn đến <b>31/12/2026</b>.</div>
+                <div>• LS cho vay NLĐ Agribank: <b>18416/NHNo-KHCN</b> (hiệu lực từ 21/10/2026).</div>
+                <div>• Biểu phí cho vay KHCN: <b>2929</b> cập nhật <b>2803/QĐ-NHNo-TCKT</b> (25/09/2026) — xem tab <i>Biểu phí cho vay</i>.</div>
+              </div>
+              <div className="rounded-2xl bg-slate-100 border border-slate-300 p-2.5 space-y-1 text-slate-800">
+                <div className="font-extrabold text-slate-900">⚫ Văn bản hết hiệu lực / Đã dừng</div>
+                <div>
+                  • <b>Trả nợ trước hạn tại TCTD khác (KHCN)</b> (11459 / 11460 / 7399/NHNo-KHCN &amp; 920/NHNo.HNI):{' '}
+                  <b>Đã dừng triển khai từ 10/10/2025</b> theo Văn bản <b>15024/NHNo-KHCN</b>.
+                </div>
+                <div className="text-[11px] text-slate-600">
+                  Lưu ý: Chỉ dùng để đối chiếu dư nợ đã giải ngân trước ngày dừng; không tư vấn gói này cho hồ sơ mới.
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+
         {/* Tìm kiếm & Lọc nhóm */}
         <section className="glass-surface-card rounded-3xl p-3 space-y-1.5">
           <div className="relative">
@@ -394,7 +450,9 @@ export function PromoPackagesView({
                             }`}
                           >
                             <span className="text-xs font-extrabold">
-                              {tier.months}T: {formatRateVN(tier.rate)}%/năm
+                              {tier.label
+                                ? `${tier.label}: ${formatRateVN(tier.rate)}%/năm`
+                                : `${tier.months}T: ${formatRateVN(tier.rate)}%/năm`}
                             </span>
                             {subLabel && (
                               <span

@@ -18,10 +18,14 @@ export const PROMO_GROUP_LABELS: Record<PromoGroup, string> = {
   TIEU_DUNG: 'Tiêu dùng / CBCNV',
   ND55_NONG_NGHIEP: 'Nông nghiệp NĐ55',
   DOANH_NGHIEP: 'Doanh nghiệp',
+  LS_THONG_THUONG: 'LSCV thông thường',
 };
 
 export const HNI_938_PROMO_ID = 'promo_hni_938_2026';
 export const HNI_REFINANCE_TCTD_PROMO_ID = 'promo_hni_tctd_khac_920';
+export const HNI_REGULAR_RATES_2026_ID = 'promo_hni_lscv_thong_thuong_2026';
+export const HNI_NLD_AGRIBANK_18416_ID = 'promo_nld_agribank_18416';
+export const TCTD_KHAC_STOPPED_DATE = '2025-10-10';
 
 const LEGACY_SAMPLE_IDS = new Set([
   'promo_tdh_bds',
@@ -72,6 +76,7 @@ export function createHni938PromoPackage(): PromoPackage {
       '• Xếp hạng tín dụng nội bộ: A1 – A12. Phát sinh nợ xấu hoặc cơ cấu lại thời hạn trả nợ (trừ cơ cấu giữ nguyên nhóm nợ theo NHNN) → chuyển về LS thông thường.',
       '• Mở rộng từ 19/06/2026 (VB 1115): áp dụng cho NOXH, KCN/KCX; vẫn loại trừ 24 mã ngành BĐS & nhà ở thương mại (80101, 80103–80109, 80114, 80119–80124, 240101, 240106, 240111–240112, 240115–240118, 240121).',
       '• Chuỗi văn bản: 938 (20/01) → 151 (26/01) → 1804 & 210 (02/02) → 5201 (31/03) → 1115 (19/06) → 1869 (08/10/2026, gia hạn đến 31/12/2026).',
+      '• Cập nhật 12/2026 (VB 22289/NHNo-ALCO ngày 15/12/2026): 3 mức 7,8% / 8,3% / 8,5% vẫn giữ nguyên; LS tham chiếu cho vay VND trung dài hạn trên website Agribank từ 18/12/2026 là 6,3%/năm. Chương trình hết hạn 31/12/2026 — cần theo dõi văn bản gia hạn.',
     ].join('\n'),
     validFrom: '2026-01-30',
     validTo: '2026-12-31',
@@ -79,12 +84,79 @@ export function createHni938PromoPackage(): PromoPackage {
   };
 }
 
+export function createHniRegularRatesPromoPackage(): PromoPackage {
+  return {
+    id: HNI_REGULAR_RATES_2026_ID,
+    name: 'LSCV VND thông thường — Mức sàn tối thiểu (từ 20/10/2026)',
+    group: 'LS_THONG_THUONG',
+    docRef: '22289, 18246, 11640, 10370, 7159, 5198, 1801/NHNo-ALCO',
+    tiers: [
+      { id: 't_reg_nh3', months: 3, rate: 6.1, label: 'Ngắn hạn SXKD đến 3 tháng (tối thiểu)' },
+      { id: 't_reg_nh6', months: 6, rate: 6.3, label: 'Ngắn hạn SXKD trên 3 – 6 tháng (tối thiểu)' },
+      { id: 't_reg_nh12', months: 12, rate: 7.3, label: 'Ngắn hạn SXKD trên 6 – 12 tháng (tối thiểu)' },
+      { id: 't_reg_tdh_sxkd', months: 12, rate: 8.5, label: 'Trung dài hạn SXKD thông thường (tối thiểu)' },
+      { id: 't_reg_tdh_ds', months: 12, rate: 8.8, label: 'Trung dài hạn phục vụ đời sống (tối thiểu)' },
+    ],
+    regularRate: 8.8,
+    floatFormula:
+      'Mức sàn tối thiểu theo thời hạn vay và mục đích vay; thực tế áp dụng theo kỳ điều chỉnh lãi suất trong hợp đồng tín dụng',
+    prepaymentFee:
+      'Vay ngắn hạn: miễn phí nếu thời gian vay thực tế trên 70% thời gian vay; 0,5% – 1% (tối thiểu 500.000đ) nếu dưới 70%. Vay trung dài hạn (khi tất toán): năm 1: 2% – 4% • năm 2: 1,5% – 3% • từ năm 3: 1% – 2% (tối thiểu 1.000.000đ)',
+    conditions:
+      'Mức lãi suất cho vay VND tối thiểu (sàn) áp dụng từ 20/10/2026. Cho vay đời sống ngắn hạn: đến 3 tháng 6,8% • trên 3 – 6 tháng 7,8% • trên 6 – 12 tháng 8,3%. Cho vay kinh doanh BĐS: ngắn hạn 7,3% – 7,8% – 8,3% theo kỳ hạn; trung dài hạn 9,8%. Cho vay nhà ở xã hội, khu công nghiệp/khu chế xuất: 8,5%. Cho vay có bảo đảm đầy đủ bằng giấy tờ có giá/sổ tiết kiệm Agribank: lãi suất huy động tương ứng cộng biên độ tối thiểu 1%/năm. Lãi suất thực tế có thể cao hơn tùy hồ sơ và thỏa thuận.',
+    internalNote: [
+      '• Chuỗi văn bản (InstantKB 52337): 1801 (02/02) → 5198 (31/03) → 7159 (24/04) → 10370 (18/06) → 11640 (08/07) → 18246 (19/10/2026, hiệu lực 20/10) → 22289/NHNo-ALCO (15/12/2026).',
+      '• LS tham chiếu cho vay VND trung dài hạn công bố trên website Agribank từ 18/12/2026: 6,3%/năm (KHCN tham chiếu LS TK 24T; KHDN tham chiếu LS TK 12T/24T hoặc mức công bố).',
+      '• Trần LS: ngắn hạn SXKD tối đa 9%; trung dài hạn SXKD tối đa 11%. Lĩnh vực ưu tiên (TT 39/2016/TT-NHNN, đạt tiêu chí PL 02/TCMB-QĐ kèm QĐ 2268): 4,0%/năm cố định. Thẻ tín dụng nội địa/quốc tế: 15,0%/năm.',
+      '• Cho vay USD: ngắn hạn đến 3T 3,8% • trên 3–6T 4,0% • trên 6–12T 4,2% • trung dài hạn 6,5% (tối thiểu).',
+      '• Cầm cố GTCG/TTK/TTTG VND Agribank: LS huy động + biên độ tối thiểu 1%/năm. Riêng trái phiếu Agribank (từ 5 năm) của KH Platinum/Gold (QĐ 2345): GĐ CN loại I quyết định mức tối thiểu bằng LS trái phiếu. Cầm cố bằng USD (0%): tối thiểu bằng LS TK VND thông thường cùng thời hạn vay; vay ngắn hạn không thấp hơn LS TK VND kỳ hạn 6 – dưới 12 tháng (điều chỉnh bởi VB 7159).',
+      '• Giảm LS dư nợ hiện hữu (VB 18246, thực hiện 20 – 25/10/2026): giảm về tối đa 11%/năm (trung dài hạn), 10%/năm (ngắn hạn); không áp dụng cho khoản đang hưởng chương trình ưu đãi khác, cầm cố GTCG/sổ tiết kiệm đầy đủ, thẻ tín dụng; không thoái thu lãi đã thu.',
+      '• Lãi quá hạn nợ gốc: GĐ chi nhánh quyết định, tối đa 150% LS trong hạn. Lãi chậm trả: tối đa 10%/năm. Cơ sở tính lãi 365 ngày.',
+      '• Định kỳ điều chỉnh LS: ngắn hạn 01 / 02 / 03 tháng một lần; trung dài hạn 03 hoặc 06 tháng một lần; ngày điều chỉnh trong khoảng từ ngày 01 đến ngày 05 đầu kỳ tiếp theo.',
+      '• Sau ưu đãi cố định (gói 938 và các gói tương tự): chuyển sang LS điều chỉnh không thấp hơn sàn LSCV VND tại thời điểm điều chỉnh.',
+    ].join('\n'),
+    validFrom: '2026-10-20',
+    validTo: '',
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function createNldAgribank18416PromoPackage(): PromoPackage {
+  return {
+    id: HNI_NLD_AGRIBANK_18416_ID,
+    name: 'Cho vay đối với Người lao động Agribank',
+    group: 'TIEU_DUNG',
+    docRef: '18416/NHNo-KHCN • 359/QĐ-NHNo-KHCN',
+    tiers: [
+      { id: 't_nld_nh_sxkd', months: 12, rate: 7.3, label: 'Ngắn hạn / thấu chi trên 6 – 12 tháng, mục đích SXKD (tối thiểu)' },
+      { id: 't_nld_nh_ds', months: 12, rate: 8.3, label: 'Ngắn hạn / thấu chi trên 6 – 12 tháng, mục đích đời sống (tối thiểu)' },
+      { id: 't_nld_tdh_sxkd', months: 12, rate: 8.5, label: 'Trung dài hạn SXKD (tối thiểu)' },
+      { id: 't_nld_tdh_ds', months: 12, rate: 8.8, label: 'Trung dài hạn đời sống (tối thiểu)' },
+    ],
+    regularRate: 8.8,
+    floatFormula: 'Tối thiểu bằng sàn LSCV thông thường ứng với thời hạn vay tại thời điểm giải ngân hoặc điều chỉnh',
+    prepaymentFee: 'Theo Biểu phí dịch vụ cho vay KHCN hiện hành (xem tab Biểu phí cho vay)',
+    conditions:
+      'Áp dụng cho người lao động Agribank. Lãi suất cho vay ngắn hạn, trung dài hạn tối thiểu bằng sàn LSCV thông thường ứng với thời hạn vay; hạn mức thấu chi tối thiểu bằng sàn LSCV thông thường kỳ hạn trên 6 – 12 tháng. Không cho vay người lao động để đầu cơ bất động sản hoặc vay vốn để gửi tiền tại tổ chức tín dụng khác.',
+    internalNote: [
+      '• Văn bản: 18416/NHNo-KHCN ngày 21/10/2026 (InstantKB 54140), có hiệu lực kể từ ngày ký 21/10/2026.',
+      '• Các mức LS ở các bậc trên là mức SÀN THAM CHIẾU lấy từ gói "LSCV VND thông thường" (VB 18246 từ 20/10/2026, tối thiểu bằng sàn theo thời hạn và mục đích); văn bản 18416 không ghi số cụ thể — CBTD đối chiếu lại mức thực tế tại thời điểm giải ngân.',
+      '• Người lao động dùng tài sản bảo đảm theo khoản 3 Điều 10 QĐ 359/QĐ-NHNo-KHCN: tiếp tục áp dụng LSCV theo điểm c khoản 1 của văn bản này.',
+      '• Giám đốc CN loại I: kiểm tra, giám sát sử dụng vốn và nguồn trả nợ; tuân thủ Điều 134, 135 Luật các TCTD và VB 17516/NHNo-TD ngày 08/10/2026.',
+      '• Dư nợ hiện hữu: rà soát, điều chỉnh LS phù hợp thỏa thuận trong HĐTD đã ký. Khoản giải ngân mới kể từ ngày văn bản có hiệu lực xác định LSCV theo văn bản này.',
+    ].join('\n'),
+    validFrom: '2026-10-21',
+    validTo: '',
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function createHniRefinanceTctdPromoPackage(): PromoPackage {
   return {
     id: HNI_REFINANCE_TCTD_PROMO_ID,
-    name: 'Cho vay KHCN Trả nợ trước hạn tại TCTD khác (CN Hà Nội I)',
+    name: '[ĐÃ DỪNG] Cho vay KHCN Trả nợ trước hạn tại TCTD khác (CN Hà Nội I)',
     group: 'TRA_NO_TCTD_KHAC',
-    docRef: '11459, 11460, 1229, 6189, 7399/NHNo-KHCN • 1571B, 920/NHNo.HNI-KH&QLRR',
+    docRef: 'DỪNG theo 15024/NHNo-KHCN (10/10/2025) • Gốc: 11459, 11460, 1229, 6189, 7399/NHNo-KHCN • 1571B, 920/NHNo.HNI-KH&QLRR',
     tiers: [
       {
         id: 't_tctd_24t',
@@ -99,8 +171,9 @@ export function createHniRefinanceTctdPromoPackage(): PromoPackage {
     prepaymentFee:
       'Năm thứ 1: 2% • Năm thứ 2: 1,5% • Từ năm thứ 3 trở đi: 1% (trên số tiền trả nợ trước hạn)',
     conditions:
-      'Áp dụng cho KH Cá nhân vay VND trả nợ trước hạn khoản vay phục vụ kinh doanh hoặc đời sống tại TCTD khác (không áp dụng đầu tư kinh doanh chứng khoán). Vay ngắn hạn: giảm tối đa 2,0%/năm so với sàn LSCV từng kỳ hạn; Vay trung dài hạn: ưu đãi 24 tháng đầu. Mức vay tối đa 100% dư nợ gốc và số tiền cam kết còn lại chưa giải ngân; thời hạn vay tối đa bằng thời hạn còn lại của khoản vay cũ (không quá 30 năm). Bảo đảm 100% bằng BĐS có GCN, nhà ở dự án HTTTL hoặc sổ tiết kiệm/GTCG. Không có nợ nhóm 2 tại thời điểm thẩm định; không có nợ xấu/XLRR/bán VAMC-DATC trong 01 năm gần nhất; khoản vay cũ chưa từng cơ cấu lại thời hạn trả nợ.',
+      'CHƯƠNG TRÌNH ĐÃ DỪNG TRIỂN KHAI TỪ 10/10/2025 — không còn áp dụng cho khoản vay mới. Nội dung dưới đây chỉ để đối chiếu các khoản vay đã giải ngân trước đó. Áp dụng cho KH Cá nhân vay VND trả nợ trước hạn khoản vay phục vụ kinh doanh hoặc đời sống tại TCTD khác (không áp dụng đầu tư kinh doanh chứng khoán). Vay ngắn hạn: giảm tối đa 2,0%/năm so với sàn LSCV từng kỳ hạn; Vay trung dài hạn: ưu đãi 24 tháng đầu. Mức vay tối đa 100% dư nợ gốc và số tiền cam kết còn lại chưa giải ngân; thời hạn vay tối đa bằng thời hạn còn lại của khoản vay cũ (không quá 30 năm). Bảo đảm 100% bằng BĐS có GCN, nhà ở dự án HTTTL hoặc sổ tiết kiệm/GTCG. Không có nợ nhóm 2 tại thời điểm thẩm định; không có nợ xấu/XLRR/bán VAMC-DATC trong 01 năm gần nhất; khoản vay cũ chưa từng cơ cấu lại thời hạn trả nợ.',
     internalNote: [
+      '• ⚫ ĐÃ DỪNG TRIỂN KHAI: Văn bản 15024/NHNo-KHCN ngày 10/10/2025 của Tổng Giám đốc về việc dừng triển khai các Chương trình, Chính sách cho vay ưu đãi lãi suất đối với khách hàng cá nhân (theo InstantKB 53253). Không tư vấn/giải ngân mới theo gói này; các ghi chú dưới đây chỉ phục vụ rà soát dư nợ hiện hữu.',
       '• Mức LS trung dài hạn 6,0%/năm (24T đầu) là mức TỐI THIỂU (sàn) áp dụng từ 10/06/2024 (VB 7399/NHNo-KHCN & 920/NHNo.HNI-KH&QLRR); vay ngắn hạn giảm tối đa 2,0%/năm so với sàn từng kỳ hạn.',
       '• Khai báo IPCAS (TB 1928/TB-CNTT-HTCN): chọn "Gói UDP" = "VB 11459/HD-NHNo-KHCN" từ Lnog01 → Lnbs07; loại trừ mã mục đích 180303.',
       '• Mã ưu đãi phí giảm giá bán vốn từ TSC (VB 7399 & 920): Ngắn hạn CN-7399-2024-TH1 (giảm 1,0%/năm khi chênh lệch LS - GBV ≤ 2,0%/năm) | Trung dài hạn CN-7399-2024-TH2 (giảm 1,5%/năm khi chênh lệch LS - GBV ≤ 1,5%/năm).',
@@ -110,13 +183,18 @@ export function createHniRefinanceTctdPromoPackage(): PromoPackage {
       '• Ghi chú KHDN: VB 12868 (02/11/2023) & 4174 (08/04/2024) hướng dẫn quy trình trả nợ trước hạn TCTD khác cho KH Pháp nhân nhưng LSCV thực hiện theo quy định chung từng thời kỳ (chưa có mức ưu đãi riêng trong bộ VB này).',
     ].join('\n'),
     validFrom: '2024-06-10',
-    validTo: '',
+    validTo: TCTD_KHAC_STOPPED_DATE,
     updatedAt: new Date().toISOString(),
   };
 }
 
 export function createDefaultPromoPackages(_todayISO = '2026-12-20'): PromoPackage[] {
-  return [createHni938PromoPackage(), createHniRefinanceTctdPromoPackage()];
+  return [
+    createHni938PromoPackage(),
+    createHniRegularRatesPromoPackage(),
+    createNldAgribank18416PromoPackage(),
+    createHniRefinanceTctdPromoPackage(),
+  ];
 }
 
 export function hasLegacySamplePromos(existing: PromoPackage[] | undefined): boolean {
@@ -137,19 +215,42 @@ export function migratePromoPackages(existing: PromoPackage[] | undefined): {
     (p) => !(LEGACY_SAMPLE_IDS.has(p.id) && (p.docRef || '').includes('Mẫu tham khảo'))
   );
   let changed = filtered.length !== existing.length;
-  const has938 = filtered.some((p) => p.id === HNI_938_PROMO_ID);
-  const hasTctd = filtered.some((p) => p.id === HNI_REFINANCE_TCTD_PROMO_ID);
+
+  // Gói TCTD khác bản cũ (chưa đánh dấu dừng) -> cập nhật sang bản đã dừng (VB 15024, 10/10/2025)
+  let current = filtered.map((p) => {
+    if (p.id === HNI_REFINANCE_TCTD_PROMO_ID && !p.validTo) {
+      changed = true;
+      return createHniRefinanceTctdPromoPackage();
+    }
+    return p;
+  });
 
   const missingDefaults: PromoPackage[] = [];
-  if (!has938) missingDefaults.push(createHni938PromoPackage());
-  if (!hasTctd) missingDefaults.push(createHniRefinanceTctdPromoPackage());
+  if (!current.some((p) => p.id === HNI_938_PROMO_ID)) missingDefaults.push(createHni938PromoPackage());
+  if (!current.some((p) => p.id === HNI_REGULAR_RATES_2026_ID)) {
+    missingDefaults.push(createHniRegularRatesPromoPackage());
+  }
+  if (!current.some((p) => p.id === HNI_NLD_AGRIBANK_18416_ID)) {
+    missingDefaults.push(createNldAgribank18416PromoPackage());
+  }
+  if (!current.some((p) => p.id === HNI_REFINANCE_TCTD_PROMO_ID)) {
+    missingDefaults.push(createHniRefinanceTctdPromoPackage());
+  }
 
   if (missingDefaults.length > 0) {
     changed = true;
-    return { packages: [...missingDefaults, ...filtered], changed };
+    current = [...missingDefaults, ...current];
   }
 
-  return { packages: filtered, changed };
+  return { packages: current, changed };
+}
+
+export function needsPromoV4Migration(packages: PromoPackage[] | undefined): boolean {
+  if (!packages || packages.length === 0) return false;
+  const hasRegular = packages.some((p) => p.id === HNI_REGULAR_RATES_2026_ID);
+  const hasNld = packages.some((p) => p.id === HNI_NLD_AGRIBANK_18416_ID);
+  const tctdOld = packages.some((p) => p.id === HNI_REFINANCE_TCTD_PROMO_ID && !p.validTo);
+  return !hasRegular || !hasNld || tctdOld;
 }
 
 /**
@@ -314,6 +415,9 @@ export function classifyPackageStatus(pkg: PromoPackage, todayISO: string): Prom
 
 export function buildPromoZaloText(pkg: PromoPackage): string {
   const tierLines = pkg.tiers.map((t) => {
+    if (t.label?.trim()) {
+      return `  • ${t.label.trim()}: ${formatRateVN(t.rate)}%/năm`;
+    }
     const minTerm = formatMinTermLabel(t.minTermMonths, false);
     const cleanNote = (t.note || '').trim();
     const isRedundantNote =
