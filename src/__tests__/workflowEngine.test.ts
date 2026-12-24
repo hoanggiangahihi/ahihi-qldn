@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultFinancialPlan } from '../types/planner';
 import {
+  BANK_SCREEN_TSBD_BAO_LANH_ID,
   buildMissingDocsZaloText,
   buildPromoZaloText,
   classifyPackageStatus,
@@ -8,11 +9,13 @@ import {
   createCaseFromPlan,
   createCaseFromQuickNote,
   createDefault9Steps,
+  createDefaultBankScreens,
   createDefaultPromoPackages,
   HNI_938_PROMO_ID,
   HNI_NLD_AGRIBANK_18416_ID,
   HNI_REFINANCE_TCTD_PROMO_ID,
   HNI_REGULAR_RATES_2026_ID,
+  migrateBankScreens,
   migratePromoPackages,
   needsPromoV4Migration,
   TCTD_KHAC_STOPPED_DATE,
@@ -220,5 +223,44 @@ describe('Nghiệp vụ Nút 2, Nút 3, Nút 6 (workflowEngine)', () => {
       TCTD_KHAC_STOPPED_DATE
     );
     expect(needsPromoV4Migration(res2.packages)).toBe(false);
+  });
+
+  it('Nút 7 mặc định có mục Cách nhập tài sản bảo lãnh (bên thứ 3) và migrate an toàn không trùng', () => {
+    const defaults = createDefaultBankScreens('2026-12-24');
+    expect(defaults).toHaveLength(3);
+
+    const tsbd = defaults.find((s) => s.id === BANK_SCREEN_TSBD_BAO_LANH_ID);
+    expect(tsbd).toBeDefined();
+    expect(tsbd?.category).toBe('TSBD');
+    expect(tsbd?.pinned).toBe(true);
+    expect(tsbd?.title).toContain('bảo lãnh');
+    expect(tsbd?.note).toContain('mã chủ tài sản');
+    expect(tsbd?.note).toContain('bên thứ 3');
+    expect(tsbd?.note).toContain('Người vay');
+    expect(tsbd?.note).toContain('Đánh giá');
+
+    const legacyScreens = [
+      ...defaults.filter((s) => s.id !== BANK_SCREEN_TSBD_BAO_LANH_ID),
+      {
+        id: 'screen_custom',
+        code: 'CUSTOM01',
+        title: 'Màn hình tự thêm',
+        category: 'Khác',
+        note: 'Ghi chú riêng',
+        pinned: false,
+        createdAt: '2026-12-20T00:00:00.000Z',
+        updatedAt: '2026-12-20T00:00:00.000Z',
+      },
+    ];
+
+    const res1 = migrateBankScreens(legacyScreens, '2026-12-24');
+    expect(res1.changed).toBe(true);
+    expect(res1.screens).toHaveLength(4);
+    expect(res1.screens.find((s) => s.id === 'screen_custom')?.title).toBe('Màn hình tự thêm');
+    expect(res1.screens.find((s) => s.id === BANK_SCREEN_TSBD_BAO_LANH_ID)).toBeDefined();
+
+    const res2 = migrateBankScreens(res1.screens, '2026-12-24');
+    expect(res2.changed).toBe(false);
+    expect(res2.screens).toHaveLength(4);
   });
 });

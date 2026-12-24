@@ -519,6 +519,27 @@ export function createCaseFromQuickNote(note: QuickNote): LoanCase {
   };
 }
 
+export const BANK_SCREEN_TSBD_BAO_LANH_ID = 'screen_TSBD_BAO_LANH';
+
+export function createTsbdBaoLanhBankScreen(todayISO = '2026-12-24'): BankScreenItem {
+  const ts = `${todayISO}T00:00:00.000Z`;
+  return {
+    id: BANK_SCREEN_TSBD_BAO_LANH_ID,
+    code: 'TSBD',
+    title: 'Cách nhập tài sản bảo lãnh (bên thứ 3)',
+    category: 'TSBD',
+    note: [
+      '1. Nhập tài sản theo mã chủ tài sản, nhớ chọn phần tài sản bên thứ 3.',
+      '2. Nhập xong thì search lên, chọn phần "Người vay" → nhập mã người vay → Chấp nhận.',
+      '3. Xong search lại theo mã chủ tài sản: không hiện lên là được.',
+      '4. Search lại theo mã người vay rồi vào Đánh giá.',
+    ].join('\n'),
+    pinned: true,
+    createdAt: ts,
+    updatedAt: ts,
+  };
+}
+
 export function createDefaultBankScreens(todayISO = '2026-12-24'): BankScreenItem[] {
   const ts = `${todayISO}T00:00:00.000Z`;
   return [
@@ -542,5 +563,22 @@ export function createDefaultBankScreens(todayISO = '2026-12-24'): BankScreenIte
       createdAt: ts,
       updatedAt: ts,
     },
+    createTsbdBaoLanhBankScreen(todayISO),
   ];
+}
+
+export function migrateBankScreens(
+  existing: BankScreenItem[] | undefined,
+  todayISO = '2026-12-24'
+): { screens: BankScreenItem[]; changed: boolean } {
+  if (!existing || existing.length === 0) {
+    return { screens: createDefaultBankScreens(todayISO), changed: true };
+  }
+  if (existing.some((s) => s.id === BANK_SCREEN_TSBD_BAO_LANH_ID)) {
+    return { screens: existing, changed: false };
+  }
+  return {
+    screens: [...existing, createTsbdBaoLanhBankScreen(todayISO)],
+    changed: true,
+  };
 }

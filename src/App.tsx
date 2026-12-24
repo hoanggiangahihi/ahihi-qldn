@@ -11,12 +11,14 @@ import {
   type SyncMeta,
 } from './types/loan';
 import {
+  hasMigratedGasBankScreensV2,
   hasMigratedGasPromosV4,
   loadAllLocalState,
   loadLoanNotesLocal,
   loadPostLoanLocal,
   loadSavedPlansLocal,
   loadWorkspaceLocal,
+  markMigratedGasBankScreensV2,
   markMigratedGasPromosV4,
   saveCollateralsLocal,
   saveLoanNotesLocal,
@@ -58,6 +60,7 @@ import {
   createDefaultBankScreens,
   createDefaultPromoPackages,
   hasLegacySamplePromos,
+  migrateBankScreens,
   migratePromoPackages,
   needsPromoV4Migration,
 } from './utils/workflowEngine';
@@ -363,13 +366,18 @@ export function App() {
         const remotePromos = res.workspace?.promoPackages;
         const syncedPromos =
           remotePromos && remotePromos.length > 0 ? remotePromos : promoPackages;
+        const remoteBankScreens = res.workspace?.bankScreens;
+        const syncedBankScreens =
+          remoteBankScreens && remoteBankScreens.length > 0
+            ? migrateBankScreens(remoteBankScreens, todayISO).screens
+            : bankScreens;
         const nextWs: WorkspaceData = {
           promoPackages: syncedPromos,
           quickNotes: [],
           loanCases: [],
           depositRates: res.workspace?.depositRates || depositRates,
           ftpConfig: res.workspace?.ftpConfig || ftpConfig,
-          bankScreens: res.workspace?.bankScreens || bankScreens,
+          bankScreens: syncedBankScreens,
           customDocTypes: [],
         };
         const meta: SyncMeta = res.syncMeta || {
@@ -449,6 +457,20 @@ export function App() {
         }
       }
 
+      const remoteBankScreens = res.workspace?.bankScreens;
+      let syncedBankScreens =
+        remoteBankScreens && remoteBankScreens.length > 0 ? remoteBankScreens : bankScreens;
+      let migratedRemoteBankScreens = false;
+      if (remoteBankScreens && remoteBankScreens.length > 0) {
+        const gasBankScreensV2Done = await hasMigratedGasBankScreensV2();
+        if (!gasBankScreensV2Done) {
+          const migrated = migrateBankScreens(remoteBankScreens, todayISO);
+          syncedBankScreens = migrated.screens;
+          migratedRemoteBankScreens = migrated.changed;
+          await markMigratedGasBankScreensV2();
+        }
+      }
+
       const nextWs: WorkspaceData = {
         promoPackages: syncedPromos,
         quickNotes:
@@ -461,7 +483,7 @@ export function App() {
             : loanCases,
         depositRates: res.workspace?.depositRates || depositRates,
         ftpConfig: res.workspace?.ftpConfig || ftpConfig,
-        bankScreens: res.workspace?.bankScreens || bankScreens,
+        bankScreens: syncedBankScreens,
         customDocTypes: res.workspace?.customDocTypes || customDocTypes,
       };
       const nextNotes = mergeLoanNotes(loanNotes, res.loanNotes || []);
@@ -497,7 +519,7 @@ export function App() {
         saveLoanNotesLocal(nextNotes),
       ]);
 
-      if (migratedRemotePromos) {
+      if (migratedRemotePromos || migratedRemoteBankScreens) {
         saveWorkspaceToGas(activeSettings.gasUrl, activeSettings.gasApiKey, nextWs).catch(() => {});
       }
 

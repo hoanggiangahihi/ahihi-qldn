@@ -19,6 +19,7 @@ import { createDefaultDepositRateConfig, createDefaultFtpConfig } from './ratesE
 import {
   createDefaultBankScreens,
   createDefaultPromoPackages,
+  migrateBankScreens,
   migratePromoPackages,
 } from './workflowEngine';
 
@@ -35,6 +36,8 @@ const KEYS = {
   LOAN_NOTES: 'ahihi_loan_notes_v1',
   PROMO_SEED_VERSION: 'ahihi_promo_seed_v4',
   PROMO_GAS_SEED_VERSION: 'ahihi_promo_gas_seed_v4',
+  BANK_SCREENS_SEED_VERSION: 'ahihi_bank_screens_seed_v2',
+  BANK_SCREENS_GAS_SEED_VERSION: 'ahihi_bank_screens_gas_seed_v2',
 };
 
 export async function loadAllLocalState(): Promise<{
@@ -114,46 +117,46 @@ export async function savePostLoanStateLocal(state: PostLoanState): Promise<void
 }
 
 export async function loadWorkspaceLocal(todayISO: string): Promise<WorkspaceData> {
-  const [stored, migratedV2] = await Promise.all([
+  const [stored, migratedV2, migratedBankScreensV2] = await Promise.all([
     get<Partial<WorkspaceData>>(KEYS.WORKSPACE),
     get<boolean>(KEYS.PROMO_SEED_VERSION),
+    get<boolean>(KEYS.BANK_SCREENS_SEED_VERSION),
   ]);
 
   const quickNotes = stored?.quickNotes || [];
   const loanCases = stored?.loanCases || [];
   const depositRates = stored?.depositRates || createDefaultDepositRateConfig();
   const ftpConfig = stored?.ftpConfig || createDefaultFtpConfig();
-  const bankScreens = stored?.bankScreens ?? createDefaultBankScreens(todayISO);
   const customDocTypes = stored?.customDocTypes || [];
 
+  let bankScreens: WorkspaceData['bankScreens'];
+  let bankScreensChanged = false;
+  if (!stored?.bankScreens) {
+    bankScreens = createDefaultBankScreens(todayISO);
+    bankScreensChanged = Boolean(stored);
+  } else if (!migratedBankScreensV2) {
+    const migrated = migrateBankScreens(stored.bankScreens, todayISO);
+    bankScreens = migrated.screens;
+    bankScreensChanged = migrated.changed;
+  } else {
+    bankScreens = stored.bankScreens;
+  }
+
+  let promoPackages: WorkspaceData['promoPackages'];
+  let promoChanged = false;
   if (!stored?.promoPackages || stored.promoPackages.length === 0) {
-    const promoPackages = createDefaultPromoPackages(todayISO);
-    if (!migratedV2) {
-      await set(KEYS.PROMO_SEED_VERSION, true);
-    }
-    return { promoPackages, quickNotes, loanCases, depositRates, ftpConfig, bankScreens, customDocTypes };
+    promoPackages = createDefaultPromoPackages(todayISO);
+    promoChanged = Boolean(stored);
+  } else if (!migratedV2) {
+    const migrated = migratePromoPackages(stored.promoPackages);
+    promoPackages = migrated.packages;
+    promoChanged = migrated.changed;
+  } else {
+    promoPackages = stored.promoPackages;
   }
 
-  if (!migratedV2) {
-    const { packages, changed } = migratePromoPackages(stored.promoPackages);
-    const nextWs: WorkspaceData = {
-      promoPackages: packages,
-      quickNotes,
-      loanCases,
-      depositRates,
-      ftpConfig,
-      bankScreens,
-      customDocTypes,
-    };
-    if (changed) {
-      await saveWorkspaceLocal(nextWs);
-    }
-    await set(KEYS.PROMO_SEED_VERSION, true);
-    return nextWs;
-  }
-
-  return {
-    promoPackages: stored.promoPackages,
+  const nextWs: WorkspaceData = {
+    promoPackages,
     quickNotes,
     loanCases,
     depositRates,
@@ -161,6 +164,18 @@ export async function loadWorkspaceLocal(todayISO: string): Promise<WorkspaceDat
     bankScreens,
     customDocTypes,
   };
+
+  if (promoChanged || bankScreensChanged) {
+    await saveWorkspaceLocal(nextWs);
+  }
+  if (!migratedV2) {
+    await set(KEYS.PROMO_SEED_VERSION, true);
+  }
+  if (!migratedBankScreensV2) {
+    await set(KEYS.BANK_SCREENS_SEED_VERSION, true);
+  }
+
+  return nextWs;
 }
 
 export async function hasMigratedGasPromosV4(): Promise<boolean> {
@@ -169,6 +184,14 @@ export async function hasMigratedGasPromosV4(): Promise<boolean> {
 
 export async function markMigratedGasPromosV4(): Promise<void> {
   await set(KEYS.PROMO_GAS_SEED_VERSION, true);
+}
+
+export async function hasMigratedGasBankScreensV2(): Promise<boolean> {
+  return Boolean(await get<boolean>(KEYS.BANK_SCREENS_GAS_SEED_VERSION));
+}
+
+export async function markMigratedGasBankScreensV2(): Promise<void> {
+  await set(KEYS.BANK_SCREENS_GAS_SEED_VERSION, true);
 }
 
 export async function saveWorkspaceLocal(data: WorkspaceData): Promise<void> {

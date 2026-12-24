@@ -91,9 +91,9 @@ describe('Ghi chú & giấy tờ đôn đốc (loanNotesEngine)', () => {
     expect(filterLoanNotesByOfficer(list, 'ALL', settings, 'HN2ABC').map((n) => n.id)).toEqual(['o']);
   });
 
-  it('Màn hình mặc định có DPCB20 và DPTP06', () => {
+  it('Màn hình mặc định có DPCB20, DPTP06 và TSBD', () => {
     const codes = createDefaultBankScreens('2026-12-24').map((s) => s.code);
-    expect(codes).toEqual(['DPCB20', 'DPTP06']);
+    expect(codes).toEqual(['DPCB20', 'DPTP06', 'TSBD']);
   });
 
   it('Excel: Sheet 4 chỉ xuất khi không phải Chỉ xem', async () => {
