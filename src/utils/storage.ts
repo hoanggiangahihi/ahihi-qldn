@@ -3,6 +3,7 @@ import {
   DEFAULT_SETTINGS,
   type AppSettings,
   type LnmaRecord,
+  type LoanNote,
   type LoanRecord,
   type ReminderStatus,
   type SyncMeta,
@@ -15,7 +16,11 @@ import {
 } from '../types/postLoan';
 import type { WorkspaceData } from '../types/workflow';
 import { createDefaultDepositRateConfig, createDefaultFtpConfig } from './ratesEngine';
-import { createDefaultPromoPackages, migratePromoPackages } from './workflowEngine';
+import {
+  createDefaultBankScreens,
+  createDefaultPromoPackages,
+  migratePromoPackages,
+} from './workflowEngine';
 
 const KEYS = {
   LOANS: 'ahihi_loans_v1',
@@ -27,6 +32,7 @@ const KEYS = {
   COLLATERALS: 'ahihi_collaterals_v1',
   POST_LOAN: 'ahihi_post_loan_v1',
   WORKSPACE: 'ahihi_workspace_v1',
+  LOAN_NOTES: 'ahihi_loan_notes_v1',
   PROMO_SEED_VERSION: 'ahihi_promo_seed_v3',
   PROMO_GAS_SEED_VERSION: 'ahihi_promo_gas_seed_v3',
 };
@@ -117,13 +123,15 @@ export async function loadWorkspaceLocal(todayISO: string): Promise<WorkspaceDat
   const loanCases = stored?.loanCases || [];
   const depositRates = stored?.depositRates || createDefaultDepositRateConfig();
   const ftpConfig = stored?.ftpConfig || createDefaultFtpConfig();
+  const bankScreens = stored?.bankScreens ?? createDefaultBankScreens(todayISO);
+  const customDocTypes = stored?.customDocTypes || [];
 
   if (!stored?.promoPackages || stored.promoPackages.length === 0) {
     const promoPackages = createDefaultPromoPackages(todayISO);
     if (!migratedV2) {
       await set(KEYS.PROMO_SEED_VERSION, true);
     }
-    return { promoPackages, quickNotes, loanCases, depositRates, ftpConfig };
+    return { promoPackages, quickNotes, loanCases, depositRates, ftpConfig, bankScreens, customDocTypes };
   }
 
   if (!migratedV2) {
@@ -134,6 +142,8 @@ export async function loadWorkspaceLocal(todayISO: string): Promise<WorkspaceDat
       loanCases,
       depositRates,
       ftpConfig,
+      bankScreens,
+      customDocTypes,
     };
     if (changed) {
       await saveWorkspaceLocal(nextWs);
@@ -148,6 +158,8 @@ export async function loadWorkspaceLocal(todayISO: string): Promise<WorkspaceDat
     loanCases,
     depositRates,
     ftpConfig,
+    bankScreens,
+    customDocTypes,
   };
 }
 
@@ -161,4 +173,12 @@ export async function markMigratedGasPromosV3(): Promise<void> {
 
 export async function saveWorkspaceLocal(data: WorkspaceData): Promise<void> {
   await set(KEYS.WORKSPACE, data);
+}
+
+export async function loadLoanNotesLocal(): Promise<LoanNote[]> {
+  return (await get<LoanNote[]>(KEYS.LOAN_NOTES)) || [];
+}
+
+export async function saveLoanNotesLocal(notes: LoanNote[]): Promise<void> {
+  await set(KEYS.LOAN_NOTES, notes);
 }

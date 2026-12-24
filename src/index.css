@@ -286,6 +286,13 @@
   --tile-glow: rgba(16, 185, 129, 0.44);
 }
 
+.glass-tile-teal {
+  --tile-bg-start: rgba(20, 184, 166, 0.80);
+  --tile-bg-end: rgba(14, 116, 144, 0.88);
+  --tile-ledge: rgba(15, 82, 99, 0.72);
+  --tile-glow: rgba(20, 184, 166, 0.46);
+}
+
 .glass-tile-violet {
   --tile-bg-start: rgba(168, 85, 247, 0.80);
   --tile-bg-end: rgba(126, 34, 206, 0.88);

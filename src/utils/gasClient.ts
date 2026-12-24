@@ -1,4 +1,11 @@
-import type { AccessRole, LnmaRecord, LoanRecord, ReminderStatus, SyncMeta } from '../types/loan';
+import type {
+  AccessRole,
+  LnmaRecord,
+  LoanNote,
+  LoanRecord,
+  ReminderStatus,
+  SyncMeta,
+} from '../types/loan';
 import type { CollateralRecord, PostLoanState } from '../types/postLoan';
 import type { WorkspaceData } from '../types/workflow';
 
@@ -11,6 +18,7 @@ export interface GasSyncResponse {
   collaterals?: CollateralRecord[];
   reminders?: Record<string, ReminderStatus>;
   postLoanState?: PostLoanState;
+  loanNotes?: LoanNote[];
   workspace?: Partial<WorkspaceData>;
   syncMeta?: SyncMeta;
 }
@@ -84,4 +92,12 @@ export async function saveWorkspaceToGas(
   workspace: WorkspaceData
 ): Promise<{ ok: boolean }> {
   return postToGas(gasUrl, apiKey, 'saveWorkspace', workspace);
+}
+
+export async function saveLoanNoteToGas(
+  gasUrl: string,
+  apiKey: string,
+  note: LoanNote
+): Promise<{ ok: boolean }> {
+  return postToGas(gasUrl, apiKey, 'saveLoanNote', note);
 }

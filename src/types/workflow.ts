@@ -86,10 +86,23 @@ export interface LoanCase {
   updatedAt: string;
 }
 
+export interface BankScreenItem {
+  id: string;
+  code: string;
+  title: string;
+  category: string;
+  note: string;
+  pinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface WorkspaceData {
   promoPackages: PromoPackage[];
   quickNotes: QuickNote[];
   loanCases: LoanCase[];
   depositRates?: DepositRateConfig;
   ftpConfig?: FtpConfig;
+  bankScreens?: BankScreenItem[];
+  customDocTypes?: string[];
 }

@@ -4,6 +4,7 @@ import {
   type AccessRole,
   type AppSettings,
   type LnmaRecord,
+  type LoanNote,
   type LoanRecord,
   type ReminderStatus,
   type ScopeMode,
@@ -12,11 +13,13 @@ import {
 import {
   hasMigratedGasPromosV3,
   loadAllLocalState,
+  loadLoanNotesLocal,
   loadPostLoanLocal,
   loadSavedPlansLocal,
   loadWorkspaceLocal,
   markMigratedGasPromosV3,
   saveCollateralsLocal,
+  saveLoanNotesLocal,
   saveLoansLocal,
   savePostLoanStateLocal,
   saveRemindersLocal,
@@ -34,7 +37,13 @@ import {
   type PostLoanState,
 } from './types/postLoan';
 import type { DepositRateConfig, FtpConfig } from './types/rates';
-import type { LoanCase, PromoPackage, QuickNote, WorkspaceData } from './types/workflow';
+import type {
+  BankScreenItem,
+  LoanCase,
+  PromoPackage,
+  QuickNote,
+  WorkspaceData,
+} from './types/workflow';
 import { createDefaultDepositRateConfig, createDefaultFtpConfig } from './utils/ratesEngine';
 import { calculateFinancialPlan } from './utils/loanCalculator';
 import {
@@ -46,6 +55,7 @@ import {
 import {
   createCaseFromPlan,
   createCaseFromQuickNote,
+  createDefaultBankScreens,
   createDefaultPromoPackages,
   hasLegacySamplePromos,
   HNI_REFINANCE_TCTD_PROMO_ID,
@@ -63,6 +73,8 @@ import { PostLoanView } from './components/PostLoanView';
 import { PromoPackagesView } from './components/PromoPackagesView';
 import { CustomerNotesView } from './components/CustomerNotesView';
 import { LoanPipelineView } from './components/LoanPipelineView';
+import { BankScreensView } from './components/BankScreensView';
+import { filterLoanNotesByOfficer, mergeLoanNotes } from './utils/loanNotesEngine';
 import { mergeLoansWithLnma, parseXlsBuffer } from './utils/xlsParser';
 import {
   computeKpi,
@@ -74,6 +86,7 @@ import {
 } from './utils/loanEngine';
 import { getDeviceTodayISO } from './utils/vn';
 import {
+  saveLoanNoteToGas,
   savePostLoanToGas,
   saveReminderToGas,
   saveWorkspaceToGas,
@@ -86,7 +99,7 @@ import { AiAssistantDrawer } from './components/AiAssistantDrawer';
 import { SettingsModal } from './components/SettingsModal';
 import { LiquidGlassDock } from './components/LiquidGlassDock';
 
-const VIEWER_ALLOWED_ROUTES: ActiveRoute[] = ['HOME', 'BTN1', 'BTN4', 'BTN6'];
+const VIEWER_ALLOWED_ROUTES: ActiveRoute[] = ['HOME', 'BTN1', 'BTN4', 'BTN6', 'BTN7'];
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -124,6 +137,11 @@ export function App() {
   );
   const [ftpConfig, setFtpConfig] = useState<FtpConfig>(() => createDefaultFtpConfig());
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
+  const [loanNotes, setLoanNotes] = useState<LoanNote[]>([]);
+  const [bankScreens, setBankScreens] = useState<BankScreenItem[]>(() =>
+    createDefaultBankScreens(todayISO)
+  );
+  const [customDocTypes, setCustomDocTypes] = useState<string[]>([]);
 
   useEffect(() => {
     Promise.all([
@@ -131,7 +149,8 @@ export function App() {
       loadSavedPlansLocal(),
       loadPostLoanLocal(),
       loadWorkspaceLocal(todayISO),
-    ]).then(([state, plans, postLoan, ws]) => {
+      loadLoanNotesLocal(),
+    ]).then(([state, plans, postLoan, ws, notesLocal]) => {
       setLoans(state.loans);
       setLnmaRecords(state.lnmaRecords);
       setReminders(state.reminders);
@@ -145,6 +164,9 @@ export function App() {
       setLoanCases(ws.loanCases);
       if (ws.depositRates) setDepositRates(ws.depositRates);
       if (ws.ftpConfig) setFtpConfig(ws.ftpConfig);
+      if (ws.bankScreens) setBankScreens(ws.bankScreens);
+      setCustomDocTypes(ws.customDocTypes || []);
+      setLoanNotes(state.settings.accessRole === 'VIEWER' ? [] : notesLocal);
       if (state.settings.accessRole === 'VIEWER') {
         setScope('ALL');
       }
@@ -216,6 +238,14 @@ export function App() {
     setRoute(nextRoute);
   };
 
+  const scopedNotes = useMemo(
+    () =>
+      isViewer
+        ? []
+        : filterLoanNotesByOfficer(loanNotes, effectiveScope, settings, effectiveOfficer),
+    [isViewer, loanNotes, effectiveScope, settings, effectiveOfficer]
+  );
+
   const table1Rows = useMemo(
     () => computeTable1(scoped.loans, todayISO),
     [scoped.loans, todayISO]
@@ -254,9 +284,10 @@ export function App() {
 
   const persistWorkspace = async (nextWs: WorkspaceData) => {
     if (isViewer) return;
-    await saveWorkspaceLocal(nextWs);
+    const full: WorkspaceData = { bankScreens, customDocTypes, ...nextWs };
+    await saveWorkspaceLocal(full);
     if (settings.gasUrl) {
-      saveWorkspaceToGas(settings.gasUrl, settings.gasApiKey, nextWs).catch(() => {});
+      saveWorkspaceToGas(settings.gasUrl, settings.gasApiKey, full).catch(() => {});
     }
   };
 
@@ -338,6 +369,8 @@ export function App() {
           loanCases: [],
           depositRates: res.workspace?.depositRates || depositRates,
           ftpConfig: res.workspace?.ftpConfig || ftpConfig,
+          bankScreens: res.workspace?.bankScreens || bankScreens,
+          customDocTypes: [],
         };
         const meta: SyncMeta = res.syncMeta || {
           lastSyncedAt: new Date().toISOString(),
@@ -360,6 +393,9 @@ export function App() {
         setPromoPackages(nextWs.promoPackages);
         setQuickNotes([]);
         setLoanCases([]);
+        setLoanNotes([]);
+        setBankScreens(nextWs.bankScreens || bankScreens);
+        setCustomDocTypes([]);
         if (nextWs.depositRates) setDepositRates(nextWs.depositRates);
         if (nextWs.ftpConfig) setFtpConfig(nextWs.ftpConfig);
         setSyncMeta(meta);
@@ -370,6 +406,7 @@ export function App() {
           saveRemindersLocal({}),
           savePostLoanStateLocal(DEFAULT_POST_LOAN_STATE),
           saveWorkspaceLocal(nextWs),
+          saveLoanNotesLocal([]),
         ]);
 
         return (
@@ -425,7 +462,10 @@ export function App() {
             : loanCases,
         depositRates: res.workspace?.depositRates || depositRates,
         ftpConfig: res.workspace?.ftpConfig || ftpConfig,
+        bankScreens: res.workspace?.bankScreens || bankScreens,
+        customDocTypes: res.workspace?.customDocTypes || customDocTypes,
       };
+      const nextNotes = mergeLoanNotes(loanNotes, res.loanNotes || []);
 
       const meta: SyncMeta = res.syncMeta || {
         lastSyncedAt: new Date().toISOString(),
@@ -442,6 +482,9 @@ export function App() {
       setPromoPackages(nextWs.promoPackages);
       setQuickNotes(nextWs.quickNotes);
       setLoanCases(nextWs.loanCases);
+      setLoanNotes(nextNotes);
+      setBankScreens(nextWs.bankScreens || bankScreens);
+      setCustomDocTypes(nextWs.customDocTypes || []);
       if (nextWs.depositRates) setDepositRates(nextWs.depositRates);
       if (nextWs.ftpConfig) setFtpConfig(nextWs.ftpConfig);
       setSyncMeta(meta);
@@ -452,6 +495,7 @@ export function App() {
         saveRemindersLocal(nextReminders),
         savePostLoanStateLocal(nextPostLoan),
         saveWorkspaceLocal(nextWs),
+        saveLoanNotesLocal(nextNotes),
       ]);
 
       if (migratedRemotePromos) {
@@ -475,6 +519,45 @@ export function App() {
     if (settings.gasUrl) {
       saveReminderToGas(settings.gasUrl, settings.gasApiKey, rem).catch(() => {});
     }
+  };
+
+  const handleSaveLoanNote = async (note: LoanNote) => {
+    if (isViewer) return;
+    const next = mergeLoanNotes(loanNotes, [note]);
+    setLoanNotes(next);
+    await saveLoanNotesLocal(next);
+    if (settings.gasUrl) {
+      saveLoanNoteToGas(settings.gasUrl, settings.gasApiKey, note).catch(() => {});
+    }
+  };
+
+  const handleAddCustomDocType = async (label: string) => {
+    const clean = label.trim();
+    if (!clean || customDocTypes.includes(clean)) return;
+    const next = [...customDocTypes, clean];
+    setCustomDocTypes(next);
+    await persistWorkspace({
+      promoPackages,
+      quickNotes,
+      loanCases,
+      depositRates,
+      ftpConfig,
+      bankScreens,
+      customDocTypes: next,
+    });
+  };
+
+  const handleSaveBankScreens = async (next: BankScreenItem[]) => {
+    setBankScreens(next);
+    await persistWorkspace({
+      promoPackages,
+      quickNotes,
+      loanCases,
+      depositRates,
+      ftpConfig,
+      bankScreens: next,
+      customDocTypes,
+    });
   };
 
   const handleSaveSettings = async (next: AppSettings) => {
@@ -607,6 +690,7 @@ export function App() {
     BTN4: '4. Quản lý toàn bộ khoản vay',
     BTN5: '5. Theo dõi công việc sau cho vay',
     BTN6: '6. Thư viện gói vay ưu đãi & Lãi suất',
+    BTN7: '7. Các màn hình ít dùng',
   };
 
   const activeCasesCount = loanCases.filter((c) => c.status === 'ACTIVE').length;
@@ -645,6 +729,7 @@ export function App() {
           notesCount={quickNotes.length}
           activeCasesCount={activeCasesCount}
           promoCount={promoPackages.length}
+          bankScreensCount={bankScreens.length}
         />
       )}
 
@@ -749,6 +834,11 @@ export function App() {
           hasGasConfigured={Boolean(settings.gasUrl)}
           syncing={syncing}
           todayISO={todayISO}
+          allScopedLoans={scoped.loans}
+          loanNotes={scopedNotes}
+          customDocTypes={customDocTypes}
+          onSaveLoanNote={handleSaveLoanNote}
+          onAddCustomDocType={handleAddCustomDocType}
         />
       )}
 
@@ -802,6 +892,15 @@ export function App() {
           todayISO={todayISO}
           onBack={() => setRoute('HOME')}
           onOpenAi={() => setAiOpen(true)}
+        />
+      )}
+
+      {route === 'BTN7' && (
+        <BankScreensView
+          readOnly={isViewer}
+          screens={bankScreens}
+          onSaveScreens={handleSaveBankScreens}
+          onBack={() => setRoute('HOME')}
         />
       )}
 

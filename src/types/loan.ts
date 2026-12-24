@@ -206,3 +206,36 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pinCode: '',
   autoLockMinutes: 5,
 };
+
+export type LoanNoteCategory = 'DON_DOC' | 'KHOI_KIEN' | 'CHUNG';
+export type LoanNoteTargetLevel = 'LDS' | 'LAV' | 'CIF';
+
+export interface LoanNoteTemplate {
+  id: string;
+  category: LoanNoteCategory;
+  label: string;
+  numberKind?: 'SO' | 'LAN';
+  hasDate?: boolean;
+}
+
+export interface LoanNote {
+  id: string;
+  targetLevel: LoanNoteTargetLevel;
+  cif: string;
+  customerName: string;
+  lavNo?: string;
+  ldsNo?: string;
+  officerCode?: string;
+  officerName?: string;
+  category: LoanNoteCategory;
+  docType: string;
+  docNumber?: string;
+  docDate: string;
+  title: string;
+  content: string;
+  nextActionDate?: string;
+  done: boolean;
+  deleted?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}

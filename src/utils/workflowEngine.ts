@@ -8,6 +8,7 @@ import type {
 } from '../types/workflow';
 import { addDaysISO } from './postLoanEngine';
 import { formatDateVN, formatVND } from './vn';
+import type { BankScreenItem } from '../types/workflow';
 
 export const PROMO_GROUP_LABELS: Record<PromoGroup, string> = {
   TRUNG_DAI_HAN_SXKD_DS: 'Trung dài hạn SXKD & Đời sống',
@@ -412,4 +413,30 @@ export function createCaseFromQuickNote(note: QuickNote): LoanCase {
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
+}
+
+export function createDefaultBankScreens(todayISO = '2026-12-24'): BankScreenItem[] {
+  const ts = `${todayISO}T00:00:00.000Z`;
+  return [
+    {
+      id: 'screen_DPCB20',
+      code: 'DPCB20',
+      title: 'Tất toán thấu chi',
+      category: 'Thấu chi',
+      note: '',
+      pinned: true,
+      createdAt: ts,
+      updatedAt: ts,
+    },
+    {
+      id: 'screen_DPTP06',
+      code: 'DPTP06',
+      title: 'In lại chứng từ tất toán thấu chi',
+      category: 'Chứng từ / In ấn',
+      note: '',
+      pinned: true,
+      createdAt: ts,
+      updatedAt: ts,
+    },
+  ];
 }

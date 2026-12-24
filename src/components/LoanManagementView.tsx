@@ -16,8 +16,13 @@ import {
   RefreshCw,
   AlertTriangle,
   Users,
+  NotebookPen,
+  Plus,
+  Circle,
 } from 'lucide-react';
 import type {
+  LoanNote,
+  LoanRecord,
   LavStatus,
   LoanTermKey,
   OfficerSummary,
@@ -42,6 +47,13 @@ import {
   removeDiacritics,
 } from '../utils/vn';
 import { exportLoanReportExcel } from '../utils/excelExport';
+import { LoanNoteModal, type LoanNoteTarget } from './LoanNoteModal';
+import {
+  LOAN_NOTE_CATEGORY_LABELS,
+  getActiveLoanNotes,
+  getUpcomingLoanNoteReminders,
+  isNoteSettled,
+} from '../utils/loanNotesEngine';
 
 interface LoanManagementViewProps {
   readOnly?: boolean;
@@ -67,7 +79,15 @@ interface LoanManagementViewProps {
   hasGasConfigured: boolean;
   syncing: boolean;
   todayISO: string;
+  allScopedLoans: LoanRecord[];
+  loanNotes: LoanNote[];
+  customDocTypes: string[];
+  onSaveLoanNote: (note: LoanNote) => Promise<void>;
+  onAddCustomDocType: (label: string) => Promise<void>;
 }
+
+type MainTab = 'NEED' | 'ALL' | 'NOTES';
+type NotesFilter = 'ALL' | 'DON_DOC' | 'KHOI_KIEN' | 'CHUNG' | 'UPCOMING' | 'OPEN' | 'SETTLED';
 
 type Table1Filter = 'ALL' | 'OVERDUE' | 'THIS_MONTH' | 'CA_NHAN' | 'TO_CHUC' | 'BAD_DEBT' | 'UNREMINDED';
 type Table2Filter = 'ALL' | LavStatus;
@@ -96,6 +116,11 @@ export function LoanManagementView({
   hasGasConfigured,
   syncing,
   todayISO,
+  allScopedLoans,
+  loanNotes,
+  customDocTypes,
+  onSaveLoanNote,
+  onAddCustomDocType,
 }: LoanManagementViewProps) {
   const [searchText, setSearchText] = useState('');
   const [t1Filter, setT1Filter] = useState<Table1Filter>('ALL');
@@ -111,13 +136,101 @@ export function LoanManagementView({
   const [exporting, setExporting] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  const [mainTab, setMainTab] = useState<MainTab>('NEED');
+  const [notesFilter, setNotesFilter] = useState<NotesFilter>('ALL');
+  const [noteModalOpen, setNoteModalOpen] = useState(false);
+  const [noteTarget, setNoteTarget] = useState<LoanNoteTarget | null>(null);
+  const [expandedCif, setExpandedCif] = useState<string | null>(null);
+
+  const qNorm = useMemo(() => removeDiacritics(searchText), [searchText]);
+
+  const activeNotes = useMemo(() => getActiveLoanNotes(loanNotes), [loanNotes]);
+
+  const notesByLds = useMemo(() => {
+    const map = new Map<string, LoanNote[]>();
+    for (const n of activeNotes) {
+      if (n.targetLevel === 'LDS' && n.ldsNo) {
+        const arr = map.get(n.ldsNo) || [];
+        arr.push(n);
+        map.set(n.ldsNo, arr);
+      }
+    }
+    return map;
+  }, [activeNotes]);
+
+  const notesCountByCif = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const n of activeNotes) map.set(n.cif, (map.get(n.cif) || 0) + 1);
+    return map;
+  }, [activeNotes]);
+
+  const openNotes = (target: LoanNoteTarget | null) => {
+    setNoteTarget(target);
+    setNoteModalOpen(true);
+  };
+
+  const upcomingCount = useMemo(
+    () => getUpcomingLoanNoteReminders(activeNotes, todayISO).length,
+    [activeNotes, todayISO]
+  );
+
+  const renderLdsNoteSummary = (ldsNo: string) => {
+    if (readOnly) return null;
+    const list = notesByLds.get(ldsNo);
+    if (!list || list.length === 0) return null;
+    return (
+      <div className="text-xs bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 text-amber-900 mt-1">
+        <b>📝 {list.length} ghi chú</b> — mới nhất: {list[0].title}
+      </div>
+    );
+  };
+
+  const customerGroups = useMemo(() => {
+    const map = new Map<string, { cif: string; name: string; loans: LoanRecord[] }>();
+    for (const l of allScopedLoans) {
+      const key = l.cif || l.customerName;
+      let g = map.get(key);
+      if (!g) {
+        g = { cif: l.cif, name: l.customerName, loans: [] };
+        map.set(key, g);
+      }
+      g.loans.push(l);
+    }
+    const q = qNorm;
+    return Array.from(map.values())
+      .filter((g) => {
+        if (!q) return true;
+        const hay = removeDiacritics(
+          `${g.name} ${g.cif} ${g.loans.map((x) => `${x.ldsNo} ${x.lavNo}`).join(' ')}`
+        );
+        return hay.includes(q);
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  }, [allScopedLoans, qNorm]);
+
+  const filteredNotesList = useMemo(() => {
+    const upcomingIds = new Set(
+      getUpcomingLoanNoteReminders(activeNotes, todayISO).map((n) => n.id)
+    );
+    return activeNotes.filter((n) => {
+      if (notesFilter === 'DON_DOC' || notesFilter === 'KHOI_KIEN' || notesFilter === 'CHUNG') {
+        if (n.category !== notesFilter) return false;
+      }
+      if (notesFilter === 'UPCOMING' && !upcomingIds.has(n.id)) return false;
+      if (notesFilter === 'OPEN' && n.done) return false;
+      if (notesFilter === 'SETTLED' && !isNoteSettled(n, allScopedLoans)) return false;
+      if (!qNorm) return true;
+      return removeDiacritics(
+        `${n.customerName} ${n.cif} ${n.title} ${n.content} ${n.ldsNo || ''} ${n.lavNo || ''}`
+      ).includes(qNorm);
+    });
+  }, [activeNotes, notesFilter, qNorm, allScopedLoans, todayISO]);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(''), 3000);
   };
 
-  const qNorm = useMemo(() => removeDiacritics(searchText), [searchText]);
 
   const filteredT1 = useMemo(() => {
     return table1Rows.filter((r) => {
@@ -170,6 +283,8 @@ export function LoanManagementView({
         scopeLabel,
         todayISO,
         breakdown,
+        loanNotes: readOnly ? [] : activeNotes,
+        isViewer: readOnly,
       });
       showToast(`Đã xuất file: ${fn}`);
     } catch (err) {
@@ -1029,6 +1144,33 @@ export function LoanManagementView({
           )}
         </section>
 
+        {/* Thanh chuyển 3 mục nhỏ */}
+        <section className="grid grid-cols-3 gap-2">
+          {(
+            [
+              ['NEED', 'Cần xử lý'],
+              ['ALL', 'Tất cả khoản vay'],
+              ...(readOnly ? [] : ([['NOTES', `Sổ ghi chú (${activeNotes.length})`]] as Array<[MainTab, string]>)),
+            ] as Array<[MainTab, string]>
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setMainTab(key)}
+              className={`py-2 px-2 text-xs md:text-sm font-bold ${
+                mainTab === key ? 'glass-tab-active' : 'glass-tab'
+              }`}
+            >
+              {label}
+              {key === 'NOTES' && upcomingCount > 0 && (
+                <span className="ml-1 px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px]">
+                  {upcomingCount}
+                </span>
+              )}
+            </button>
+          ))}
+        </section>
+
         {/* Search & Quick Filters */}
         <section className="glass-surface-card rounded-3xl p-3 space-y-1.5">
           <div className="relative">
@@ -1042,6 +1184,7 @@ export function LoanManagementView({
             />
           </div>
 
+          {mainTab === 'NEED' && (
           <div className="flex items-center gap-2 overflow-x-auto py-2 px-1">
             {(
               [
@@ -1066,8 +1209,11 @@ export function LoanManagementView({
               </button>
             ))}
           </div>
+          )}
         </section>
 
+        {mainTab === 'NEED' && (
+        <>
         {/* BẢNG 1: NHỮNG LDS ĐẾN HẠN */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between px-1">
@@ -1169,6 +1315,7 @@ export function LoanManagementView({
                           {rem.note}
                         </div>
                       ) : null}
+                      {renderLdsNoteSummary(row.ldsNo)}
 
                       {/* Actions */}
                       <div className="flex items-center gap-2 pt-1">
@@ -1192,7 +1339,22 @@ export function LoanManagementView({
                               onClick={() => (isEditing ? setEditingLds(null) : openNoteEditor(row))}
                               className="py-2 px-2.5 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700"
                             >
-                              Hẹn/Note
+                              Hẹn trả
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openNotes({
+                                  level: 'LDS',
+                                  cif: row.cif,
+                                  ldsNo: row.ldsNo,
+                                  lavNo: row.lavNo,
+                                })
+                              }
+                              className="py-2 px-2.5 rounded-xl text-xs font-bold bg-amber-50 border border-amber-300 text-amber-900 flex items-center gap-1"
+                            >
+                              <NotebookPen className="w-3.5 h-3.5" />
+                              Ghi chú{(notesByLds.get(row.ldsNo)?.length || 0) > 0 ? ` (${notesByLds.get(row.ldsNo)?.length})` : ''}
                             </button>
                           </>
                         )}
@@ -1329,6 +1491,7 @@ export function LoanManagementView({
                                   {rem.note}
                                 </div>
                               )}
+                              {renderLdsNoteSummary(row.ldsNo)}
                               {!readOnly && isEditing && (
                                 <div className="mt-2 p-2.5 rounded-xl bg-white border border-rose-200 flex items-center gap-2">
                                   <input
@@ -1408,7 +1571,21 @@ export function LoanManagementView({
                                       }
                                       className="px-2 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700"
                                     >
-                                      Note
+                                      Hẹn
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        openNotes({
+                                          level: 'LDS',
+                                          cif: row.cif,
+                                          ldsNo: row.ldsNo,
+                                          lavNo: row.lavNo,
+                                        })
+                                      }
+                                      className="px-2 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 border border-amber-300 text-amber-900"
+                                    >
+                                      Ghi chú{(notesByLds.get(row.ldsNo)?.length || 0) > 0 ? ` (${notesByLds.get(row.ldsNo)?.length})` : ''}
                                     </button>
                                   </>
                                 )}
@@ -1514,6 +1691,18 @@ export function LoanManagementView({
                         <div className="text-base md:text-lg font-extrabold text-[#8B1D3B] tabular-nums">
                           {formatVND(lav.totalBalance, privacyMode)}
                         </div>
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openNotes({ level: 'LAV', cif: lav.cif, lavNo: lav.lavNo })
+                            }
+                            className="inline-flex items-center gap-1 text-xs font-bold text-amber-900 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-300"
+                          >
+                            <NotebookPen className="w-3.5 h-3.5" />
+                            Ghi chú
+                          </button>
+                        )}
                         {lav.ldsCount > 1 && (
                           <button
                             type="button"
@@ -1557,6 +1746,259 @@ export function LoanManagementView({
             </div>
           )}
         </section>
+        </>
+        )}
+
+        {mainTab === 'ALL' && (
+          <section className="space-y-2.5">
+            <h2 className="text-base md:text-lg font-extrabold text-slate-900 px-1">
+              Tất cả khoản vay ({customerGroups.length} khách hàng)
+            </h2>
+            {customerGroups.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+                Không có khách hàng nào khớp.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {customerGroups.slice(0, 100).map((g) => {
+                  const key = g.cif || g.name;
+                  const total = g.loans.reduce((s, l) => s + (l.balance || 0), 0);
+                  const maxGroup = Math.max(...g.loans.map((l) => l.debtGroup || 1));
+                  const isOpen = expandedCif === key;
+                  const nCount = notesCountByCif.get(g.cif) || 0;
+                  return (
+                    <div key={key} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                      <div className="flex items-start justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedCif(isOpen ? null : key)}
+                          className="text-left min-w-0 flex-1"
+                        >
+                          <div className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
+                            {maskCustomerName(g.name, privacyMode)}
+                            {isOpen ? (
+                              <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500 tabular-nums">
+                            {g.loans.length} LDS • Nhóm {maxGroup} • CIF {g.cif.slice(-9)}
+                          </div>
+                        </button>
+                        <div className="text-right shrink-0">
+                          <div className="font-extrabold text-sm text-[#8B1D3B] tabular-nums">
+                            {formatVND(total, privacyMode)}
+                          </div>
+                          {!readOnly && (
+                            <button
+                              type="button"
+                              onClick={() => openNotes({ level: 'CIF', cif: g.cif })}
+                              className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold"
+                            >
+                              <NotebookPen className="w-3.5 h-3.5" />
+                              Ghi chú{nCount > 0 ? ` (${nCount})` : ''}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {isOpen && (
+                        <div className="mt-2 pt-2 border-t border-slate-100 space-y-1.5">
+                          {g.loans.map((l) => (
+                            <div
+                              key={l.ldsNo}
+                              className="flex items-center justify-between gap-2 text-xs bg-slate-50 rounded-xl px-2.5 py-2"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-mono font-bold">{l.ldsNo}</div>
+                                <div className="text-slate-500">
+                                  {l.loanType} • LS {l.interestRate}% • HH {formatDateVN(l.ldsMaturityDate)} •{' '}
+                                  {l.debtGroupLabel}
+                                </div>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <div className="font-bold tabular-nums">
+                                  {formatVND(l.balance, privacyMode)}
+                                </div>
+                                {!readOnly && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openNotes({
+                                        level: 'LDS',
+                                        cif: l.cif,
+                                        ldsNo: l.ldsNo,
+                                        lavNo: l.lavNo,
+                                      })
+                                    }
+                                    className="mt-0.5 text-amber-800 font-bold underline"
+                                  >
+                                    Ghi chú
+                                    {(notesByLds.get(l.ldsNo)?.length || 0) > 0
+                                      ? ` (${notesByLds.get(l.ldsNo)?.length})`
+                                      : ''}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {customerGroups.length > 100 && (
+                  <div className="text-center text-xs text-slate-500 py-2">
+                    Đang hiện 100 khách hàng đầu — hãy gõ tìm kiếm để thu hẹp.
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+
+        {!readOnly && mainTab === 'NOTES' && (
+          <section className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <h2 className="text-base md:text-lg font-extrabold text-slate-900">
+                Sổ ghi chú ({filteredNotesList.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => openNotes(null)}
+                className="px-3 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold flex items-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" />
+                Thêm ghi chú mới
+              </button>
+            </div>
+            <div className="flex items-center gap-2 overflow-x-auto py-1 px-1">
+              {(
+                [
+                  ['ALL', 'Tất cả'],
+                  ['DON_DOC', 'Đôn đốc'],
+                  ['KHOI_KIEN', 'Khởi kiện/THA'],
+                  ['CHUNG', 'Bình thường'],
+                  ['UPCOMING', `Sắp đến hẹn (${upcomingCount})`],
+                  ['OPEN', 'Chưa xong'],
+                  ['SETTLED', 'Đã tất toán'],
+                ] as Array<[NotesFilter, string]>
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setNotesFilter(key)}
+                  className={`shrink-0 px-3.5 py-1.5 text-xs font-bold ${
+                    notesFilter === key ? 'glass-pill-active' : 'glass-pill'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {filteredNotesList.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+                Chưa có ghi chú nào khớp.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {filteredNotesList.map((n) => {
+                  const settled = isNoteSettled(n, allScopedLoans);
+                  const overdueAction =
+                    !n.done && n.nextActionDate && n.nextActionDate < todayISO;
+                  return (
+                    <div
+                      key={n.id}
+                      className={`rounded-2xl border p-3 shadow-sm ${
+                        n.done ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-slate-200'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openNotes({
+                              level: n.targetLevel,
+                              cif: n.cif,
+                              ldsNo: n.ldsNo,
+                              lavNo: n.lavNo,
+                            })
+                          }
+                          className="text-left min-w-0 flex-1"
+                        >
+                          <div className={`font-bold text-sm text-slate-900 ${n.done ? 'line-through' : ''}`}>
+                            {n.title}
+                          </div>
+                          <div className="text-xs text-slate-600">
+                            {maskCustomerName(n.customerName, privacyMode)} •{' '}
+                            {n.targetLevel === 'LDS'
+                              ? `LDS ${n.ldsNo}`
+                              : n.targetLevel === 'LAV'
+                                ? `LAV ${n.lavNo}`
+                                : 'Chung KH'}
+                          </div>
+                          <div className="text-[11px] text-slate-500 flex flex-wrap gap-x-2 mt-0.5">
+                            <span>{LOAN_NOTE_CATEGORY_LABELS[n.category]}</span>
+                            {settled && (
+                              <span className="px-1.5 rounded bg-slate-200 text-slate-700 font-bold">
+                                Đã tất toán
+                              </span>
+                            )}
+                            {n.nextActionDate && (
+                              <span
+                                className={`font-bold ${
+                                  overdueAction ? 'text-red-600' : 'text-emerald-700'
+                                }`}
+                              >
+                                Hẹn {formatDateVN(n.nextActionDate)}
+                              </span>
+                            )}
+                          </div>
+                          {n.content && (
+                            <p className="text-xs text-slate-700 mt-1 whitespace-pre-wrap line-clamp-3">
+                              {n.content}
+                            </p>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onSaveLoanNote({
+                              ...n,
+                              done: !n.done,
+                              updatedAt: new Date().toISOString(),
+                            })
+                          }
+                          title={n.done ? 'Bỏ đánh dấu xong' : 'Đánh dấu đã xong'}
+                          className={`p-1.5 shrink-0 ${n.done ? 'text-emerald-600' : 'text-slate-400'}`}
+                        >
+                          {n.done ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5" />}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {!readOnly && (
+          <LoanNoteModal
+            open={noteModalOpen}
+            onClose={() => setNoteModalOpen(false)}
+            initialTarget={noteTarget}
+            loans={allScopedLoans}
+            allLoans={allScopedLoans}
+            notes={loanNotes}
+            reminders={reminders}
+            customDocTypes={customDocTypes}
+            privacyMode={privacyMode}
+            todayISO={todayISO}
+            onSave={onSaveLoanNote}
+            onAddCustomDocType={onAddCustomDocType}
+          />
+        )}
       </main>
     </div>
   );

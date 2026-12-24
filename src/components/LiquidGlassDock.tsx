@@ -6,6 +6,7 @@ import {
   Percent,
   ShieldCheck,
   Wallet,
+  Monitor,
 } from 'lucide-react';
 import type { ActiveRoute } from './HomeDashboard';
 
@@ -62,6 +63,11 @@ const DOCK_ITEMS: DockItemDef[] = [
     label: '6. Gói vay ưu đãi',
     bgStyle: 'linear-gradient(155deg, #A855F7 0%, #7E22CE 100%)',
   },
+  {
+    route: 'BTN7',
+    label: '7. Màn hình ít dùng',
+    bgStyle: 'linear-gradient(155deg, #14B8A6 0%, #0E7490 100%)',
+  },
 ];
 
 function renderDockIcon(route: ActiveRoute) {
@@ -85,6 +91,8 @@ function renderDockIcon(route: ActiveRoute) {
       return <ShieldCheck className={cls} />;
     case 'BTN6':
       return <Percent className={cls} />;
+    case 'BTN7':
+      return <Monitor className={cls} />;
   }
 }
 
@@ -99,7 +107,8 @@ export function LiquidGlassDock({
   const visibleItems = isViewer
     ? DOCK_ITEMS.filter(
         (it) =>
-          it.route === 'HOME' || it.route === 'BTN1' || it.route === 'BTN4' || it.route === 'BTN6'
+          it.route === 'HOME' || it.route === 'BTN1' || it.route === 'BTN4' || it.route === 'BTN6' ||
+          it.route === 'BTN7'
       )
     : DOCK_ITEMS;
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);

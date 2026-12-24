@@ -1,5 +1,11 @@
 import ExcelJS from 'exceljs';
-import type { PortfolioBreakdown, ReminderStatus, Table1Row, Table2Row } from '../types/loan';
+import type {
+  LoanNote,
+  PortfolioBreakdown,
+  ReminderStatus,
+  Table1Row,
+  Table2Row,
+} from '../types/loan';
 import { formatDateVN, formatExportFilename } from './vn';
 
 export interface ExportWorkbookInput {
@@ -9,6 +15,8 @@ export interface ExportWorkbookInput {
   scopeLabel: string;
   todayISO: string;
   breakdown?: PortfolioBreakdown;
+  loanNotes?: LoanNote[];
+  isViewer?: boolean;
   now?: Date;
 }
 
@@ -30,6 +38,8 @@ export async function buildExcelBuffer(input: ExportWorkbookInput): Promise<{
     scopeLabel,
     todayISO,
     breakdown,
+    loanNotes,
+    isViewer = false,
     now = new Date(),
   } = input;
   const workbook = new ExcelJS.Workbook();
@@ -490,6 +500,94 @@ export async function buildExcelBuffer(input: ExportWorkbookInput): Promise<{
       { width: 20 },
       { width: 20 },
       { width: 12 },
+    ];
+  }
+
+  // === SHEET 4: SỔ GHI CHÚ / GIẤY TỜ ĐÔN ĐỐC (chỉ chủ sở hữu) ===
+  if (!isViewer && loanNotes && loanNotes.length > 0) {
+    const catLabel: Record<string, string> = {
+      DON_DOC: 'Đôn đốc / Quá hạn',
+      KHOI_KIEN: 'Khởi kiện / Tòa án / THA',
+      CHUNG: 'Khoản vay bình thường / Khác',
+    };
+    const ws4 = workbook.addWorksheet('So Ghi Chu Don Doc');
+    ws4.mergeCells('A1:L1');
+    const title4 = ws4.getCell('A1');
+    title4.value = `SỔ GHI CHÚ & GIẤY TỜ ĐÔN ĐỐC — ${scopeLabel.toUpperCase()}`;
+    title4.font = { bold: true, size: 13, color: { argb: 'FF8B1D3B' } };
+    ws4.getRow(1).height = 24;
+    ws4.mergeCells('A2:L2');
+    const sub4 = ws4.getCell('A2');
+    sub4.value = `Ngày lập báo cáo: ${formatDateVN(todayISO)} | Tổng số ghi chú: ${loanNotes.length}`;
+    sub4.font = { italic: true, size: 10, color: { argb: 'FF4B5563' } };
+
+    const headerRow4 = ws4.addRow([
+      'STT',
+      'Ngày giấy tờ',
+      'Nhóm',
+      'Loại giấy tờ',
+      'Số / Lần',
+      'Tiêu đề',
+      'Khách hàng',
+      'Số CIF',
+      'Phạm vi',
+      'Nội dung chi tiết',
+      'Ngày hẹn tiếp theo',
+      'Trạng thái',
+    ]);
+    headerRow4.height = 24;
+    headerRow4.eachCell((cell) => {
+      cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF8B1D3B' } };
+      cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+      cell.border = BORDER_THIN;
+    });
+
+    loanNotes.forEach((n, idx) => {
+      const scopeText =
+        n.targetLevel === 'LDS'
+          ? `LDS ${n.ldsNo || ''}`
+          : n.targetLevel === 'LAV'
+            ? `LAV ${n.lavNo || ''}`
+            : 'Chung KH';
+      const row = ws4.addRow([
+        idx + 1,
+        n.docDate ? formatDateVN(n.docDate) : '',
+        catLabel[n.category] || n.category,
+        n.docType,
+        n.docNumber || '',
+        n.title,
+        n.customerName,
+        n.cif,
+        scopeText,
+        n.content,
+        n.nextActionDate ? formatDateVN(n.nextActionDate) : '',
+        n.done ? 'Đã xong' : 'Đang theo dõi',
+      ]);
+      row.eachCell((cell, colNum) => {
+        cell.border = BORDER_THIN;
+        cell.font = { size: 10 };
+        cell.alignment = {
+          vertical: 'top',
+          horizontal: colNum === 1 || colNum === 2 || colNum === 11 ? 'center' : 'left',
+          wrapText: true,
+        };
+      });
+    });
+
+    ws4.columns = [
+      { width: 6 },
+      { width: 13 },
+      { width: 22 },
+      { width: 30 },
+      { width: 12 },
+      { width: 42 },
+      { width: 26 },
+      { width: 16 },
+      { width: 22 },
+      { width: 44 },
+      { width: 16 },
+      { width: 14 },
     ];
   }
 
