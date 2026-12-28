@@ -1,6 +1,9 @@
 export type RepaymentMethod = 'REDUCING_AGRI' | 'ANNUITY' | 'INTEREST_ONLY';
 
-export type LoanPurpose = 'MUA_BDS' | 'XAY_SUA_NHA' | 'SXKD' | 'TIEU_DUNG_OTO';
+export type LoanPurpose = 'MUA_BDS' | 'XAY_SUA_NHA' | 'SXKD' | 'TIEU_DUNG_OTO' | 'THAU_CHI';
+
+/** 1: hàng tháng, 3: hàng quý (3T), 6: 6 tháng/lần, 0: cuối kỳ (1 lần khi đáo hạn) */
+export type RepaymentFrequency = 0 | 1 | 3 | 6;
 
 export type IncomeCategory = 'LUONG' | 'KINH_DOANH' | 'KHAC';
 
@@ -31,6 +34,22 @@ export interface FinancialPlanInput {
   existingDebtPayment: number;
   minLivingReserve: number;
   note?: string;
+  principalFrequency?: RepaymentFrequency;
+  interestFrequency?: RepaymentFrequency;
+  graceMonths?: number;
+  customPeriodicPrincipal?: number;
+  overduePrincipalMultiplier?: number;
+  lateInterestRate?: number;
+  finalPrincipalSourceNote?: string;
+}
+
+export interface ContractClausesSummary {
+  regularRate: number;
+  overduePrincipalMultiplier: number;
+  overduePrincipalRate: number;
+  lateInterestRate: number;
+  estimatedMonthlyOverdueInterest: number;
+  mustStateInContract: string[];
 }
 
 export interface ForwardCalcResult {
@@ -42,6 +61,18 @@ export interface ForwardCalcResult {
   monthlyPrincipalAfter: number;
   monthlyInterestAfter: number;
   totalPaymentAfter: number;
+  effectivePromoMonths: number;
+  hasAfterPromo: boolean;
+  principalFrequency: RepaymentFrequency;
+  interestFrequency: RepaymentFrequency;
+  graceMonths: number;
+  periodicPrincipalPromo: number;
+  periodicPrincipalAfter: number;
+  averageMonthlyPaymentPromo: number;
+  averageMonthlyPaymentAfter: number;
+  balloonPrincipal: number;
+  hasBalloonPrincipal: boolean;
+  scheduleSummaryLabel: string;
 }
 
 export interface ReverseCalcResult {
@@ -90,6 +121,8 @@ export interface FinancialPlanResult {
   assessment: 'GOOD' | 'WARNING' | 'RISK';
   assessmentReasons: string[];
   documents: DocumentGroup[];
+  contractClauses: ContractClausesSummary;
+  estimatedSavingsOverTerm: number;
 }
 
 export function createDefaultFinancialPlan(): FinancialPlanInput {
@@ -134,5 +167,7 @@ export function createDefaultFinancialPlan(): FinancialPlanInput {
     existingDebtPayment: 19_500_000,
     minLivingReserve: 10_000_000,
     note: '',
+    overduePrincipalMultiplier: 150,
+    lateInterestRate: 10,
   };
 }

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
 import { createDefaultFinancialPlan } from '../types/planner';
-import { calculateFinancialPlan } from '../utils/loanCalculator';
+import {
+  buildPlannerZaloText,
+  buildRepaymentSchedule,
+  calculateFinancialPlan,
+} from '../utils/loanCalculator';
 import { buildPlannerExcelBuffer } from '../utils/plannerExport';
 
 describe('Nghiệp vụ Nút 1 (loanCalculator + plannerExport)', () => {
@@ -72,5 +76,141 @@ describe('Nghiệp vụ Nút 1 (loanCalculator + plannerExport)', () => {
     expect(filename).toBe('AHihi KeHoachTaiChinh - nguyen_thi_que (19-12-2026).xlsx');
     const wb = XLSX.read(buffer, { type: 'array' });
     expect(wb.SheetNames).toEqual(['Ke Hoach Tai Chinh', 'Lich Tra No']);
+  });
+
+  it('Vay đời sống ngắn hạn 12T — Lãi hàng tháng, gốc cuối kỳ (ưu đãi 12/12T)', () => {
+    const input = {
+      ...createDefaultFinancialPlan(),
+      purpose: 'TIEU_DUNG_OTO' as const,
+      repaymentMethod: 'INTEREST_ONLY' as const,
+      principalFrequency: 0 as const,
+      interestFrequency: 1 as const,
+      loanAmount: 600_000_000,
+      totalCapitalNeed: 800_000_000,
+      termMonths: 12,
+      promoMonths: 18, // lớn hơn termMonths -> hiệu lực tối đa 12T
+      promoRate: 6.5,
+      regularRate: 9.0,
+    };
+    const res = calculateFinancialPlan(input);
+    expect(res.forward.effectivePromoMonths).toBe(12);
+    expect(res.forward.hasAfterPromo).toBe(false);
+    expect(res.forward.monthlyPrincipalPromo).toBe(0);
+    expect(res.forward.monthlyInterestPromo).toBe(3_250_000);
+    expect(res.forward.balloonPrincipal).toBe(600_000_000);
+    expect(res.forward.hasBalloonPrincipal).toBe(true);
+    expect(res.contractClauses.overduePrincipalRate).toBe(13.5);
+    expect(res.contractClauses.lateInterestRate).toBe(10);
+    expect(res.contractClauses.estimatedMonthlyOverdueInterest).toBe(6_750_000);
+
+    const zalo = buildPlannerZaloText(input, res);
+    expect(zalo).not.toContain('18 tháng đầu');
+    expect(zalo).not.toContain('Sau ưu đãi');
+    expect(zalo).toContain('600.000.000');
+  });
+
+  it('Vay ngắn hạn 12T — Ưu đãi 3/12T và 6/12T chuyển sang LS thông thường đúng kỳ', () => {
+    const input3 = {
+      ...createDefaultFinancialPlan(),
+      repaymentMethod: 'INTEREST_ONLY' as const,
+      principalFrequency: 0 as const,
+      interestFrequency: 1 as const,
+      loanAmount: 600_000_000,
+      totalCapitalNeed: 800_000_000,
+      termMonths: 12,
+      promoMonths: 3,
+      promoRate: 6.0,
+      regularRate: 9.0,
+    };
+    const res3 = calculateFinancialPlan(input3);
+    expect(res3.forward.hasAfterPromo).toBe(true);
+    expect(res3.forward.effectivePromoMonths).toBe(3);
+    expect(res3.forward.monthlyInterestPromo).toBe(3_000_000);
+    expect(res3.forward.monthlyInterestAfter).toBe(4_500_000);
+
+    const sched6 = buildRepaymentSchedule({ ...input3, promoMonths: 6 });
+    expect(sched6).toHaveLength(12);
+    expect(sched6.slice(0, 6).every((r) => r.isPromo && r.interest === 3_000_000)).toBe(true);
+    expect(sched6.slice(6).every((r) => !r.isPromo && r.interest === 4_500_000)).toBe(true);
+    const totalPrin = sched6.reduce((s, r) => s + r.principal, 0);
+    expect(totalPrin).toBe(600_000_000);
+  });
+
+  it('Thấu chi hạn mức (THAU_CHI) — tự động lãi hàng tháng, gốc cuối kỳ & hồ sơ thấu chi', () => {
+    const input = {
+      ...createDefaultFinancialPlan(),
+      purpose: 'THAU_CHI' as const,
+      loanAmount: 200_000_000,
+      totalCapitalNeed: 200_000_000,
+      termMonths: 12,
+      promoMonths: 12,
+      promoRate: 7.2,
+      regularRate: 9.6,
+    };
+    const res = calculateFinancialPlan(input);
+    expect(res.forward.principalFrequency).toBe(0);
+    expect(res.forward.interestFrequency).toBe(1);
+    expect(res.forward.monthlyInterestPromo).toBe(1_200_000);
+    expect(res.forward.balloonPrincipal).toBe(200_000_000);
+    expect(res.documents[1].items.some((x) => x.toLowerCase().includes('thấu chi'))).toBe(true);
+    expect(res.contractClauses.mustStateInContract.some((x) => x.includes('Thấu chi'))).toBe(true);
+  });
+
+  it('Gốc trả theo Quý (3T), lãi hàng tháng — chỉ thu gốc tháng 3, 6, 9, 12', () => {
+    const input = {
+      ...createDefaultFinancialPlan(),
+      repaymentMethod: 'REDUCING_AGRI' as const,
+      principalFrequency: 3 as const,
+      interestFrequency: 1 as const,
+      loanAmount: 400_000_000,
+      totalCapitalNeed: 600_000_000,
+      termMonths: 12,
+      promoMonths: 12,
+      promoRate: 6.0,
+      regularRate: 9.0,
+    };
+    const res = calculateFinancialPlan(input);
+    const sched = buildRepaymentSchedule(input);
+    expect(res.forward.periodicPrincipalPromo).toBe(100_000_000);
+    expect(sched[0].principal).toBe(0);
+    expect(sched[2].principal).toBe(100_000_000);
+    expect(sched[5].principal).toBe(100_000_000);
+    expect(sched[8].principal).toBe(100_000_000);
+    expect(sched[11].principal).toBe(100_000_000);
+    expect(sched.reduce((s, r) => s + r.principal, 0)).toBe(400_000_000);
+  });
+
+  it('Ân hạn gốc 3T đầu kỳ và gốc cố định nhẹ + dồn cuối kỳ', () => {
+    const inputGrace = {
+      ...createDefaultFinancialPlan(),
+      repaymentMethod: 'REDUCING_AGRI' as const,
+      principalFrequency: 1 as const,
+      interestFrequency: 1 as const,
+      graceMonths: 3,
+      loanAmount: 900_000_000,
+      totalCapitalNeed: 1_200_000_000,
+      termMonths: 12,
+      promoMonths: 12,
+    };
+    const schedGrace = buildRepaymentSchedule(inputGrace);
+    expect(schedGrace.slice(0, 3).every((r) => r.principal === 0)).toBe(true);
+    expect(schedGrace[3].principal).toBe(100_000_000);
+    expect(schedGrace.reduce((s, r) => s + r.principal, 0)).toBe(900_000_000);
+
+    const inputCustom = {
+      ...createDefaultFinancialPlan(),
+      repaymentMethod: 'REDUCING_AGRI' as const,
+      principalFrequency: 1 as const,
+      interestFrequency: 1 as const,
+      customPeriodicPrincipal: 10_000_000,
+      loanAmount: 600_000_000,
+      totalCapitalNeed: 800_000_000,
+      termMonths: 12,
+      promoMonths: 12,
+    };
+    const resCustom = calculateFinancialPlan(inputCustom);
+    expect(resCustom.forward.periodicPrincipalPromo).toBe(10_000_000);
+    expect(resCustom.forward.balloonPrincipal).toBe(490_000_000);
+    expect(resCustom.forward.hasBalloonPrincipal).toBe(true);
   });
 });

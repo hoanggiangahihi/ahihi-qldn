@@ -118,14 +118,20 @@ export function buildPlannerAiContext(
   const who = anonymize ? 'KH dự kiến (đã ẩn danh)' : input.customerName || 'KH dự kiến';
   return [
     `Ngữ cảnh màn hình: 1. Dự kiến khoản vay & Tài chính trả nợ`,
-    `Khách hàng: ${who} | Mục đích: ${input.purpose} | Hình thức trả nợ: ${input.repaymentMethod}`,
+    `Khách hàng: ${who} | Mục đích: ${input.purpose} | Lịch trả nợ: ${result.forward.scheduleSummaryLabel}`,
     `PHƯƠNG ÁN VAY:`,
     `- Tổng nhu cầu vốn: ${formatVND(input.totalCapitalNeed)} | Số tiền vay: ${formatVND(input.loanAmount)} (${(result.loanRatio * 100).toFixed(1)}%)`,
     `- Vốn đối ứng: ${formatVND(result.equityAmount)} (${(result.equityRatio * 100).toFixed(1)}%)${result.equityWarning ? ' [CẢNH BÁO < 25%]' : ''}`,
     result.ltvRatio !== null ? `- Tỷ lệ vay / TSBD (LTV): ${(result.ltvRatio * 100).toFixed(1)}%` : '- LTV: Chưa nhập giá trị TSBD',
-    `- Kỳ hạn: ${input.termMonths} tháng | Ưu đãi: ${input.promoRate}%/năm (${input.promoMonths}T) | Sau ƯĐ: ${input.regularRate}%/năm`,
-    `- Trả hàng tháng trong ƯĐ: ${formatVND(result.forward.totalPaymentPromo)} (Gốc ${formatVND(result.forward.monthlyPrincipalPromo)} + Lãi ${formatVND(result.forward.monthlyInterestPromo)})`,
-    `- Trả hàng tháng sau ƯĐ: ${formatVND(result.forward.totalPaymentAfter)} (Gốc còn lại ${formatVND(result.forward.remainingAfterPromo)})`,
+    `- Kỳ hạn: ${input.termMonths} tháng | Ưu đãi: ${input.promoRate}%/năm (${result.forward.effectivePromoMonths}T) | LS thường: ${input.regularRate}%/năm`,
+    `- Trả hàng tháng quy đổi trong ƯĐ: ${formatVND(result.forward.averageMonthlyPaymentPromo)} (Gốc/tháng ${formatVND(result.forward.monthlyPrincipalPromo)} + Lãi ${formatVND(result.forward.monthlyInterestPromo)})`,
+    result.forward.hasAfterPromo
+      ? `- Sau ƯĐ: ${formatVND(result.forward.averageMonthlyPaymentAfter)}/tháng (Gốc còn lại ${formatVND(result.forward.remainingAfterPromo)})`
+      : '- Không có giai đoạn sau ƯĐ trong hạn',
+    result.forward.hasBalloonPrincipal
+      ? `- Gốc tất toán kỳ cuối (T${input.termMonths}): ${formatVND(result.forward.balloonPrincipal)}`
+      : '- Không dồn gốc cuối kỳ',
+    `- Lưu ý HĐTD: LS thường ${result.contractClauses.regularRate}%/năm | LS quá hạn gốc ${result.contractClauses.overduePrincipalRate}%/năm (${result.contractClauses.overduePrincipalMultiplier}%) | LS chậm trả lãi ${result.contractClauses.lateInterestRate}%/năm`,
     `NGUỒN THU & KHẢ NĂNG TRẢ NỢ:`,
     `- Tổng thu nhập: ${formatVND(result.totalIncome)} | Nợ hiện có (CIC): ${formatVND(input.existingDebtPayment)}`,
     `- Hệ số trả nợ: ${result.coverageRatioPromo.toFixed(2)}x | DTI trong ƯĐ: ${result.dtiPromo.toFixed(1)}% | DTI sau ƯĐ: ${result.dtiAfter.toFixed(1)}%`,

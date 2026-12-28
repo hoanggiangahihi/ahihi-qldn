@@ -73,14 +73,80 @@ export async function buildPlannerExcelBuffer(
     true
   );
   addPairRow('Thời gian vay', `${input.termMonths} tháng`, `${(input.termMonths / 12).toFixed(1)} năm`);
-  addPairRow('Lãi suất ưu đãi', `${input.promoRate}%/năm`, `Trong ${input.promoMonths} tháng đầu`);
-  addPairRow('Lãi suất thường (dự kiến)', `${input.regularRate}%/năm`, 'Sau thời gian ưu đãi');
-  addPairRow('Gốc phải trả / tháng', result.forward.monthlyPrincipalPromo, `Kỳ cuối: ${result.forward.lastMonthPrincipal.toLocaleString('vi-VN')} đ`, true);
-  addPairRow('Lãi tháng đầu trong ưu đãi', result.forward.monthlyInterestPromo, '', true);
-  addPairRow('Tổng gốc + lãi trong ưu đãi', result.forward.totalPaymentPromo, '', true);
-  addPairRow('Gốc còn lại sau ưu đãi', result.forward.remainingAfterPromo, '', true);
-  addPairRow('Lãi tháng đầu sau ưu đãi', result.forward.monthlyInterestAfter, '', true);
-  addPairRow('Tổng gốc + lãi sau ưu đãi', result.forward.totalPaymentAfter, '', true);
+  addPairRow('Hình thức & lịch trả nợ', result.forward.scheduleSummaryLabel, '');
+
+  if (result.forward.effectivePromoMonths > 0) {
+    addPairRow(
+      'Lãi suất ưu đãi',
+      `${input.promoRate}%/năm`,
+      result.forward.hasAfterPromo
+        ? `Trong ${result.forward.effectivePromoMonths} tháng đầu`
+        : `Suốt ${input.termMonths} tháng`
+    );
+  }
+  addPairRow(
+    'Lãi suất thông thường',
+    `${input.regularRate}%/năm`,
+    result.forward.hasAfterPromo
+      ? 'Áp dụng sau thời gian ưu đãi'
+      : 'Căn cứ tính quá hạn / điều chỉnh theo HĐTD'
+  );
+
+  if (result.forward.principalFrequency === 0) {
+    addPairRow('Gốc trả hàng tháng', 0, 'Trả gốc cuối kỳ', true);
+    addPairRow('Lãi dự kiến / tháng', result.forward.monthlyInterestPromo, '', true);
+    addPairRow(
+      `Gốc tất toán kỳ cuối (T${input.termMonths})`,
+      result.forward.balloonPrincipal,
+      input.finalPrincipalSourceNote || '',
+      true
+    );
+  } else {
+    addPairRow(
+      result.forward.principalFrequency > 1
+        ? `Gốc mỗi kỳ (${result.forward.principalFrequency}T/lần)`
+        : 'Gốc phải trả / tháng',
+      result.forward.principalFrequency > 1
+        ? result.forward.periodicPrincipalPromo
+        : result.forward.monthlyPrincipalPromo,
+      `Kỳ cuối: ${result.forward.lastMonthPrincipal.toLocaleString('vi-VN')} đ`,
+      true
+    );
+    addPairRow('Lãi tháng đầu trong ưu đãi', result.forward.monthlyInterestPromo, '', true);
+    addPairRow(
+      result.forward.principalFrequency === 1 && result.forward.interestFrequency === 1
+        ? 'Tổng gốc + lãi trong ưu đãi'
+        : 'Nghĩa vụ quy đổi bình quân / tháng',
+      result.forward.principalFrequency === 1 && result.forward.interestFrequency === 1
+        ? result.forward.totalPaymentPromo
+        : result.forward.averageMonthlyPaymentPromo,
+      '',
+      true
+    );
+    if (result.forward.hasBalloonPrincipal) {
+      addPairRow(
+        `Gốc tất toán kỳ cuối (T${input.termMonths})`,
+        result.forward.balloonPrincipal,
+        input.finalPrincipalSourceNote || '',
+        true
+      );
+    }
+  }
+
+  if (result.forward.hasAfterPromo) {
+    addPairRow('Gốc còn lại sau ưu đãi', result.forward.remainingAfterPromo, '', true);
+    addPairRow('Lãi tháng đầu sau ưu đãi', result.forward.monthlyInterestAfter, '', true);
+    addPairRow(
+      result.forward.principalFrequency === 1 && result.forward.interestFrequency === 1
+        ? 'Tổng gốc + lãi sau ưu đãi'
+        : 'Nghĩa vụ quy đổi bình quân / tháng sau ƯĐ',
+      result.forward.principalFrequency === 1 && result.forward.interestFrequency === 1
+        ? result.forward.totalPaymentAfter
+        : result.forward.averageMonthlyPaymentAfter,
+      '',
+      true
+    );
+  }
 
   ws1.addRow([]);
   addSectionHeader('II. NGUỒN TRẢ NỢ & CHI PHÍ SINH HOẠT GIA ĐÌNH');
@@ -100,6 +166,23 @@ export async function buildPlannerExcelBuffer(
   for (const grp of result.documents) {
     addPairRow(grp.title, grp.items.join(' • '), '');
   }
+
+  ws1.addRow([]);
+  addSectionHeader('IV. LƯU Ý ĐƯA VÀO HỢP ĐỒNG TÍN DỤNG (HĐTD)');
+  addPairRow('LS cho vay thông thường', `${result.contractClauses.regularRate}%/năm`, 'Áp dụng sau ƯĐ / khi hết hạn');
+  addPairRow(
+    `LS nợ gốc quá hạn (${result.contractClauses.overduePrincipalMultiplier}%)`,
+    `${result.contractClauses.overduePrincipalRate}%/năm`,
+    `Ước tính ${result.contractClauses.estimatedMonthlyOverdueInterest.toLocaleString('vi-VN')} đ/tháng nếu quá hạn gốc cuối kỳ`,
+  );
+  addPairRow(
+    'LS chậm trả lãi',
+    `${result.contractClauses.lateInterestRate}%/năm`,
+    'Tính trên số dư lãi chậm trả tương ứng thời gian chậm trả'
+  );
+  result.contractClauses.mustStateInContract.forEach((clause, idx) => {
+    addPairRow(`Điều khoản ${idx + 1}`, clause, '');
+  });
 
   ws1.columns = [{ width: 32 }, { width: 24 }, { width: 38 }, { width: 12 }];
 

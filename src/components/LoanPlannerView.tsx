@@ -32,6 +32,7 @@ import {
   type IncomeCategory,
   type IncomeSource,
   type LoanPurpose,
+  type RepaymentFrequency,
   type RepaymentMethod,
 } from '../types/planner';
 import {
@@ -126,6 +127,7 @@ export function LoanPlannerView({
   const [subTab, setSubTab] = useState<PlannerTab>('PLAN');
   const [calcMode, setCalcMode] = useState<'FORWARD' | 'REVERSE'>('FORWARD');
   const [showSchedule, setShowSchedule] = useState(false);
+  const [showAdvancedRepayment, setShowAdvancedRepayment] = useState(false);
   const [policyBoxOpen, setPolicyBoxOpen] = useState(true);
   const [localLoanCategory, setLocalLoanCategory] = useState<PolicyCategory>(loanCategory);
   const [localCollateralType, setLocalCollateralType] = useState<CollateralTypeKey>(collateralType);
@@ -174,6 +176,34 @@ export function LoanPlannerView({
       [key]: val,
       updatedAt: new Date().toISOString(),
     });
+  };
+
+  const applyPreset = (patch: Partial<FinancialPlanInput>, msg?: string) => {
+    onChangePlan({
+      ...plan,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    });
+    if (msg) showToast(msg);
+  };
+
+  const handleSelectPurpose = (val: LoanPurpose) => {
+    if (val === 'THAU_CHI') {
+      applyPreset(
+        {
+          purpose: 'THAU_CHI',
+          repaymentMethod: 'INTEREST_ONLY',
+          principalFrequency: 0,
+          interestFrequency: 1,
+          graceMonths: 0,
+          customPeriodicPrincipal: 0,
+          termMonths: plan.termMonths > 12 ? 12 : plan.termMonths,
+        },
+        'Đã chọn Thấu chi hạn mức (lãi hàng tháng, gốc cuối kỳ).'
+      );
+      return;
+    }
+    updateField('purpose', val);
   };
 
   const handleCopyZalo = async () => {
@@ -398,20 +428,21 @@ export function LoanPlannerView({
                 <label className="block text-xs font-bold text-slate-600 mb-1.5">
                   Mục đích vay vốn
                 </label>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
                   {(
                     [
                       ['MUA_BDS', 'Mua BĐS'],
                       ['XAY_SUA_NHA', 'Xây / Sửa nhà'],
                       ['SXKD', 'SXKD / Hộ KD'],
                       ['TIEU_DUNG_OTO', 'Tiêu dùng / Ô tô'],
+                      ['THAU_CHI', 'Thấu chi hạn mức'],
                     ] as Array<[LoanPurpose, string]>
                   ).map(([val, lbl]) => (
                     <button
                       key={val}
                       type="button"
-                      onClick={() => updateField('purpose', val)}
-                      className={`py-2 px-3 rounded-xl text-xs font-bold border ${
+                      onClick={() => handleSelectPurpose(val)}
+                      className={`py-2 px-2.5 rounded-xl text-xs font-bold border ${
                         plan.purpose === val
                           ? 'bg-[#8B1D3B] border-[#8B1D3B] text-white'
                           : 'bg-slate-50 border-slate-200 text-slate-700'
@@ -421,6 +452,258 @@ export function LoanPlannerView({
                     </button>
                   ))}
                 </div>
+              </div>
+
+              {/* Kịch bản trả nợ nhanh 1 chạm */}
+              <div className="pt-1 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-600">
+                    Kịch bản trả nợ nhanh ({result.forward.scheduleSummaryLabel})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedRepayment((v) => !v)}
+                    className="text-[11px] font-bold text-[#8B1D3B] underline shrink-0"
+                  >
+                    {showAdvancedRepayment ? 'Thu gọn tùy chỉnh' : 'Tùy chỉnh kỳ & ân hạn'}
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      applyPreset(
+                        {
+                          repaymentMethod: 'INTEREST_ONLY',
+                          principalFrequency: 0,
+                          interestFrequency: 1,
+                          graceMonths: 0,
+                          customPeriodicPrincipal: 0,
+                        },
+                        'Đã chọn: Lãi hàng tháng, gốc cuối kỳ.'
+                      )
+                    }
+                    className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border ${
+                      result.forward.principalFrequency === 0 &&
+                      result.forward.interestFrequency === 1 &&
+                      plan.purpose !== 'THAU_CHI'
+                        ? 'bg-[#8B1D3B] border-[#8B1D3B] text-white'
+                        : 'bg-slate-50 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    Lãi tháng, gốc cuối kỳ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectPurpose('THAU_CHI')}
+                    className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border ${
+                      plan.purpose === 'THAU_CHI'
+                        ? 'bg-[#8B1D3B] border-[#8B1D3B] text-white'
+                        : 'bg-slate-50 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    Thấu chi hạn mức
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      applyPreset(
+                        {
+                          purpose: plan.purpose === 'THAU_CHI' ? 'SXKD' : plan.purpose,
+                          repaymentMethod: 'REDUCING_AGRI',
+                          principalFrequency: 3,
+                          interestFrequency: 1,
+                          graceMonths: 0,
+                          customPeriodicPrincipal: 0,
+                        },
+                        'Đã chọn: Gốc trả Quý (3T), lãi hàng tháng.'
+                      )
+                    }
+                    className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border ${
+                      result.forward.principalFrequency === 3 &&
+                      result.forward.interestFrequency === 1
+                        ? 'bg-[#8B1D3B] border-[#8B1D3B] text-white'
+                        : 'bg-slate-50 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    Gốc Quý (3T), lãi tháng
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      applyPreset(
+                        {
+                          purpose: plan.purpose === 'THAU_CHI' ? 'SXKD' : plan.purpose,
+                          repaymentMethod: 'REDUCING_AGRI',
+                          principalFrequency: 3,
+                          interestFrequency: 3,
+                          graceMonths: 0,
+                          customPeriodicPrincipal: 0,
+                        },
+                        'Đã chọn: Gốc & Lãi cùng trả theo Quý (3T).'
+                      )
+                    }
+                    className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border ${
+                      result.forward.principalFrequency === 3 &&
+                      result.forward.interestFrequency === 3
+                        ? 'bg-[#8B1D3B] border-[#8B1D3B] text-white'
+                        : 'bg-slate-50 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    Gốc &amp; Lãi Quý (3T)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      applyPreset(
+                        {
+                          purpose: plan.purpose === 'THAU_CHI' ? 'MUA_BDS' : plan.purpose,
+                          repaymentMethod: 'REDUCING_AGRI',
+                          principalFrequency: 1,
+                          interestFrequency: 1,
+                          graceMonths: 0,
+                          customPeriodicPrincipal: 0,
+                        },
+                        'Đã chọn: Gốc chia đều hàng tháng (Agribank).'
+                      )
+                    }
+                    className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border ${
+                      plan.repaymentMethod === 'REDUCING_AGRI' &&
+                      plan.purpose !== 'THAU_CHI' &&
+                      result.forward.principalFrequency === 1 &&
+                      result.forward.interestFrequency === 1 &&
+                      result.forward.graceMonths === 0 &&
+                      !(plan.customPeriodicPrincipal && plan.customPeriodicPrincipal > 0)
+                        ? 'bg-[#8B1D3B] border-[#8B1D3B] text-white'
+                        : 'bg-slate-50 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    Gốc đều tháng
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAdvancedRepayment(true);
+                      applyPreset(
+                        {
+                          purpose: plan.purpose === 'THAU_CHI' ? 'MUA_BDS' : plan.purpose,
+                          repaymentMethod: 'REDUCING_AGRI',
+                          principalFrequency: 1,
+                          interestFrequency: 1,
+                          graceMonths: Math.min(6, Math.max(1, plan.termMonths - 1)),
+                          customPeriodicPrincipal: 0,
+                        },
+                        'Đã bật ân hạn gốc đầu kỳ.'
+                      );
+                    }}
+                    className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border ${
+                      result.forward.graceMonths > 0
+                        ? 'bg-[#8B1D3B] border-[#8B1D3B] text-white'
+                        : 'bg-slate-50 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    Ân hạn gốc
+                  </button>
+                </div>
+
+                {showAdvancedRepayment && plan.repaymentMethod !== 'ANNUITY' && (
+                  <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                          Kỳ trả gốc
+                        </label>
+                        <select
+                          value={result.forward.principalFrequency}
+                          disabled={plan.purpose === 'THAU_CHI'}
+                          onChange={(e) => {
+                            const freq = Number(e.target.value) as RepaymentFrequency;
+                            applyPreset({
+                              repaymentMethod: freq === 0 ? 'INTEREST_ONLY' : 'REDUCING_AGRI',
+                              principalFrequency: freq,
+                              graceMonths: freq === 0 ? 0 : plan.graceMonths || 0,
+                            });
+                          }}
+                          className="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold"
+                        >
+                          <option value={1}>Hàng tháng (1T)</option>
+                          <option value={3}>Hàng quý (3T)</option>
+                          <option value={6}>6 tháng / lần</option>
+                          <option value={0}>Cuối kỳ (đáo hạn)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                          Kỳ trả lãi
+                        </label>
+                        <select
+                          value={result.forward.interestFrequency}
+                          disabled={plan.purpose === 'THAU_CHI'}
+                          onChange={(e) =>
+                            updateField(
+                              'interestFrequency',
+                              Number(e.target.value) as RepaymentFrequency
+                            )
+                          }
+                          className="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold"
+                        >
+                          <option value={1}>Hàng tháng (1T)</option>
+                          <option value={3}>Hàng quý (3T)</option>
+                          <option value={6}>6 tháng / lần</option>
+                          <option value={0}>Cuối kỳ (đáo hạn)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {result.forward.principalFrequency > 0 && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                            Ân hạn gốc đầu kỳ (tháng)
+                          </label>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              min={0}
+                              max={Math.max(0, plan.termMonths - 1)}
+                              value={plan.graceMonths || 0}
+                              onChange={(e) =>
+                                updateField(
+                                  'graceMonths',
+                                  Math.max(0, Number(e.target.value) || 0)
+                                )
+                              }
+                              className="w-20 px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-sm font-bold tabular-nums"
+                            />
+                            {[0, 3, 6, 12]
+                              .filter((g) => g < plan.termMonths)
+                              .map((g) => (
+                                <button
+                                  key={g}
+                                  type="button"
+                                  onClick={() => updateField('graceMonths', g)}
+                                  className={`px-2 py-1 rounded-lg text-[11px] font-bold ${
+                                    (plan.graceMonths || 0) === g
+                                      ? 'bg-[#8B1D3B] text-white'
+                                      : 'bg-white border border-slate-200 text-slate-700'
+                                  }`}
+                                >
+                                  {g === 0 ? 'Không' : `${g}T`}
+                                </button>
+                              ))}
+                          </div>
+                        </div>
+                        <MoneyInput
+                          label="Gốc cố định mỗi kỳ (để trống = chia đều)"
+                          value={plan.customPeriodicPrincipal || 0}
+                          onChange={(n) => updateField('customPeriodicPrincipal', n)}
+                          hint="Nhỏ hơn mức chia đều sẽ dồn phần dư về cuối kỳ"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </section>
 
@@ -493,7 +776,7 @@ export function LoanPlannerView({
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">
-                    LS thường (%/năm)
+                    LS thường (sau ƯĐ / quá hạn)
                   </label>
                   <input
                     type="number"
@@ -507,18 +790,18 @@ export function LoanPlannerView({
 
               <div className="flex items-center gap-1.5 overflow-x-auto">
                 <span className="text-[11px] font-bold text-slate-500 shrink-0">Nhanh ƯĐ:</span>
-                {[6, 12, 18, 24].map((m) => (
+                {[0, 3, 6, 12, 18, 24].map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => updateField('promoMonths', m)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
+                    className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold ${
                       plan.promoMonths === m
                         ? 'bg-[#8B1D3B] text-white'
                         : 'bg-slate-100 text-slate-700'
                     }`}
                   >
-                    {m} tháng
+                    {m === 0 ? 'Không ƯĐ' : `${m} tháng`}
                   </button>
                 ))}
               </div>
@@ -585,50 +868,296 @@ export function LoanPlannerView({
                     </div>
                   </div>
 
+                  {/* Banner gợi ý thông minh cho vay ngắn hạn <= 12T đang để gốc chia đều hàng tháng */}
+                  {plan.termMonths <= 12 &&
+                    result.forward.principalFrequency === 1 &&
+                    plan.repaymentMethod === 'REDUCING_AGRI' &&
+                    !(plan.customPeriodicPrincipal && plan.customPeriodicPrincipal > 0) && (
+                      <div className="p-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 space-y-2">
+                        <div className="text-xs font-bold flex items-start gap-1.5">
+                          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                          <span>
+                            Khoản vay ngắn hạn ({plan.termMonths} tháng) đang tính gốc chia đều{' '}
+                            {plan.termMonths} tháng. Nếu khách vay đời sống / SXKD trả gốc cuối kỳ
+                            hoặc theo quý, chọn nhanh:
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              applyPreset(
+                                {
+                                  repaymentMethod: 'INTEREST_ONLY',
+                                  principalFrequency: 0,
+                                  interestFrequency: 1,
+                                  graceMonths: 0,
+                                  customPeriodicPrincipal: 0,
+                                },
+                                'Đã chuyển sang: Lãi hàng tháng, gốc cuối kỳ.'
+                              )
+                            }
+                            className="px-2.5 py-1.5 rounded-xl bg-[#8B1D3B] text-white text-[11px] font-bold"
+                          >
+                            Lãi tháng, gốc cuối kỳ
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectPurpose('THAU_CHI')}
+                            className="px-2.5 py-1.5 rounded-xl bg-white border border-amber-300 text-amber-950 text-[11px] font-bold"
+                          >
+                            Thấu chi hạn mức
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              applyPreset(
+                                {
+                                  repaymentMethod: 'REDUCING_AGRI',
+                                  principalFrequency: 3,
+                                  interestFrequency: 1,
+                                  graceMonths: 0,
+                                  customPeriodicPrincipal: 0,
+                                },
+                                'Đã chuyển sang: Gốc theo Quý (3T), lãi tháng.'
+                              )
+                            }
+                            className="px-2.5 py-1.5 rounded-xl bg-white border border-amber-300 text-amber-950 text-[11px] font-bold"
+                          >
+                            Gốc theo Quý (3T)
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                   {/* Kết quả trong & sau ưu đãi */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                  <div
+                    className={`grid grid-cols-1 ${
+                      result.forward.hasAfterPromo ? 'md:grid-cols-2' : ''
+                    } gap-3 pt-1`}
+                  >
                     <div className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-1.5 tabular-nums">
                       <div className="text-xs font-extrabold uppercase text-[#8B1D3B]">
-                        Trong thời gian ưu đãi ({plan.promoMonths}T đầu)
+                        {result.forward.hasAfterPromo
+                          ? `Trong thời gian ưu đãi (${result.forward.effectivePromoMonths}T đầu — ${plan.promoRate}%/năm)`
+                          : result.forward.effectivePromoMonths > 0
+                            ? `Trong suốt kỳ hạn vay (${plan.termMonths}T — LS ƯĐ ${plan.promoRate}%/năm)`
+                            : `Trong suốt kỳ hạn vay (${plan.termMonths}T — LS ${plan.regularRate}%/năm)`}
                       </div>
-                      <div className="flex justify-between text-xs">
-                        <span className="text-slate-600">Gốc trả / tháng:</span>
-                        <span className="font-bold">{formatVND(result.forward.monthlyPrincipalPromo)}</span>
+
+                      {plan.purpose === 'THAU_CHI' && (
+                        <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
+                          Lãi thấu chi thu theo dư nợ sử dụng thực tế từng ngày; bảng đang tính ở
+                          mức tối đa 100% hạn mức.
+                        </div>
+                      )}
+
+                      {result.forward.principalFrequency === 0 ? (
+                        <>
+                          <div className="flex justify-between text-xs">
+                            <span className="text-slate-600">Gốc trả hàng tháng:</span>
+                            <span className="font-bold">0 đ (Trả cuối kỳ)</span>
+                          </div>
+                          <div className="flex justify-between text-xs">
+                            <span className="text-slate-600">Lãi dự kiến / tháng:</span>
+                            <span className="font-bold">
+                              {formatVND(result.forward.monthlyInterestPromo)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between text-sm font-extrabold text-[#8B1D3B] pt-1 border-t border-rose-200">
+                            <span>Gốc tất toán kỳ cuối (T{plan.termMonths}):</span>
+                            <span>{formatVND(result.forward.balloonPrincipal)}</span>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          {result.forward.principalFrequency > 1 && (
+                            <div className="flex justify-between text-xs">
+                              <span className="text-slate-600">
+                                Gốc trả mỗi kỳ ({result.forward.principalFrequency}T/lần):
+                              </span>
+                              <span className="font-bold">
+                                {formatVND(result.forward.periodicPrincipalPromo)}
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex justify-between text-xs">
+                            <span className="text-slate-600">
+                              {result.forward.principalFrequency > 1
+                                ? 'Gốc quy đổi / tháng:'
+                                : 'Gốc trả / tháng:'}
+                            </span>
+                            <span className="font-bold">
+                              {result.forward.graceMonths > 0
+                                ? `0 đ (Ân hạn ${result.forward.graceMonths}T đầu)`
+                                : formatVND(result.forward.monthlyPrincipalPromo)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between text-xs">
+                            <span className="text-slate-600">Lãi tháng đầu:</span>
+                            <span className="font-bold">
+                              {formatVND(result.forward.monthlyInterestPromo)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between text-sm font-extrabold text-[#8B1D3B] pt-1 border-t border-rose-200">
+                            <span>
+                              {result.forward.principalFrequency === 1 &&
+                              result.forward.interestFrequency === 1
+                                ? 'Tổng gốc + lãi:'
+                                : 'Quy đổi bình quân / tháng:'}
+                            </span>
+                            <span>
+                              {formatVND(
+                                result.forward.principalFrequency === 1 &&
+                                  result.forward.interestFrequency === 1
+                                  ? result.forward.totalPaymentPromo
+                                  : result.forward.averageMonthlyPaymentPromo
+                              )}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-600">
+                            {result.forward.hasBalloonPrincipal ? (
+                              <span className="font-bold text-[#8B1D3B]">
+                                Gốc tất toán kỳ cuối (T{plan.termMonths}):{' '}
+                                {formatVND(result.forward.balloonPrincipal)}
+                              </span>
+                            ) : (
+                              <>Gốc kỳ cuối: {formatVND(result.forward.lastMonthPrincipal)}</>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    {result.forward.hasAfterPromo && (
+                      <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 tabular-nums">
+                        <div className="text-xs font-extrabold uppercase text-slate-700">
+                          Sau thời gian ưu đãi ({plan.regularRate}%/năm)
+                        </div>
+                        <div className="flex justify-between text-xs">
+                          <span className="text-slate-600">Gốc còn lại sau ƯĐ:</span>
+                          <span className="font-bold">
+                            {formatVND(result.forward.remainingAfterPromo)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-xs">
+                          <span className="text-slate-600">
+                            {result.forward.principalFrequency > 1
+                              ? `Gốc mỗi kỳ (${result.forward.principalFrequency}T):`
+                              : 'Gốc / tháng:'}
+                          </span>
+                          <span className="font-bold">
+                            {result.forward.principalFrequency === 0
+                              ? '0 đ (Trả cuối kỳ)'
+                              : formatVND(
+                                  result.forward.principalFrequency > 1
+                                    ? result.forward.periodicPrincipalAfter
+                                    : result.forward.monthlyPrincipalAfter
+                                )}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-xs">
+                          <span className="text-slate-600">Lãi tháng đầu sau ƯĐ:</span>
+                          <span className="font-bold">
+                            {formatVND(result.forward.monthlyInterestAfter)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-sm font-extrabold text-slate-900 pt-1 border-t border-slate-200">
+                          <span>
+                            {result.forward.principalFrequency === 1 &&
+                            result.forward.interestFrequency === 1
+                              ? 'Tổng gốc + lãi:'
+                              : 'Quy đổi bình quân / tháng:'}
+                          </span>
+                          <span>
+                            {formatVND(
+                              result.forward.principalFrequency === 1 &&
+                                result.forward.interestFrequency === 1
+                                ? result.forward.totalPaymentAfter
+                                : result.forward.averageMonthlyPaymentAfter
+                            )}
+                          </span>
+                        </div>
                       </div>
-                      <div className="flex justify-between text-xs">
-                        <span className="text-slate-600">Lãi tháng đầu:</span>
-                        <span className="font-bold">{formatVND(result.forward.monthlyInterestPromo)}</span>
-                      </div>
-                      <div className="flex justify-between text-sm font-extrabold text-[#8B1D3B] pt-1 border-t border-rose-200">
-                        <span>Tổng gốc + lãi:</span>
-                        <span>{formatVND(result.forward.totalPaymentPromo)}</span>
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        Gốc kỳ cuối: {formatVND(result.forward.lastMonthPrincipal)}
+                    )}
+                  </div>
+
+                  {/* Hộp Lưu ý đưa vào HĐTD — LS thông thường, Quá hạn & Chậm trả */}
+                  <div className="rounded-2xl border border-amber-300 bg-amber-50/80 p-3 space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-extrabold text-amber-950 flex items-center gap-1.5">
+                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                        Lưu ý đưa vào HĐTD (Điều chỉnh LS, Quá hạn &amp; Chậm trả)
+                      </span>
+                      <div className="flex items-center gap-2 text-[11px]">
+                        <label className="flex items-center gap-1 font-bold text-amber-900">
+                          <span>Quá hạn gốc:</span>
+                          <input
+                            type="number"
+                            min={100}
+                            max={200}
+                            value={plan.overduePrincipalMultiplier ?? 150}
+                            onChange={(e) =>
+                              updateField(
+                                'overduePrincipalMultiplier',
+                                Math.max(100, Number(e.target.value) || 150)
+                              )
+                            }
+                            className="w-14 px-1.5 py-0.5 rounded-lg border border-amber-300 bg-white text-center font-bold tabular-nums"
+                          />
+                          <span>%</span>
+                        </label>
+                        <label className="flex items-center gap-1 font-bold text-amber-900">
+                          <span>Chậm trả lãi:</span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={20}
+                            step="0.5"
+                            value={plan.lateInterestRate ?? 10}
+                            onChange={(e) =>
+                              updateField(
+                                'lateInterestRate',
+                                Math.max(0, Number(e.target.value) || 0)
+                              )
+                            }
+                            className="w-14 px-1.5 py-0.5 rounded-lg border border-amber-300 bg-white text-center font-bold tabular-nums"
+                          />
+                          <span>%/năm</span>
+                        </label>
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 tabular-nums">
-                      <div className="text-xs font-extrabold uppercase text-slate-700">
-                        Sau thời gian ưu đãi ({plan.regularRate}%/năm)
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 tabular-nums">
+                      <div className="bg-white/90 rounded-xl px-2.5 py-1.5 border border-amber-200">
+                        <div className="text-[10px] text-slate-500">LS thông thường</div>
+                        <div className="font-extrabold text-slate-900">
+                          {result.contractClauses.regularRate}%/năm
+                        </div>
                       </div>
-                      <div className="flex justify-between text-xs">
-                        <span className="text-slate-600">Gốc còn lại sau ƯĐ:</span>
-                        <span className="font-bold">{formatVND(result.forward.remainingAfterPromo)}</span>
+                      <div className="bg-white/90 rounded-xl px-2.5 py-1.5 border border-amber-200">
+                        <div className="text-[10px] text-slate-500">
+                          LS nợ gốc quá hạn ({result.contractClauses.overduePrincipalMultiplier}%)
+                        </div>
+                        <div className="font-extrabold text-red-700">
+                          {result.contractClauses.overduePrincipalRate}%/năm
+                        </div>
                       </div>
-                      <div className="flex justify-between text-xs">
-                        <span className="text-slate-600">Gốc / tháng:</span>
-                        <span className="font-bold">{formatVND(result.forward.monthlyPrincipalAfter)}</span>
-                      </div>
-                      <div className="flex justify-between text-xs">
-                        <span className="text-slate-600">Lãi tháng đầu sau ƯĐ:</span>
-                        <span className="font-bold">{formatVND(result.forward.monthlyInterestAfter)}</span>
-                      </div>
-                      <div className="flex justify-between text-sm font-extrabold text-slate-900 pt-1 border-t border-slate-200">
-                        <span>Tổng gốc + lãi:</span>
-                        <span>{formatVND(result.forward.totalPaymentAfter)}</span>
+                      <div className="bg-white/90 rounded-xl px-2.5 py-1.5 border border-amber-200">
+                        <div className="text-[10px] text-slate-500">
+                          Lãi quá hạn dự kiến/tháng
+                        </div>
+                        <div className="font-extrabold text-red-700">
+                          {formatVND(result.contractClauses.estimatedMonthlyOverdueInterest)}
+                        </div>
                       </div>
                     </div>
+
+                    <ul className="space-y-1 text-[11px] text-amber-950 list-disc pl-4">
+                      {result.contractClauses.mustStateInContract.map((line, i) => (
+                        <li key={i}>{line}</li>
+                      ))}
+                    </ul>
                   </div>
                 </div>
               ) : (
@@ -851,7 +1380,11 @@ export function LoanPlannerView({
 
               <div className="grid grid-cols-2 gap-3 pt-1 tabular-nums">
                 <div className="bg-white/80 rounded-xl p-2.5 border border-black/10">
-                  <div className="text-[11px] text-slate-600">Còn lại sinh hoạt (Trong ƯĐ)</div>
+                  <div className="text-[11px] text-slate-600">
+                    {result.forward.hasAfterPromo
+                      ? 'Còn lại sinh hoạt (Trong ƯĐ)'
+                      : 'Còn lại sinh hoạt / tháng'}
+                  </div>
                   <div
                     className={`text-base font-extrabold ${
                       result.remainingLivingPromo < 0 ? 'text-red-700' : 'text-slate-900'
@@ -860,17 +1393,53 @@ export function LoanPlannerView({
                     {formatVND(result.remainingLivingPromo)}
                   </div>
                 </div>
-                <div className="bg-white/80 rounded-xl p-2.5 border border-black/10">
-                  <div className="text-[11px] text-slate-600">Còn lại sinh hoạt (Sau ƯĐ)</div>
-                  <div
-                    className={`text-base font-extrabold ${
-                      result.remainingLivingAfter < 0 ? 'text-red-700' : 'text-slate-900'
-                    }`}
-                  >
-                    {formatVND(result.remainingLivingAfter)}
+                {result.forward.hasAfterPromo ? (
+                  <div className="bg-white/80 rounded-xl p-2.5 border border-black/10">
+                    <div className="text-[11px] text-slate-600">Còn lại sinh hoạt (Sau ƯĐ)</div>
+                    <div
+                      className={`text-base font-extrabold ${
+                        result.remainingLivingAfter < 0 ? 'text-red-700' : 'text-slate-900'
+                      }`}
+                    >
+                      {formatVND(result.remainingLivingAfter)}
+                    </div>
                   </div>
-                </div>
+                ) : result.forward.hasBalloonPrincipal ? (
+                  <div className="bg-white/80 rounded-xl p-2.5 border border-black/10">
+                    <div className="text-[11px] text-slate-600">
+                      Gốc cuối kỳ / Tích lũy ước tính
+                    </div>
+                    <div className="text-sm font-extrabold text-slate-900">
+                      {formatVND(result.forward.balloonPrincipal)}
+                    </div>
+                    <div className="text-[10px] text-slate-500">
+                      Tích lũy {plan.termMonths}T: ~{formatVND(result.estimatedSavingsOverTerm)}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-white/80 rounded-xl p-2.5 border border-black/10">
+                    <div className="text-[11px] text-slate-600">Nghĩa vụ trả nợ bình quân</div>
+                    <div className="text-base font-extrabold text-slate-900">
+                      {formatVND(result.forward.averageMonthlyPaymentPromo)}
+                    </div>
+                  </div>
+                )}
               </div>
+
+              {result.forward.hasBalloonPrincipal && (
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Nguồn tất toán gốc cuối kỳ ({formatVND(result.forward.balloonPrincipal)})
+                  </label>
+                  <input
+                    type="text"
+                    value={plan.finalPrincipalSourceNote || ''}
+                    onChange={(e) => updateField('finalPrincipalSourceNote', e.target.value)}
+                    placeholder="Ví dụ: Thưởng cuối năm, nguồn thu kinh doanh, tái tục hạn mức..."
+                    className="w-full px-3 py-2 rounded-xl border border-black/15 bg-white text-xs text-slate-900"
+                  />
+                </div>
+              )}
 
               <ul className="text-xs space-y-1 pt-1">
                 {result.assessmentReasons.map((r, i) => (
