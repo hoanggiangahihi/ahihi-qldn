@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BookmarkPlus,
+  BookOpen,
   Calculator,
   ChevronDown,
   ChevronUp,
@@ -17,6 +18,8 @@ import {
   X,
 } from 'lucide-react';
 import type { RepaymentMethod } from '../types/planner';
+import type { PolicyCategory, PolicyRuleItem } from '../types/policy';
+import { getContextualFtpNotes } from '../utils/policyEngine';
 import type {
   CreditRatingBand,
   FtpConfig,
@@ -49,6 +52,8 @@ interface FtpNimTabProps {
     minTermMonths?: number,
     extra?: { loanAmount?: number; termMonths?: number; repaymentMethod?: RepaymentMethod }
   ) => void;
+  policyRules?: PolicyRuleItem[];
+  onOpenPolicyLibrary?: (cat?: PolicyCategory) => void;
   onToast: (msg: string) => void;
 }
 
@@ -77,9 +82,12 @@ export function FtpNimTab({
   scenarios = [],
   onSaveScenarios,
   onApplyToPlanner,
+  policyRules = [],
+  onOpenPolicyLibrary,
   onToast,
 }: FtpNimTabProps) {
   const [subView, setSubView] = useState<'PRICING' | 'QUICK_NIM' | 'TABLE'>('PRICING');
+  const [ftpPolicyOpen, setFtpPolicyOpen] = useState(true);
 
   // --- State cho Định giá & Tối ưu LS ---
   const [pricingInput, setPricingInput] = useState<FtpPricingInput>(() =>
@@ -106,6 +114,17 @@ export function FtpNimTab({
   const activeConfig = editing ? draft : config;
 
   const pricingResult = useMemo(() => calculateFtpPricing(pricingInput), [pricingInput]);
+
+  const ftpContextualNotes = useMemo(
+    () =>
+      getContextualFtpNotes(
+        policyRules,
+        pricingInput.promoRate,
+        pricingInput.ftpBaseRate,
+        pricingResult.expectedNetNim
+      ),
+    [policyRules, pricingInput.promoRate, pricingInput.ftpBaseRate, pricingResult.expectedNetNim]
+  );
 
   const activeFtpSellRow = useMemo(
     () =>
@@ -903,6 +922,60 @@ export function FtpNimTab({
                 ))}
               </div>
             )}
+
+            {/* Hộp Lưu ý FTP & Tối ưu lợi nhuận (Nội bộ CBTD) */}
+            <div className="rounded-2xl border border-cyan-200 bg-cyan-50/70 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFtpPolicyOpen((v) => !v)}
+                  className="flex items-center gap-1.5 text-left text-xs font-extrabold text-cyan-950"
+                >
+                  <Lock className="w-3.5 h-3.5 text-cyan-700 shrink-0" />
+                  <span>Lưu ý FTP &amp; Tối ưu Lợi nhuận (Nội bộ CBTD)</span>
+                  {ftpPolicyOpen ? (
+                    <ChevronUp className="w-3.5 h-3.5 text-cyan-700" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 text-cyan-700" />
+                  )}
+                </button>
+                {onOpenPolicyLibrary && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenPolicyLibrary('FTP_LAI_SUAT')}
+                    className="px-2.5 py-1 rounded-lg bg-cyan-700 text-white text-[11px] font-bold flex items-center gap-1 hover:bg-cyan-800 shrink-0"
+                  >
+                    <BookOpen className="w-3 h-3" />
+                    <span>Tra Nút 8</span>
+                  </button>
+                )}
+              </div>
+
+              {ftpPolicyOpen && (
+                <div className="space-y-1.5">
+                  {ftpContextualNotes.map((n) => (
+                    <div
+                      key={n.id}
+                      className={`rounded-xl px-2.5 py-2 text-xs border ${
+                        n.level === 'danger'
+                          ? 'bg-rose-50 border-rose-300 text-rose-950'
+                          : n.level === 'warn'
+                            ? 'bg-amber-50 border-amber-200 text-amber-950'
+                            : 'bg-white border-cyan-100 text-slate-800'
+                      }`}
+                    >
+                      <div className="font-bold">{n.title}</div>
+                      <div className="text-[11px] mt-0.5 leading-snug">{n.detail}</div>
+                      {n.docRef && (
+                        <div className="text-[10px] text-cyan-700 font-semibold mt-0.5">
+                          {n.docRef}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </section>
 
           {/* Khối 4: Bảng Độ nhạy 4 kịch bản */}

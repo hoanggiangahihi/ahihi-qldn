@@ -14,12 +14,13 @@ import {
   Upload,
   RefreshCw,
   Monitor,
+  BookOpen,
 } from 'lucide-react';
 import type { OfficerSummary, PortfolioKpi, ScopeMode, SyncMeta } from '../types/loan';
 import type { PostLoanSummary } from '../utils/postLoanEngine';
 import { formatBillionVN, formatDateVN, formatMillionOrBillion } from '../utils/vn';
 
-export type ActiveRoute = 'HOME' | 'BTN1' | 'BTN2' | 'BTN3' | 'BTN4' | 'BTN5' | 'BTN6' | 'BTN7';
+export type ActiveRoute = 'HOME' | 'BTN1' | 'BTN2' | 'BTN3' | 'BTN4' | 'BTN5' | 'BTN6' | 'BTN7' | 'BTN8';
 
 interface HomeDashboardProps {
   isViewer: boolean;
@@ -49,6 +50,7 @@ interface HomeDashboardProps {
   activeCasesCount: number;
   promoCount: number;
   bankScreensCount: number;
+  policyCount?: number;
 }
 
 interface HomeTileConfig {
@@ -101,6 +103,12 @@ const HOME_TILES: HomeTileConfig[] = [
     title: '7. CÁC MÀN HÌNH ÍT DÙNG',
     icon: <Monitor className="w-6 h-6" />,
   },
+  {
+    route: 'BTN8',
+    themeClass: 'glass-tile-cyan',
+    title: '8. Quy chế - Quy định & TSBĐ',
+    icon: <BookOpen className="w-6 h-6" />,
+  },
 ];
 
 export function HomeDashboard({
@@ -131,6 +139,7 @@ export function HomeDashboard({
   activeCasesCount,
   promoCount,
   bankScreensCount,
+  policyCount = 0,
 }: HomeDashboardProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const tileRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -141,7 +150,14 @@ export function HomeDashboard({
   const [launchingRoute, setLaunchingRoute] = useState<ActiveRoute | null>(null);
 
   const visibleTiles = isViewer
-    ? HOME_TILES.filter((t) => t.route === 'BTN1' || t.route === 'BTN4' || t.route === 'BTN6' || t.route === 'BTN7')
+    ? HOME_TILES.filter(
+        (t) =>
+          t.route === 'BTN1' ||
+          t.route === 'BTN4' ||
+          t.route === 'BTN6' ||
+          t.route === 'BTN7' ||
+          t.route === 'BTN8'
+      )
     : HOME_TILES;
 
   const captureTileRects = () => {
@@ -287,6 +303,14 @@ export function HomeDashboard({
               : 'Ghi chú mã màn hình phần mềm ngân hàng'}
           </div>
         );
+      case 'BTN8':
+        return (
+          <div className="text-xs text-cyan-50/90 mt-1 line-clamp-2">
+            {policyCount > 0
+              ? `${policyCount} văn bản/điều khoản • Sàng lọc & LTV`
+              : 'Tra cứu quy chế cho vay, TSBĐ & sàng lọc gói'}
+          </div>
+        );
       default:
         return null;
     }
@@ -305,7 +329,7 @@ export function HomeDashboard({
                 </h1>
                 {isViewer && (
                   <span className="px-2 py-0.5 rounded-full bg-white/20 border border-white/30 text-[11px] font-bold">
-                    👁️ Chỉ xem • Mục 1, 4, 6, 7
+                    👁️ Chỉ xem • Mục 1, 4, 6, 7, 8
                   </span>
                 )}
               </div>

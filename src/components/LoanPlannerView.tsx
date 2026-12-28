@@ -14,7 +14,17 @@ import {
   ChevronDown,
   ChevronUp,
   RotateCcw,
+  BookOpen,
+  Lock,
 } from 'lucide-react';
+import type { CollateralTypeKey, PolicyCategory, PolicyRuleItem } from '../types/policy';
+import {
+  COLLATERAL_TYPE_LABELS,
+  createDefaultCollateralLtvRules,
+  getContextualPlannerNotes,
+  LOAN_CATEGORY_OPTIONS,
+  POLICY_CATEGORY_LABELS,
+} from '../utils/policyEngine';
 import {
   createDefaultFinancialPlan,
   type FinancialPlanInput,
@@ -44,6 +54,12 @@ interface LoanPlannerViewProps {
   onCreateCaseFromPlan: () => Promise<void>;
   onBack: () => void;
   onOpenAi: () => void;
+  policyRules?: PolicyRuleItem[];
+  loanCategory?: PolicyCategory;
+  collateralType?: CollateralTypeKey;
+  onChangeLoanCategory?: (cat: PolicyCategory) => void;
+  onChangeCollateralType?: (col: CollateralTypeKey) => void;
+  onOpenPolicyLibrary?: (cat?: PolicyCategory) => void;
 }
 
 type PlannerTab = 'PLAN' | 'INCOME' | 'DOCS';
@@ -100,11 +116,44 @@ export function LoanPlannerView({
   onCreateCaseFromPlan,
   onBack,
   onOpenAi,
+  policyRules = [],
+  loanCategory = 'CHO_VAY_THONG_THUONG',
+  collateralType = 'BDS',
+  onChangeLoanCategory,
+  onChangeCollateralType,
+  onOpenPolicyLibrary,
 }: LoanPlannerViewProps) {
   const [subTab, setSubTab] = useState<PlannerTab>('PLAN');
   const [calcMode, setCalcMode] = useState<'FORWARD' | 'REVERSE'>('FORWARD');
   const [showSchedule, setShowSchedule] = useState(false);
+  const [policyBoxOpen, setPolicyBoxOpen] = useState(true);
+  const [localLoanCategory, setLocalLoanCategory] = useState<PolicyCategory>(loanCategory);
+  const [localCollateralType, setLocalCollateralType] = useState<CollateralTypeKey>(collateralType);
   const [scheduleLimit, setScheduleLimit] = useState<number>(24);
+
+  const activeLoanCategory = onChangeLoanCategory ? loanCategory : localLoanCategory;
+  const activeCollateralType = onChangeCollateralType ? collateralType : localCollateralType;
+
+  const ltvRules = useMemo(() => createDefaultCollateralLtvRules(), []);
+  const contextualNotes = useMemo(
+    () =>
+      getContextualPlannerNotes(
+        policyRules,
+        ltvRules,
+        activeLoanCategory,
+        activeCollateralType,
+        plan.loanAmount,
+        plan.collateralValue
+      ),
+    [
+      policyRules,
+      ltvRules,
+      activeLoanCategory,
+      activeCollateralType,
+      plan.loanAmount,
+      plan.collateralValue,
+    ]
+  );
   const [copiedZalo, setCopiedZalo] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [toast, setToast] = useState('');
@@ -628,6 +677,105 @@ export function LoanPlannerView({
                   )}
                 </div>
               )}
+
+              {/* Hộp Lưu ý Quy định & TSBĐ (Nội bộ CBTD - không xuất Zalo) */}
+              <div className="rounded-2xl border border-cyan-200 bg-cyan-50/70 p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPolicyBoxOpen((v) => !v)}
+                    className="flex items-center gap-1.5 text-left text-xs font-extrabold text-cyan-950"
+                  >
+                    <Lock className="w-3.5 h-3.5 text-cyan-700 shrink-0" />
+                    <span>Lưu ý Quy định &amp; TSBĐ (Nội bộ CBTD)</span>
+                    {policyBoxOpen ? (
+                      <ChevronUp className="w-3.5 h-3.5 text-cyan-700" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5 text-cyan-700" />
+                    )}
+                  </button>
+                  {onOpenPolicyLibrary && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenPolicyLibrary(activeLoanCategory)}
+                      className="px-2.5 py-1 rounded-lg bg-cyan-700 text-white text-[11px] font-bold flex items-center gap-1 hover:bg-cyan-800 shrink-0"
+                    >
+                      <BookOpen className="w-3 h-3" />
+                      <span>Tra Nút 8</span>
+                    </button>
+                  )}
+                </div>
+
+                {policyBoxOpen && (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[11px] font-bold text-cyan-900 mb-0.5">
+                          Loại hình cho vay
+                        </label>
+                        <select
+                          value={activeLoanCategory}
+                          onChange={(e) => {
+                            const next = e.target.value as PolicyCategory;
+                            if (onChangeLoanCategory) onChangeLoanCategory(next);
+                            else setLocalLoanCategory(next);
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-xl border border-cyan-200 bg-white text-base text-slate-900"
+                        >
+                          {LOAN_CATEGORY_OPTIONS.map((c) => (
+                            <option key={c} value={c}>
+                              {POLICY_CATEGORY_LABELS[c]}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-cyan-900 mb-0.5">
+                          Loại TSBĐ áp dụng
+                        </label>
+                        <select
+                          value={activeCollateralType}
+                          onChange={(e) => {
+                            const next = e.target.value as CollateralTypeKey;
+                            if (onChangeCollateralType) onChangeCollateralType(next);
+                            else setLocalCollateralType(next);
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-xl border border-cyan-200 bg-white text-base text-slate-900"
+                        >
+                          {(Object.keys(COLLATERAL_TYPE_LABELS) as CollateralTypeKey[]).map((k) => (
+                            <option key={k} value={k}>
+                              {COLLATERAL_TYPE_LABELS[k]}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {contextualNotes.map((n) => (
+                        <div
+                          key={n.id}
+                          className={`rounded-xl px-2.5 py-2 text-xs border ${
+                            n.level === 'danger'
+                              ? 'bg-rose-50 border-rose-300 text-rose-950'
+                              : n.level === 'warn'
+                                ? 'bg-amber-50 border-amber-200 text-amber-950'
+                                : 'bg-white border-cyan-100 text-slate-800'
+                          }`}
+                        >
+                          <div className="font-bold">{n.title}</div>
+                          <div className="text-[11px] mt-0.5 leading-snug">{n.detail}</div>
+                          {n.docRef && (
+                            <div className="text-[10px] text-cyan-700 font-semibold mt-0.5">
+                              {n.docRef}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
 
               {/* Toggle Lịch trả nợ */}
               <button

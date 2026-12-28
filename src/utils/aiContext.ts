@@ -3,7 +3,9 @@ import type { FinancialPlanInput, FinancialPlanResult } from '../types/planner';
 import type { PostLoanState } from '../types/postLoan';
 import type { DepositRateConfig, FtpConfig, FtpPricingScenario } from '../types/rates';
 import type { LoanCase, PromoPackage, QuickNote } from '../types/workflow';
+import type { CollateralLtvRule, PolicyRuleItem } from '../types/policy';
 import { getBenchmark12MDepositRate } from './ratesEngine';
+import { POLICY_CATEGORY_LABELS } from './policyEngine';
 import { computeCaseProgress, PROMO_GROUP_LABELS } from './workflowEngine';
 import type { Check30Item, PostLoanSummary, RevaluationItem } from './postLoanEngine';
 import { formatBillionVN, formatDateVN, formatPercentVN, formatVND } from './vn';
@@ -326,4 +328,31 @@ export async function askGemini(
     throw new Error('Gemini không trả về nội dung.');
   }
   return answer.trim();
+}
+
+export function buildPolicyAiContext(
+  rules: PolicyRuleItem[],
+  ltvRules: CollateralLtvRule[],
+  todayISO: string
+): string {
+  const activeCount = rules.filter((r) => r.status === 'ACTIVE').length;
+  const lines = rules.map((r, i) => {
+    const statusLabel = r.status === 'ACTIVE' ? 'Đang hiệu lực' : 'Khung mẫu';
+    return `${i + 1}. [${POLICY_CATEGORY_LABELS[r.category]} | ${statusLabel}] ${r.title} (${r.docRef})\n   - Tóm tắt: ${r.summary}\n   - Thông số: ${r.keyNumbers.replace(/\n/g, ' | ')}\n   - Nội bộ CBTD: ${r.internalNote || '(Không)'}`;
+  });
+  const ltvLines = ltvRules
+    .filter((x) => x.maxLtvPercent > 0)
+    .map((x) => `- ${x.label}: tối đa ${x.maxLtvPercent}% (${x.docRef})`);
+
+  return [
+    `Ngữ cảnh màn hình: 8. Quy chế - Quy định & Tài sản bảo đảm | Ngày hôm nay: ${formatDateVN(todayISO)}`,
+    `Tổng số mục quy định: ${rules.length} (${activeCount} đang hiệu lực).`,
+    'LƯU Ý BẢO MẬT: Không đưa thông tin ghi chú nội bộ CBTD (internalNote) hoặc cảnh báo phạt FTP nội bộ vào tin nhắn tư vấn gửi khách hàng.',
+    '',
+    'TRẦN CẤP TÍN DỤNG TỐI ĐA TRÊN TSBĐ (LTV):',
+    ...ltvLines,
+    '',
+    'CHI TIẾT QUY ĐỊNH:',
+    ...(lines.length ? lines : ['(Chưa có quy định)']),
+  ].join('\n');
 }

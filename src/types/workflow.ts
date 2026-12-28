@@ -1,4 +1,5 @@
 import type { LoanPurpose } from './planner';
+import type { PolicyRuleItem } from './policy';
 import type { DepositRateConfig, FtpConfig, FtpPricingScenario } from './rates';
 
 export type PromoGroup =
@@ -108,4 +109,5 @@ export interface WorkspaceData {
   ftpScenarios?: FtpPricingScenario[];
   bankScreens?: BankScreenItem[];
   customDocTypes?: string[];
+  policyRules?: PolicyRuleItem[];
 }

@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import type { RepaymentMethod } from '../types/planner';
+import type { PolicyCategory, PolicyRuleItem } from '../types/policy';
 import type { DepositRateConfig, FtpConfig, FtpPricingScenario } from '../types/rates';
 import type { PromoGroup, PromoPackage, PromoRateTier } from '../types/workflow';
 import {
@@ -52,6 +53,9 @@ interface PromoPackagesViewProps {
   todayISO: string;
   onBack: () => void;
   onOpenAi: () => void;
+  initialTab?: 'PROMOS' | 'FEES' | 'DEPOSIT' | 'FTP';
+  policyRules?: PolicyRuleItem[];
+  onOpenPolicyLibrary?: (cat?: PolicyCategory) => void;
 }
 
 const EMPTY_FORM = (): PromoPackage => ({
@@ -84,8 +88,11 @@ export function PromoPackagesView({
   todayISO,
   onBack,
   onOpenAi,
+  initialTab = 'PROMOS',
+  policyRules = [],
+  onOpenPolicyLibrary,
 }: PromoPackagesViewProps) {
-  const [activeTab, setActiveTab] = useState<'PROMOS' | 'FEES' | 'DEPOSIT' | 'FTP'>('PROMOS');
+  const [activeTab, setActiveTab] = useState<'PROMOS' | 'FEES' | 'DEPOSIT' | 'FTP'>(initialTab);
   const [summaryOpen, setSummaryOpen] = useState(true);
   const [groupFilter, setGroupFilter] = useState<'ALL' | PromoGroup>('ALL');
   const [search, setSearch] = useState('');
@@ -279,6 +286,8 @@ export function PromoPackagesView({
             scenarios={ftpScenarios}
             onSaveScenarios={onSaveFtpScenarios}
             onApplyToPlanner={onApplyToPlanner}
+            policyRules={policyRules}
+            onOpenPolicyLibrary={onOpenPolicyLibrary}
             onToast={showToast}
           />
         )}

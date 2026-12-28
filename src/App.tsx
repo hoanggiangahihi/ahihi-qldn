@@ -13,6 +13,7 @@ import {
 import {
   hasMigratedGasBankScreensV2,
   hasMigratedGasFtpV2,
+  hasMigratedGasPolicyV2,
   hasMigratedGasPromosV4,
   loadAllLocalState,
   loadLoanNotesLocal,
@@ -21,6 +22,7 @@ import {
   loadWorkspaceLocal,
   markMigratedGasBankScreensV2,
   markMigratedGasFtpV2,
+  markMigratedGasPolicyV2,
   markMigratedGasPromosV4,
   saveCollateralsLocal,
   saveLoanNotesLocal,
@@ -42,6 +44,7 @@ import {
   type PostLoanState,
 } from './types/postLoan';
 import type { DepositRateConfig, FtpConfig, FtpPricingScenario } from './types/rates';
+import type { CollateralTypeKey, PolicyCategory, PolicyRuleItem } from './types/policy';
 import type {
   BankScreenItem,
   LoanCase,
@@ -75,15 +78,22 @@ import {
   buildNotesAiContext,
   buildPipelineAiContext,
   buildPlannerAiContext,
+  buildPolicyAiContext,
   buildPostLoanAiContext,
   buildPromoAiContext,
 } from './utils/aiContext';
+import {
+  createDefaultCollateralLtvRules,
+  createDefaultPolicyRules,
+  migratePolicyRules,
+} from './utils/policyEngine';
 import { LoanPlannerView } from './components/LoanPlannerView';
 import { PostLoanView } from './components/PostLoanView';
 import { PromoPackagesView } from './components/PromoPackagesView';
 import { CustomerNotesView } from './components/CustomerNotesView';
 import { LoanPipelineView } from './components/LoanPipelineView';
 import { BankScreensView } from './components/BankScreensView';
+import { PolicyLibraryView } from './components/PolicyLibraryView';
 import { filterLoanNotesByOfficer, mergeLoanNotes } from './utils/loanNotesEngine';
 import { mergeLoansWithLnma, parseXlsBuffer } from './utils/xlsParser';
 import {
@@ -109,7 +119,7 @@ import { AiAssistantDrawer } from './components/AiAssistantDrawer';
 import { SettingsModal } from './components/SettingsModal';
 import { LiquidGlassDock } from './components/LiquidGlassDock';
 
-const VIEWER_ALLOWED_ROUTES: ActiveRoute[] = ['HOME', 'BTN1', 'BTN4', 'BTN6', 'BTN7'];
+const VIEWER_ALLOWED_ROUTES: ActiveRoute[] = ['HOME', 'BTN1', 'BTN4', 'BTN6', 'BTN7', 'BTN8'];
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -152,6 +162,17 @@ export function App() {
   const [bankScreens, setBankScreens] = useState<BankScreenItem[]>(() =>
     createDefaultBankScreens(todayISO)
   );
+  const [policyRules, setPolicyRules] = useState<PolicyRuleItem[]>(() =>
+    createDefaultPolicyRules(todayISO)
+  );
+  const [promoInitialTab, setPromoInitialTab] = useState<'PROMOS' | 'FEES' | 'DEPOSIT' | 'FTP'>(
+    'PROMOS'
+  );
+  const [policyInitialCategory, setPolicyInitialCategory] = useState<PolicyCategory | 'ALL'>('ALL');
+  const [plannerLoanCategory, setPlannerLoanCategory] = useState<PolicyCategory>(
+    'CHO_VAY_THONG_THUONG'
+  );
+  const [plannerCollateralType, setPlannerCollateralType] = useState<CollateralTypeKey>('BDS');
   const [customDocTypes, setCustomDocTypes] = useState<string[]>([]);
 
   useEffect(() => {
@@ -177,6 +198,7 @@ export function App() {
       if (ws.ftpConfig) setFtpConfig(ws.ftpConfig);
       setFtpScenarios(ws.ftpScenarios || []);
       if (ws.bankScreens) setBankScreens(ws.bankScreens);
+      if (ws.policyRules) setPolicyRules(ws.policyRules);
       setCustomDocTypes(ws.customDocTypes || []);
       setLoanNotes(state.settings.accessRole === 'VIEWER' ? [] : notesLocal);
       if (state.settings.accessRole === 'VIEWER') {
@@ -495,6 +517,20 @@ export function App() {
         }
       }
 
+      const remotePolicyRules = res.workspace?.policyRules;
+      let syncedPolicyRules =
+        remotePolicyRules && remotePolicyRules.length > 0 ? remotePolicyRules : policyRules;
+      let migratedRemotePolicy = false;
+      if (remotePolicyRules && remotePolicyRules.length > 0) {
+        const gasPolicyV2Done = await hasMigratedGasPolicyV2();
+        if (!gasPolicyV2Done) {
+          const migrated = migratePolicyRules(remotePolicyRules, todayISO);
+          syncedPolicyRules = migrated.rules;
+          migratedRemotePolicy = migrated.changed;
+          await markMigratedGasPolicyV2();
+        }
+      }
+
       const nextWs: WorkspaceData = {
         promoPackages: syncedPromos,
         quickNotes:
@@ -513,6 +549,7 @@ export function App() {
             : ftpScenarios,
         bankScreens: syncedBankScreens,
         customDocTypes: res.workspace?.customDocTypes || customDocTypes,
+        policyRules: syncedPolicyRules,
       };
       const nextNotes = mergeLoanNotes(loanNotes, res.loanNotes || []);
 
@@ -533,6 +570,7 @@ export function App() {
       setLoanCases(nextWs.loanCases);
       setLoanNotes(nextNotes);
       setBankScreens(nextWs.bankScreens || bankScreens);
+      setPolicyRules(nextWs.policyRules || policyRules);
       setCustomDocTypes(nextWs.customDocTypes || []);
       if (nextWs.depositRates) setDepositRates(nextWs.depositRates);
       if (nextWs.ftpConfig) setFtpConfig(nextWs.ftpConfig);
@@ -548,7 +586,12 @@ export function App() {
         saveLoanNotesLocal(nextNotes),
       ]);
 
-      if (migratedRemotePromos || migratedRemoteBankScreens || migratedRemoteFtp) {
+      if (
+        migratedRemotePromos ||
+        migratedRemoteBankScreens ||
+        migratedRemoteFtp ||
+        migratedRemotePolicy
+      ) {
         saveWorkspaceToGas(activeSettings.gasUrl, activeSettings.gasApiKey, nextWs).catch(() => {});
       }
 
@@ -605,8 +648,25 @@ export function App() {
       loanCases,
       depositRates,
       ftpConfig,
+      ftpScenarios,
       bankScreens: next,
       customDocTypes,
+      policyRules,
+    });
+  };
+
+  const handleSavePolicyRules = async (next: PolicyRuleItem[]) => {
+    setPolicyRules(next);
+    await persistWorkspace({
+      promoPackages,
+      quickNotes,
+      loanCases,
+      depositRates,
+      ftpConfig,
+      ftpScenarios,
+      bankScreens,
+      customDocTypes,
+      policyRules: next,
     });
   };
 
@@ -754,6 +814,7 @@ export function App() {
     BTN5: '5. Theo dõi công việc sau cho vay',
     BTN6: '6. Thư viện gói vay ưu đãi & Lãi suất',
     BTN7: '7. Các màn hình ít dùng',
+    BTN8: '8. Quy chế - Quy định & TSBĐ',
   };
 
   const activeCasesCount = loanCases.filter((c) => c.status === 'ACTIVE').length;
@@ -793,6 +854,7 @@ export function App() {
           activeCasesCount={activeCasesCount}
           promoCount={promoPackages.length}
           bankScreensCount={bankScreens.length}
+          policyCount={policyRules.length}
         />
       )}
 
@@ -812,6 +874,15 @@ export function App() {
             await handleSaveCase(newCase);
             setSelectedCaseId(newCase.id);
             setRoute('BTN2');
+          }}
+          policyRules={policyRules}
+          loanCategory={plannerLoanCategory}
+          collateralType={plannerCollateralType}
+          onChangeLoanCategory={setPlannerLoanCategory}
+          onChangeCollateralType={setPlannerCollateralType}
+          onOpenPolicyLibrary={(cat) => {
+            setPolicyInitialCategory(cat || 'ALL');
+            setRoute('BTN8');
           }}
           onBack={() => setRoute('HOME')}
           onOpenAi={() => setAiOpen(true)}
@@ -931,7 +1002,9 @@ export function App() {
 
       {route === 'BTN6' && (
         <PromoPackagesView
+          key={promoInitialTab}
           readOnly={isViewer}
+          initialTab={promoInitialTab}
           packages={promoPackages}
           onSavePackages={handleSavePromos}
           depositRates={depositRates}
@@ -940,6 +1013,11 @@ export function App() {
           onSaveFtpConfig={handleSaveFtpConfig}
           ftpScenarios={ftpScenarios}
           onSaveFtpScenarios={handleSaveFtpScenarios}
+          policyRules={policyRules}
+          onOpenPolicyLibrary={(cat) => {
+            setPolicyInitialCategory(cat || 'ALL');
+            setRoute('BTN8');
+          }}
           onApplyToPlanner={(
             promoRate,
             promoMonths,
@@ -976,6 +1054,37 @@ export function App() {
           screens={bankScreens}
           onSaveScreens={handleSaveBankScreens}
           onBack={() => setRoute('HOME')}
+        />
+      )}
+
+      {route === 'BTN8' && (
+        <PolicyLibraryView
+          key={policyInitialCategory}
+          readOnly={isViewer}
+          rules={policyRules}
+          ltvRules={createDefaultCollateralLtvRules()}
+          initialCategory={policyInitialCategory}
+          onSaveRules={handleSavePolicyRules}
+          onApplyToPlanner={({ loanCategory, collateralType, loanAmount, collateralValue }) => {
+            setPlannerLoanCategory(loanCategory);
+            setPlannerCollateralType(collateralType);
+            if (loanAmount || collateralValue) {
+              setCurrentPlan((prev) => ({
+                ...prev,
+                loanAmount: loanAmount ?? prev.loanAmount,
+                collateralValue: collateralValue ?? prev.collateralValue,
+                updatedAt: new Date().toISOString(),
+              }));
+            }
+            setRoute('BTN1');
+          }}
+          onOpenFtpTab={() => {
+            setPromoInitialTab('FTP');
+            setRoute('BTN6');
+          }}
+          todayISO={todayISO}
+          onBack={() => setRoute('HOME')}
+          onOpenAi={() => setAiOpen(true)}
         />
       )}
 
@@ -1032,7 +1141,14 @@ export function App() {
                           ftpConfig,
                           ftpScenarios
                         )
-                    : undefined
+                    : route === 'BTN8'
+                      ? () =>
+                          buildPolicyAiContext(
+                            policyRules,
+                            createDefaultCollateralLtvRules(),
+                            todayISO
+                          )
+                      : undefined
         }
         customPrompts={
           route === 'BTN1'
@@ -1063,6 +1179,12 @@ export function App() {
                         'So sánh ưu nhược điểm giữa các gói ưu đãi hiện có để tư vấn cho khách mua nhà.',
                         'Viết đoạn giới thiệu ngắn gọn các gói lãi suất ưu đãi để đăng/gửi Zalo khách hàng.',
                       ]
+                    : route === 'BTN8'
+                      ? [
+                          'Khách hỏi vay mua nhà/đất thế chấp QSDĐ, tỷ lệ LTV tối đa và hồ sơ cần lưu ý những gì?',
+                          'Khách muốn vay trả nợ trước hạn TCTD khác hoặc cầm cố sổ tiết kiệm thì điều kiện cốt lõi là gì?',
+                          'Tóm tắt các lưu ý bảo hiểm TSBĐ và quyền thu giữ TSBĐ theo CV 15266 để kiểm tra HĐTC.',
+                        ]
                     : isViewer && (route === 'HOME' || route === 'BTN4')
                       ? [
                           `Đánh giá tổng quan chất lượng tín dụng, nợ xấu và tỷ lệ Nhóm 2 của ${scopeLabel}.`,

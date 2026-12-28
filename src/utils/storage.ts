@@ -22,6 +22,7 @@ import {
   migrateBankScreens,
   migratePromoPackages,
 } from './workflowEngine';
+import { createDefaultPolicyRules, migratePolicyRules } from './policyEngine';
 
 const KEYS = {
   LOANS: 'ahihi_loans_v1',
@@ -40,6 +41,8 @@ const KEYS = {
   FTP_GAS_SEED_VERSION: 'ahihi_ftp_gas_seed_v2',
   BANK_SCREENS_SEED_VERSION: 'ahihi_bank_screens_seed_v2',
   BANK_SCREENS_GAS_SEED_VERSION: 'ahihi_bank_screens_gas_seed_v2',
+  POLICY_SEED_VERSION: 'ahihi_policy_seed_v2',
+  POLICY_GAS_SEED_VERSION: 'ahihi_policy_gas_seed_v2',
 };
 
 export async function loadAllLocalState(): Promise<{
@@ -119,12 +122,14 @@ export async function savePostLoanStateLocal(state: PostLoanState): Promise<void
 }
 
 export async function loadWorkspaceLocal(todayISO: string): Promise<WorkspaceData> {
-  const [stored, migratedV2, migratedBankScreensV2, migratedFtpV2] = await Promise.all([
-    get<Partial<WorkspaceData>>(KEYS.WORKSPACE),
-    get<boolean>(KEYS.PROMO_SEED_VERSION),
-    get<boolean>(KEYS.BANK_SCREENS_SEED_VERSION),
-    get<boolean>(KEYS.FTP_SEED_VERSION),
-  ]);
+  const [stored, migratedV2, migratedBankScreensV2, migratedFtpV2, migratedPolicyV1] =
+    await Promise.all([
+      get<Partial<WorkspaceData>>(KEYS.WORKSPACE),
+      get<boolean>(KEYS.PROMO_SEED_VERSION),
+      get<boolean>(KEYS.BANK_SCREENS_SEED_VERSION),
+      get<boolean>(KEYS.FTP_SEED_VERSION),
+      get<boolean>(KEYS.POLICY_SEED_VERSION),
+    ]);
 
   const quickNotes = stored?.quickNotes || [];
   const loanCases = stored?.loanCases || [];
@@ -171,6 +176,19 @@ export async function loadWorkspaceLocal(todayISO: string): Promise<WorkspaceDat
     promoPackages = stored.promoPackages;
   }
 
+  let policyRules: WorkspaceData['policyRules'];
+  let policyChanged = false;
+  if (!stored?.policyRules || stored.policyRules.length === 0) {
+    policyRules = createDefaultPolicyRules(todayISO);
+    policyChanged = Boolean(stored);
+  } else if (!migratedPolicyV1) {
+    const migrated = migratePolicyRules(stored.policyRules, todayISO);
+    policyRules = migrated.rules;
+    policyChanged = migrated.changed;
+  } else {
+    policyRules = stored.policyRules;
+  }
+
   const nextWs: WorkspaceData = {
     promoPackages,
     quickNotes,
@@ -180,9 +198,10 @@ export async function loadWorkspaceLocal(todayISO: string): Promise<WorkspaceDat
     ftpScenarios,
     bankScreens,
     customDocTypes,
+    policyRules,
   };
 
-  if (promoChanged || bankScreensChanged || ftpChanged) {
+  if (promoChanged || bankScreensChanged || ftpChanged || policyChanged) {
     await saveWorkspaceLocal(nextWs);
   }
   if (!migratedV2) {
@@ -193,6 +212,9 @@ export async function loadWorkspaceLocal(todayISO: string): Promise<WorkspaceDat
   }
   if (!migratedFtpV2) {
     await set(KEYS.FTP_SEED_VERSION, true);
+  }
+  if (!migratedPolicyV1) {
+    await set(KEYS.POLICY_SEED_VERSION, true);
   }
 
   return nextWs;
@@ -220,6 +242,14 @@ export async function hasMigratedGasBankScreensV2(): Promise<boolean> {
 
 export async function markMigratedGasBankScreensV2(): Promise<void> {
   await set(KEYS.BANK_SCREENS_GAS_SEED_VERSION, true);
+}
+
+export async function hasMigratedGasPolicyV2(): Promise<boolean> {
+  return Boolean(await get<boolean>(KEYS.POLICY_GAS_SEED_VERSION));
+}
+
+export async function markMigratedGasPolicyV2(): Promise<void> {
+  await set(KEYS.POLICY_GAS_SEED_VERSION, true);
 }
 
 export async function saveWorkspaceLocal(data: WorkspaceData): Promise<void> {
