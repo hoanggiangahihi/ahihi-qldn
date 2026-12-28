@@ -1,9 +1,17 @@
+import { createDefaultFinancialPlan } from '../types/planner';
 import type {
+  CreditRatingBand,
   DepositRateConfig,
   FtpConfig,
+  FtpPricingAlert,
+  FtpPricingInput,
+  FtpPricingResult,
+  FtpSellRow,
+  FtpSensitivityRow,
   NimCalculationResult,
   RateCustomerSegment,
 } from '../types/rates';
+import { buildRepaymentSchedule, calculateFinancialPlan } from './loanCalculator';
 import { formatDateVN } from './vn';
 import { formatRateVN } from './workflowEngine';
 
@@ -84,29 +92,29 @@ export function createDefaultDepositRateConfig(): DepositRateConfig {
 
 export function createDefaultFtpConfig(): FtpConfig {
   return {
-    docRef: '1251 & 1469/NHNo.HNI-KH&QLRR',
-    effectiveDate: '2024-09-09',
-    isDraftOldData: true,
+    docRef: '17529/NHNo-ALCO (Bán vốn) & 1251/1469/NHNo.HNI (Mua vốn)',
+    effectiveDate: '2026-10-09',
+    isDraftOldData: false,
     adjustRuleNote:
-      'Kỳ xác định lại FTP bán: Vay ≤ 12T (DN1–DN6) tối đa 03 tháng; Vay > 12T (DN7–DN12) tối đa 06 tháng; Thấu chi / Thẻ / Đặc thù / Tiền mặt theo thông báo TGĐ. Ngày xác định lại FTP bán: ngày mùng 5 đầu kỳ điều chỉnh tiếp theo (tương ứng ngày định lại LSCV).',
+      'Giá bán vốn VND theo VB 17529/NHNo-ALCO (08/10/2026), áp dụng cho khoản giải ngân từ 09/10/2026. Kỳ xác định lại FTP bán: Vay ≤ 12T (DN1–DN6) tối đa 03 tháng; Vay > 12T (DN7–DN12) tối đa 06 tháng (ngày mùng 5 đầu kỳ điều chỉnh). Lưu ý CV 21043/NHNo-ALCO (27/11/2026): bắt buộc khai báo đầy đủ kỳ định lại lãi suất trên IPCAS để tránh bị thu phí FTP bán bổ sung. Bảng FTP mua vốn (NV1–NV13) tạm giữ mốc 09/2024 chờ cập nhật mới.',
     sellRows: [
-      { id: 'ftp_dn1', code: 'DN1', termLabel: 'Đến 3T', segment: 'CA_NHAN', rate: 3.6, adjustCycle: 'Tối đa 3T' },
-      { id: 'ftp_dn2', code: 'DN2', termLabel: 'Đến 3T', segment: 'TO_CHUC', rate: 3.6, adjustCycle: 'Tối đa 3T' },
-      { id: 'ftp_dn3', code: 'DN3', termLabel: 'Trên 3T – 6T', segment: 'CA_NHAN', rate: 4.3, adjustCycle: 'Tối đa 3T' },
-      { id: 'ftp_dn4', code: 'DN4', termLabel: 'Trên 3T – 6T', segment: 'TO_CHUC', rate: 4.3, adjustCycle: 'Tối đa 3T' },
-      { id: 'ftp_dn5', code: 'DN5', termLabel: 'Trên 6T – 12T mới', segment: 'CA_NHAN', rate: 5.5, adjustCycle: 'Tối đa 3T' },
-      { id: 'ftp_dn6', code: 'DN6', termLabel: 'Trên 6T – 12T mới', segment: 'TO_CHUC', rate: 5.3, adjustCycle: 'Tối đa 3T' },
-      { id: 'ftp_dn7', code: 'DN7', termLabel: 'Trên 12T – 36T', segment: 'CA_NHAN', rate: 5.5, adjustCycle: 'Tối đa 6T' },
-      { id: 'ftp_dn8', code: 'DN8', termLabel: 'Trên 12T – 36T', segment: 'TO_CHUC', rate: 5.7, adjustCycle: 'Tối đa 6T' },
-      { id: 'ftp_dn9', code: 'DN9', termLabel: 'Trên 36T – 60T', segment: 'CA_NHAN', rate: 5.6, adjustCycle: 'Tối đa 6T' },
-      { id: 'ftp_dn10', code: 'DN10', termLabel: 'Trên 36T – 60T', segment: 'TO_CHUC', rate: 5.8, adjustCycle: 'Tối đa 6T' },
-      { id: 'ftp_dn11', code: 'DN11', termLabel: 'Trên 60T', segment: 'CA_NHAN', rate: 5.7, adjustCycle: 'Tối đa 6T' },
-      { id: 'ftp_dn12', code: 'DN12', termLabel: 'Trên 60T', segment: 'TO_CHUC', rate: 5.9, adjustCycle: 'Tối đa 6T' },
-      { id: 'ftp_dn13', code: 'DN13', termLabel: 'Thấu chi', segment: 'CA_NHAN', rate: 3.7, adjustCycle: 'Theo TB TGĐ' },
-      { id: 'ftp_dn14', code: 'DN14', termLabel: 'Thấu chi', segment: 'TO_CHUC', rate: 3.7, adjustCycle: 'Theo TB TGĐ' },
+      { id: 'ftp_dn1', code: 'DN1', termLabel: 'Đến 3T', segment: 'CA_NHAN', rate: 5.8, adjustCycle: 'Tối đa 3T' },
+      { id: 'ftp_dn2', code: 'DN2', termLabel: 'Đến 3T', segment: 'TO_CHUC', rate: 5.8, adjustCycle: 'Tối đa 3T' },
+      { id: 'ftp_dn3', code: 'DN3', termLabel: 'Trên 3T – 6T', segment: 'CA_NHAN', rate: 6.3, adjustCycle: 'Tối đa 3T' },
+      { id: 'ftp_dn4', code: 'DN4', termLabel: 'Trên 3T – 6T', segment: 'TO_CHUC', rate: 6.3, adjustCycle: 'Tối đa 3T' },
+      { id: 'ftp_dn5', code: 'DN5', termLabel: 'Trên 6T – 12T', segment: 'CA_NHAN', rate: 6.8, adjustCycle: 'Tối đa 3T' },
+      { id: 'ftp_dn6', code: 'DN6', termLabel: 'Trên 6T – 12T', segment: 'TO_CHUC', rate: 6.8, adjustCycle: 'Tối đa 3T' },
+      { id: 'ftp_dn7', code: 'DN7', termLabel: 'Trên 12T – 36T', segment: 'CA_NHAN', rate: 7.3, adjustCycle: 'Tối đa 6T' },
+      { id: 'ftp_dn8', code: 'DN8', termLabel: 'Trên 12T – 36T', segment: 'TO_CHUC', rate: 7.3, adjustCycle: 'Tối đa 6T' },
+      { id: 'ftp_dn9', code: 'DN9', termLabel: 'Trên 36T – 60T', segment: 'CA_NHAN', rate: 7.3, adjustCycle: 'Tối đa 6T' },
+      { id: 'ftp_dn10', code: 'DN10', termLabel: 'Trên 36T – 60T', segment: 'TO_CHUC', rate: 7.3, adjustCycle: 'Tối đa 6T' },
+      { id: 'ftp_dn11', code: 'DN11', termLabel: 'Trên 60T', segment: 'CA_NHAN', rate: 7.3, adjustCycle: 'Tối đa 6T' },
+      { id: 'ftp_dn12', code: 'DN12', termLabel: 'Trên 60T', segment: 'TO_CHUC', rate: 7.3, adjustCycle: 'Tối đa 6T' },
+      { id: 'ftp_dn13', code: 'DN13', termLabel: 'Thấu chi', segment: 'CA_NHAN', rate: 6.8, adjustCycle: 'Theo TB TGĐ' },
+      { id: 'ftp_dn14', code: 'DN14', termLabel: 'Thấu chi', segment: 'TO_CHUC', rate: 6.8, adjustCycle: 'Theo TB TGĐ' },
       { id: 'ftp_dn15', code: 'DN15', termLabel: 'Thẻ tín dụng', segment: 'CA_NHAN', rate: 3.3, adjustCycle: 'Theo TB TGĐ' },
-      { id: 'ftp_dn16', code: 'DN16', termLabel: 'Dư nợ đặc thù / NQ30a', segment: 'CHUNG', rate: 3.3, adjustCycle: 'Theo TB TGĐ' },
-      { id: 'ftp_tm', code: 'TM', termLabel: 'Tồn quỹ tiền mặt', segment: 'CHUNG', rate: 2.7, adjustCycle: 'Theo TB TGĐ' },
+      { id: 'ftp_dn16', code: 'DN16', termLabel: 'Dư nợ đặc thù', segment: 'CHUNG', rate: 3.3, adjustCycle: 'Theo TB TGĐ' },
+      { id: 'ftp_tm', code: 'TM', termLabel: 'Tồn quỹ tiền mặt', segment: 'CHUNG', rate: 3.0, adjustCycle: 'Theo TB TGĐ' },
     ],
     buyRows: [
       { id: 'ftp_nv1', code: 'NV1', termLabel: 'KKH & < 1T', segment: 'CA_NHAN', rate: 2.7 },
@@ -246,5 +254,256 @@ export function calculateNim(params: {
     status,
     statusLabel,
     hints,
+  };
+}
+
+const round2 = (v: number): number => Math.round(v * 100) / 100;
+
+export function migrateFtpConfig(existing: FtpConfig): { config: FtpConfig; changed: boolean } {
+  const isLegacy =
+    existing.isDraftOldData === true || existing.docRef.includes('1251 & 1469');
+  if (!isLegacy) {
+    return { config: existing, changed: false };
+  }
+  const latest = createDefaultFtpConfig();
+  return {
+    config: {
+      ...latest,
+      buyRows: existing.buyRows && existing.buyRows.length > 0 ? existing.buyRows : latest.buyRows,
+      updatedAt: new Date().toISOString(),
+    },
+    changed: true,
+  };
+}
+
+export const CREDIT_RATING_EL_MAP: Record<
+  Exclude<CreditRatingBand, 'CUSTOM'>,
+  { label: string; elRate: number }
+> = {
+  A1_A4: { label: 'Hạng A1 – A4 (Rủi ro thấp)', elRate: 0.25 },
+  A5_A8: { label: 'Hạng A5 – A8 (Trung bình)', elRate: 0.45 },
+  A9_A12: { label: 'Hạng A9 – A12 (Rủi ro cao hơn)', elRate: 0.85 },
+};
+
+export function resolveFtpSellRowByTerm(
+  ftpConfig: FtpConfig,
+  segment: RateCustomerSegment,
+  termMonths: number
+): FtpSellRow | undefined {
+  let targetCode: string;
+  if (termMonths <= 3) {
+    targetCode = segment === 'CA_NHAN' ? 'DN1' : 'DN2';
+  } else if (termMonths <= 6) {
+    targetCode = segment === 'CA_NHAN' ? 'DN3' : 'DN4';
+  } else if (termMonths <= 12) {
+    targetCode = segment === 'CA_NHAN' ? 'DN5' : 'DN6';
+  } else if (termMonths <= 36) {
+    targetCode = segment === 'CA_NHAN' ? 'DN7' : 'DN8';
+  } else if (termMonths <= 60) {
+    targetCode = segment === 'CA_NHAN' ? 'DN9' : 'DN10';
+  } else {
+    targetCode = segment === 'CA_NHAN' ? 'DN11' : 'DN12';
+  }
+  return (
+    ftpConfig.sellRows.find((r) => r.code === targetCode) ||
+    ftpConfig.sellRows.find((r) => r.segment === segment || r.segment === 'CHUNG') ||
+    ftpConfig.sellRows[0]
+  );
+}
+
+export function createDefaultFtpPricingInput(ftpConfig: FtpConfig): FtpPricingInput {
+  const row = resolveFtpSellRowByTerm(ftpConfig, 'CA_NHAN', 180);
+  return {
+    segment: 'CA_NHAN',
+    loanAmount: 2_000_000_000,
+    termMonths: 180,
+    promoMonths: 18,
+    promoRate: 8.5,
+    regularRate: 9.5,
+    floorRate: 7.8,
+    repaymentMethod: 'REDUCING_AGRI',
+    ftpRowId: row?.id || 'ftp_dn11',
+    ftpBaseRate: row?.rate ?? 7.3,
+    ftpOverride: false,
+    liquidityPremium: 0.75,
+    cirRate: 0.85,
+    ratingBand: 'A5_A8',
+    elRate: 0.45,
+    nonInterestFeeRate: 0.25,
+    targetNetNim: 1.2,
+    marketCeilingRate: 9.8,
+  };
+}
+
+export function calculateFtpPricing(input: FtpPricingInput): FtpPricingResult {
+  const termMonths = Math.max(1, Math.round(input.termMonths || 1));
+  const promoMonths = Math.max(0, Math.min(termMonths, Math.round(input.promoMonths || 0)));
+  const loanAmount = Math.max(0, input.loanAmount || 0);
+
+  const totalFtp = round2(input.ftpBaseRate + input.liquidityPremium);
+  const breakEvenBeforeFee = round2(totalFtp + input.cirRate + input.elRate);
+  const breakEvenAfterFee = round2(breakEvenBeforeFee - input.nonInterestFeeRate);
+
+  const initialRate = promoMonths > 0 ? input.promoRate : input.regularRate;
+  const expectedGrossNim = round2(initialRate - totalFtp);
+  const expectedNetNim = round2(initialRate - breakEvenAfterFee);
+
+  const optimalRate = round2(Math.max(input.floorRate, breakEvenAfterFee + input.targetNetNim));
+  const negotiationMin = round2(Math.max(input.floorRate, breakEvenAfterFee));
+  const negotiationMax = round2(
+    Math.max(
+      negotiationMin,
+      Math.min(input.marketCeilingRate, Math.max(optimalRate + 0.3, initialRate))
+    )
+  );
+
+  const planInput = {
+    ...createDefaultFinancialPlan(),
+    loanAmount,
+    termMonths,
+    promoMonths,
+    promoRate: input.promoRate,
+    regularRate: input.regularRate,
+    repaymentMethod: input.repaymentMethod,
+  };
+  const plan = calculateFinancialPlan(planInput);
+  const schedule = buildRepaymentSchedule(planInput);
+
+  let promoBalSum = 0;
+  let promoNetProfitSum = 0;
+  let year1BalSum = 0;
+  let year1MonthsCount = 0;
+  let fullBalSum = 0;
+  let fullGrossNimWeightedSum = 0;
+  let fullNetNimWeightedSum = 0;
+  let fullNetProfitSum = 0;
+  let customerTotalInterest = 0;
+
+  for (let i = 0; i < schedule.length; i++) {
+    const row = schedule[i];
+    const m = row.month;
+    const opening = row.openingBalance;
+    customerTotalInterest += row.interest;
+    const monthRate = m <= promoMonths ? input.promoRate : input.regularRate;
+    const monthGrossNim = monthRate - totalFtp;
+    const monthNetNim = monthRate - breakEvenAfterFee;
+
+    fullBalSum += opening;
+    fullGrossNimWeightedSum += opening * monthGrossNim;
+    fullNetNimWeightedSum += opening * monthNetNim;
+    fullNetProfitSum += (opening * (monthNetNim / 100)) / 12;
+
+    if (m <= promoMonths) {
+      promoBalSum += opening;
+      promoNetProfitSum += (opening * (monthNetNim / 100)) / 12;
+    }
+
+    if (m <= 12) {
+      year1BalSum += opening;
+      year1MonthsCount += 1;
+    }
+  }
+
+  const promoAvgBalance = promoMonths > 0 ? Math.round(promoBalSum / promoMonths) : 0;
+  const promoNetProfit = Math.round(promoNetProfitSum);
+
+  const year1AvgBalance = year1MonthsCount > 0 ? Math.round(year1BalSum / year1MonthsCount) : 0;
+  const year1Fraction = year1MonthsCount / 12;
+  const year1NetProfit = Math.round(year1AvgBalance * (expectedNetNim / 100) * year1Fraction);
+
+  const fullTermAvgBalance = schedule.length > 0 ? Math.round(fullBalSum / schedule.length) : 0;
+  const fullTermGrossNim = fullBalSum > 0 ? round2(fullGrossNimWeightedSum / fullBalSum) : 0;
+  const fullTermNetNim = fullBalSum > 0 ? round2(fullNetNimWeightedSum / fullBalSum) : 0;
+  const fullTermNetProfit = Math.round(fullNetProfitSum);
+
+  const buildSensitivityRow = (
+    key: FtpSensitivityRow['key'],
+    label: string,
+    rate: number,
+    isOptimal?: boolean
+  ): FtpSensitivityRow => {
+    const r = round2(rate);
+    const grossNim = round2(r - totalFtp);
+    const netNim = round2(r - breakEvenAfterFee);
+    const y1Profit = Math.round(year1AvgBalance * (netNim / 100) * year1Fraction);
+    return {
+      key,
+      label,
+      rate: r,
+      grossNim,
+      netNim,
+      year1NetProfit: y1Profit,
+      isOptimal,
+    };
+  };
+
+  const sensitivityRows: FtpSensitivityRow[] = [
+    buildSensitivityRow('BREAKEVEN', 'Điểm Hòa vốn (sau phí)', breakEvenAfterFee),
+    buildSensitivityRow('EXPECTED', 'Lãi suất Dự kiến Hiện tại', initialRate),
+    buildSensitivityRow('OPTIMAL', 'Đề xuất Tối ưu (Mục tiêu NIM)', optimalRate, true),
+    buildSensitivityRow('PLUS_50BPS', 'Kịch bản Cộng thêm +0,50%', optimalRate + 0.5),
+  ];
+
+  const alerts: FtpPricingAlert[] = [];
+  if (initialRate < input.floorRate) {
+    alerts.push({
+      level: 'ERROR',
+      text: `Lãi suất dự kiến (${formatRateVN(initialRate)}%) đang thấp hơn Sàn quy định (${formatRateVN(input.floorRate)}%). Cần nâng LSCV hoặc chọn gói phù hợp.`,
+    });
+  }
+  if (expectedNetNim < 0) {
+    alerts.push({
+      level: 'ERROR',
+      text: `NIM Ròng kỳ đầu bị âm (${formatRateVN(expectedNetNim)}%). Khoản vay chưa đủ bù Tổng FTP (${formatRateVN(totalFtp)}%), CIR và EL.`,
+    });
+  } else if (expectedNetNim < input.targetNetNim) {
+    alerts.push({
+      level: 'WARNING',
+      text: `NIM Ròng kỳ đầu (${formatRateVN(expectedNetNim)}%) mỏng hơn mục tiêu (${formatRateVN(input.targetNetNim)}%). Nên đàm phán lên ${formatRateVN(optimalRate)}% hoặc bán chéo dịch vụ ngoài lãi.`,
+    });
+  }
+
+  if (optimalRate > input.marketCeilingRate) {
+    alerts.push({
+      level: 'WARNING',
+      text: `LS Đề xuất Tối ưu (${formatRateVN(optimalRate)}%) vượt Trần cạnh tranh (${formatRateVN(input.marketCeilingRate)}%). Gợi ý: tăng thu phí ngoài lãi (bảo hiểm, TKTT, dịch vụ) để hạ điểm hòa vốn thay vì giảm biên.`,
+    });
+  }
+
+  alerts.push({
+    level: 'INFO',
+    text: 'Lưu ý CV 21043/NHNo-ALCO: Bắt buộc khai báo đầy đủ kỳ định lại lãi suất trên IPCAS khi giải ngân để tránh bị áp phí FTP bán bổ sung.',
+  });
+
+  const status: FtpPricingResult['status'] =
+    initialRate < input.floorRate || expectedNetNim < 0
+      ? 'NEGATIVE'
+      : expectedNetNim < input.targetNetNim || optimalRate > input.marketCeilingRate
+        ? 'WARNING'
+        : 'GOOD';
+
+  return {
+    totalFtp,
+    breakEvenBeforeFee,
+    breakEvenAfterFee,
+    expectedGrossNim,
+    expectedNetNim,
+    optimalRate,
+    negotiationMin,
+    negotiationMax,
+    promoAvgBalance,
+    promoNetProfit,
+    year1AvgBalance,
+    year1NetProfit,
+    fullTermAvgBalance,
+    fullTermGrossNim,
+    fullTermNetNim,
+    fullTermNetProfit,
+    customerFirstMonthPayment: plan.forward.totalPaymentPromo,
+    customerAfterPromoPayment: plan.forward.totalPaymentAfter,
+    customerTotalInterest: Math.round(customerTotalInterest),
+    sensitivityRows,
+    status,
+    alerts,
   };
 }

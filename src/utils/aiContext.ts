@@ -1,7 +1,7 @@
 import type { PortfolioBreakdown, PortfolioKpi, Table1Row, Table2Row } from '../types/loan';
 import type { FinancialPlanInput, FinancialPlanResult } from '../types/planner';
 import type { PostLoanState } from '../types/postLoan';
-import type { DepositRateConfig, FtpConfig } from '../types/rates';
+import type { DepositRateConfig, FtpConfig, FtpPricingScenario } from '../types/rates';
 import type { LoanCase, PromoPackage, QuickNote } from '../types/workflow';
 import { getBenchmark12MDepositRate } from './ratesEngine';
 import { computeCaseProgress, PROMO_GROUP_LABELS } from './workflowEngine';
@@ -187,7 +187,8 @@ export function buildPromoAiContext(
   packages: PromoPackage[],
   todayISO: string,
   depositRates?: DepositRateConfig,
-  ftpConfig?: FtpConfig
+  ftpConfig?: FtpConfig,
+  ftpScenarios?: FtpPricingScenario[]
 ): string {
   const lines = packages.map((p, idx) => {
     const groupLabel = PROMO_GROUP_LABELS[p.group] || p.group;
@@ -217,6 +218,16 @@ export function buildPromoAiContext(
     extraLines.push(
       `[Nội bộ CBTD - FTP bán VND (${ftpConfig.docRef}, hiệu lực ${ftpConfig.effectiveDate})]: ${sellSummary}`
     );
+  }
+  if (ftpScenarios && ftpScenarios.length > 0) {
+    const scSummary = ftpScenarios
+      .slice(0, 6)
+      .map(
+        (s) =>
+          `${s.name}(${(s.input.loanAmount / 1_000_000).toFixed(0)}trđ, ${s.input.termMonths}T, LS ${s.input.promoRate}%, FTP ${s.input.ftpBaseRate}%)`
+      )
+      .join('; ');
+    extraLines.push(`[Nội bộ CBTD - Kịch bản định giá FTP đã lưu]: ${scSummary}`);
   }
   extraLines.push(
     'Biểu phí dịch vụ cho vay KHCN (QĐ 2929/QĐ-NHNo-TCKT, cập nhật QĐ 2803 ngày 25/09/2026): ngắn hạn >70% thời gian vay miễn phí, ≤70% thu 0,5%–1% (tối thiểu 500.000đ); trung dài hạn khi tất toán năm 1: 2%–4%, năm 2: 1,5%–3%, từ năm 3: 1%–2% (tối thiểu 1.000.000đ); không chịu thuế GTGT.'

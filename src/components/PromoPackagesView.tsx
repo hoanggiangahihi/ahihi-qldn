@@ -16,7 +16,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { DepositRateConfig, FtpConfig } from '../types/rates';
+import type { RepaymentMethod } from '../types/planner';
+import type { DepositRateConfig, FtpConfig, FtpPricingScenario } from '../types/rates';
 import type { PromoGroup, PromoPackage, PromoRateTier } from '../types/workflow';
 import {
   buildPromoZaloText,
@@ -39,11 +40,14 @@ interface PromoPackagesViewProps {
   onSaveDepositRates: (next: DepositRateConfig) => Promise<void>;
   ftpConfig: FtpConfig;
   onSaveFtpConfig: (next: FtpConfig) => Promise<void>;
+  ftpScenarios: FtpPricingScenario[];
+  onSaveFtpScenarios: (next: FtpPricingScenario[]) => Promise<void>;
   onApplyToPlanner: (
     promoRate: number,
     promoMonths: number,
     regularRate: number,
-    minTermMonths?: number
+    minTermMonths?: number,
+    extra?: { loanAmount?: number; termMonths?: number; repaymentMethod?: RepaymentMethod }
   ) => void;
   todayISO: string;
   onBack: () => void;
@@ -74,6 +78,8 @@ export function PromoPackagesView({
   onSaveDepositRates,
   ftpConfig,
   onSaveFtpConfig,
+  ftpScenarios,
+  onSaveFtpScenarios,
   onApplyToPlanner,
   todayISO,
   onBack,
@@ -269,6 +275,10 @@ export function PromoPackagesView({
             readOnly={readOnly}
             config={ftpConfig}
             onSave={onSaveFtpConfig}
+            packages={packages}
+            scenarios={ftpScenarios}
+            onSaveScenarios={onSaveFtpScenarios}
+            onApplyToPlanner={onApplyToPlanner}
             onToast={showToast}
           />
         )}

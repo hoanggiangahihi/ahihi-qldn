@@ -1,4 +1,8 @@
+import type { RepaymentMethod } from './planner';
+
 export type RateCustomerSegment = 'CA_NHAN' | 'TO_CHUC';
+
+export type CreditRatingBand = 'A1_A4' | 'A5_A8' | 'A9_A12' | 'CUSTOM';
 
 export interface DepositRateRow {
   id: string;
@@ -64,4 +68,74 @@ export interface NimCalculationResult {
   status: 'GOOD' | 'WARNING' | 'NEGATIVE';
   statusLabel: string;
   hints: string[];
+}
+
+export interface FtpPricingInput {
+  segment: RateCustomerSegment;
+  packageId?: string;
+  loanAmount: number;
+  termMonths: number;
+  promoMonths: number;
+  promoRate: number;
+  regularRate: number;
+  floorRate: number;
+  repaymentMethod: RepaymentMethod;
+  ftpRowId: string;
+  ftpBaseRate: number;
+  ftpOverride?: boolean;
+  liquidityPremium: number;
+  cirRate: number;
+  ratingBand: CreditRatingBand;
+  elRate: number;
+  nonInterestFeeRate: number;
+  targetNetNim: number;
+  marketCeilingRate: number;
+}
+
+export interface FtpPricingScenario {
+  id: string;
+  name: string;
+  input: FtpPricingInput;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FtpSensitivityRow {
+  key: 'BREAKEVEN' | 'EXPECTED' | 'OPTIMAL' | 'PLUS_50BPS';
+  label: string;
+  rate: number;
+  grossNim: number;
+  netNim: number;
+  year1NetProfit: number;
+  isOptimal?: boolean;
+}
+
+export interface FtpPricingAlert {
+  level: 'ERROR' | 'WARNING' | 'INFO';
+  text: string;
+}
+
+export interface FtpPricingResult {
+  totalFtp: number;
+  breakEvenBeforeFee: number;
+  breakEvenAfterFee: number;
+  expectedGrossNim: number;
+  expectedNetNim: number;
+  optimalRate: number;
+  negotiationMin: number;
+  negotiationMax: number;
+  promoAvgBalance: number;
+  promoNetProfit: number;
+  year1AvgBalance: number;
+  year1NetProfit: number;
+  fullTermAvgBalance: number;
+  fullTermGrossNim: number;
+  fullTermNetNim: number;
+  fullTermNetProfit: number;
+  customerFirstMonthPayment: number;
+  customerAfterPromoPayment: number;
+  customerTotalInterest: number;
+  sensitivityRows: FtpSensitivityRow[];
+  status: 'GOOD' | 'WARNING' | 'NEGATIVE';
+  alerts: FtpPricingAlert[];
 }

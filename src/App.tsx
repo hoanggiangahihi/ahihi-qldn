@@ -12,6 +12,7 @@ import {
 } from './types/loan';
 import {
   hasMigratedGasBankScreensV2,
+  hasMigratedGasFtpV2,
   hasMigratedGasPromosV4,
   loadAllLocalState,
   loadLoanNotesLocal,
@@ -19,6 +20,7 @@ import {
   loadSavedPlansLocal,
   loadWorkspaceLocal,
   markMigratedGasBankScreensV2,
+  markMigratedGasFtpV2,
   markMigratedGasPromosV4,
   saveCollateralsLocal,
   saveLoanNotesLocal,
@@ -32,13 +34,14 @@ import {
 import {
   createDefaultFinancialPlan,
   type FinancialPlanInput,
+  type RepaymentMethod,
 } from './types/planner';
 import {
   DEFAULT_POST_LOAN_STATE,
   type CollateralRecord,
   type PostLoanState,
 } from './types/postLoan';
-import type { DepositRateConfig, FtpConfig } from './types/rates';
+import type { DepositRateConfig, FtpConfig, FtpPricingScenario } from './types/rates';
 import type {
   BankScreenItem,
   LoanCase,
@@ -46,7 +49,11 @@ import type {
   QuickNote,
   WorkspaceData,
 } from './types/workflow';
-import { createDefaultDepositRateConfig, createDefaultFtpConfig } from './utils/ratesEngine';
+import {
+  createDefaultDepositRateConfig,
+  createDefaultFtpConfig,
+  migrateFtpConfig,
+} from './utils/ratesEngine';
 import { calculateFinancialPlan } from './utils/loanCalculator';
 import {
   addDaysISO,
@@ -139,6 +146,7 @@ export function App() {
     createDefaultDepositRateConfig()
   );
   const [ftpConfig, setFtpConfig] = useState<FtpConfig>(() => createDefaultFtpConfig());
+  const [ftpScenarios, setFtpScenarios] = useState<FtpPricingScenario[]>([]);
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
   const [loanNotes, setLoanNotes] = useState<LoanNote[]>([]);
   const [bankScreens, setBankScreens] = useState<BankScreenItem[]>(() =>
@@ -167,6 +175,7 @@ export function App() {
       setLoanCases(ws.loanCases);
       if (ws.depositRates) setDepositRates(ws.depositRates);
       if (ws.ftpConfig) setFtpConfig(ws.ftpConfig);
+      setFtpScenarios(ws.ftpScenarios || []);
       if (ws.bankScreens) setBankScreens(ws.bankScreens);
       setCustomDocTypes(ws.customDocTypes || []);
       setLoanNotes(state.settings.accessRole === 'VIEWER' ? [] : notesLocal);
@@ -287,7 +296,7 @@ export function App() {
 
   const persistWorkspace = async (nextWs: WorkspaceData) => {
     if (isViewer) return;
-    const full: WorkspaceData = { bankScreens, customDocTypes, ...nextWs };
+    const full: WorkspaceData = { bankScreens, customDocTypes, ftpScenarios, ...nextWs };
     await saveWorkspaceLocal(full);
     if (settings.gasUrl) {
       saveWorkspaceToGas(settings.gasUrl, settings.gasApiKey, full).catch(() => {});
@@ -377,6 +386,7 @@ export function App() {
           loanCases: [],
           depositRates: res.workspace?.depositRates || depositRates,
           ftpConfig: res.workspace?.ftpConfig || ftpConfig,
+          ftpScenarios: [],
           bankScreens: syncedBankScreens,
           customDocTypes: [],
         };
@@ -404,6 +414,7 @@ export function App() {
         setLoanNotes([]);
         setBankScreens(nextWs.bankScreens || bankScreens);
         setCustomDocTypes([]);
+        setFtpScenarios([]);
         if (nextWs.depositRates) setDepositRates(nextWs.depositRates);
         if (nextWs.ftpConfig) setFtpConfig(nextWs.ftpConfig);
         setSyncMeta(meta);
@@ -471,6 +482,19 @@ export function App() {
         }
       }
 
+      const remoteFtpConfig = res.workspace?.ftpConfig;
+      let syncedFtpConfig = remoteFtpConfig || ftpConfig;
+      let migratedRemoteFtp = false;
+      if (remoteFtpConfig) {
+        const gasFtpV2Done = await hasMigratedGasFtpV2();
+        if (!gasFtpV2Done) {
+          const migrated = migrateFtpConfig(remoteFtpConfig);
+          syncedFtpConfig = migrated.config;
+          migratedRemoteFtp = migrated.changed;
+          await markMigratedGasFtpV2();
+        }
+      }
+
       const nextWs: WorkspaceData = {
         promoPackages: syncedPromos,
         quickNotes:
@@ -482,7 +506,11 @@ export function App() {
             ? res.workspace.loanCases
             : loanCases,
         depositRates: res.workspace?.depositRates || depositRates,
-        ftpConfig: res.workspace?.ftpConfig || ftpConfig,
+        ftpConfig: syncedFtpConfig,
+        ftpScenarios:
+          res.workspace?.ftpScenarios && res.workspace.ftpScenarios.length > 0
+            ? res.workspace.ftpScenarios
+            : ftpScenarios,
         bankScreens: syncedBankScreens,
         customDocTypes: res.workspace?.customDocTypes || customDocTypes,
       };
@@ -508,6 +536,7 @@ export function App() {
       setCustomDocTypes(nextWs.customDocTypes || []);
       if (nextWs.depositRates) setDepositRates(nextWs.depositRates);
       if (nextWs.ftpConfig) setFtpConfig(nextWs.ftpConfig);
+      setFtpScenarios(nextWs.ftpScenarios || []);
       setSyncMeta(meta);
 
       await Promise.all([
@@ -519,7 +548,7 @@ export function App() {
         saveLoanNotesLocal(nextNotes),
       ]);
 
-      if (migratedRemotePromos || migratedRemoteBankScreens) {
+      if (migratedRemotePromos || migratedRemoteBankScreens || migratedRemoteFtp) {
         saveWorkspaceToGas(activeSettings.gasUrl, activeSettings.gasApiKey, nextWs).catch(() => {});
       }
 
@@ -688,6 +717,19 @@ export function App() {
       loanCases,
       depositRates,
       ftpConfig: nextFtp,
+      ftpScenarios,
+    });
+  };
+
+  const handleSaveFtpScenarios = async (nextScenarios: FtpPricingScenario[]) => {
+    setFtpScenarios(nextScenarios);
+    await persistWorkspace({
+      promoPackages,
+      quickNotes,
+      loanCases,
+      depositRates,
+      ftpConfig,
+      ftpScenarios: nextScenarios,
     });
   };
 
@@ -896,18 +938,30 @@ export function App() {
           onSaveDepositRates={handleSaveDepositRates}
           ftpConfig={ftpConfig}
           onSaveFtpConfig={handleSaveFtpConfig}
-          onApplyToPlanner={(promoRate, promoMonths, regularRate, minTermMonths) => {
-            setCurrentPlan((prev) => ({
-              ...prev,
-              promoRate,
-              promoMonths,
-              regularRate,
-              termMonths:
-                minTermMonths && prev.termMonths < minTermMonths
-                  ? minTermMonths
-                  : prev.termMonths,
-              updatedAt: new Date().toISOString(),
-            }));
+          ftpScenarios={ftpScenarios}
+          onSaveFtpScenarios={handleSaveFtpScenarios}
+          onApplyToPlanner={(
+            promoRate,
+            promoMonths,
+            regularRate,
+            minTermMonths,
+            extra?: { loanAmount?: number; termMonths?: number; repaymentMethod?: RepaymentMethod }
+          ) => {
+            setCurrentPlan((prev) => {
+              const targetTerm = extra?.termMonths ?? prev.termMonths;
+              const nextTerm =
+                minTermMonths && targetTerm < minTermMonths ? minTermMonths : targetTerm;
+              return {
+                ...prev,
+                loanAmount: extra?.loanAmount ?? prev.loanAmount,
+                repaymentMethod: extra?.repaymentMethod ?? prev.repaymentMethod,
+                promoRate,
+                promoMonths,
+                regularRate,
+                termMonths: nextTerm,
+                updatedAt: new Date().toISOString(),
+              };
+            });
             setRoute('BTN1');
           }}
           todayISO={todayISO}
@@ -970,7 +1024,14 @@ export function App() {
                         todayISO
                       )
                   : route === 'BTN6'
-                    ? () => buildPromoAiContext(promoPackages, todayISO, depositRates, ftpConfig)
+                    ? () =>
+                        buildPromoAiContext(
+                          promoPackages,
+                          todayISO,
+                          depositRates,
+                          ftpConfig,
+                          ftpScenarios
+                        )
                     : undefined
         }
         customPrompts={

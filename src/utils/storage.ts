@@ -15,7 +15,7 @@ import {
   type PostLoanState,
 } from '../types/postLoan';
 import type { WorkspaceData } from '../types/workflow';
-import { createDefaultDepositRateConfig, createDefaultFtpConfig } from './ratesEngine';
+import { createDefaultDepositRateConfig, createDefaultFtpConfig, migrateFtpConfig } from './ratesEngine';
 import {
   createDefaultBankScreens,
   createDefaultPromoPackages,
@@ -36,6 +36,8 @@ const KEYS = {
   LOAN_NOTES: 'ahihi_loan_notes_v1',
   PROMO_SEED_VERSION: 'ahihi_promo_seed_v4',
   PROMO_GAS_SEED_VERSION: 'ahihi_promo_gas_seed_v4',
+  FTP_SEED_VERSION: 'ahihi_ftp_seed_v2',
+  FTP_GAS_SEED_VERSION: 'ahihi_ftp_gas_seed_v2',
   BANK_SCREENS_SEED_VERSION: 'ahihi_bank_screens_seed_v2',
   BANK_SCREENS_GAS_SEED_VERSION: 'ahihi_bank_screens_gas_seed_v2',
 };
@@ -117,17 +119,31 @@ export async function savePostLoanStateLocal(state: PostLoanState): Promise<void
 }
 
 export async function loadWorkspaceLocal(todayISO: string): Promise<WorkspaceData> {
-  const [stored, migratedV2, migratedBankScreensV2] = await Promise.all([
+  const [stored, migratedV2, migratedBankScreensV2, migratedFtpV2] = await Promise.all([
     get<Partial<WorkspaceData>>(KEYS.WORKSPACE),
     get<boolean>(KEYS.PROMO_SEED_VERSION),
     get<boolean>(KEYS.BANK_SCREENS_SEED_VERSION),
+    get<boolean>(KEYS.FTP_SEED_VERSION),
   ]);
 
   const quickNotes = stored?.quickNotes || [];
   const loanCases = stored?.loanCases || [];
   const depositRates = stored?.depositRates || createDefaultDepositRateConfig();
-  const ftpConfig = stored?.ftpConfig || createDefaultFtpConfig();
+  const ftpScenarios = stored?.ftpScenarios || [];
   const customDocTypes = stored?.customDocTypes || [];
+
+  let ftpConfig: WorkspaceData['ftpConfig'];
+  let ftpChanged = false;
+  if (!stored?.ftpConfig) {
+    ftpConfig = createDefaultFtpConfig();
+    ftpChanged = Boolean(stored);
+  } else if (!migratedFtpV2) {
+    const migratedFtp = migrateFtpConfig(stored.ftpConfig);
+    ftpConfig = migratedFtp.config;
+    ftpChanged = migratedFtp.changed;
+  } else {
+    ftpConfig = stored.ftpConfig;
+  }
 
   let bankScreens: WorkspaceData['bankScreens'];
   let bankScreensChanged = false;
@@ -161,11 +177,12 @@ export async function loadWorkspaceLocal(todayISO: string): Promise<WorkspaceDat
     loanCases,
     depositRates,
     ftpConfig,
+    ftpScenarios,
     bankScreens,
     customDocTypes,
   };
 
-  if (promoChanged || bankScreensChanged) {
+  if (promoChanged || bankScreensChanged || ftpChanged) {
     await saveWorkspaceLocal(nextWs);
   }
   if (!migratedV2) {
@@ -173,6 +190,9 @@ export async function loadWorkspaceLocal(todayISO: string): Promise<WorkspaceDat
   }
   if (!migratedBankScreensV2) {
     await set(KEYS.BANK_SCREENS_SEED_VERSION, true);
+  }
+  if (!migratedFtpV2) {
+    await set(KEYS.FTP_SEED_VERSION, true);
   }
 
   return nextWs;
@@ -184,6 +204,14 @@ export async function hasMigratedGasPromosV4(): Promise<boolean> {
 
 export async function markMigratedGasPromosV4(): Promise<void> {
   await set(KEYS.PROMO_GAS_SEED_VERSION, true);
+}
+
+export async function hasMigratedGasFtpV2(): Promise<boolean> {
+  return Boolean(await get<boolean>(KEYS.FTP_GAS_SEED_VERSION));
+}
+
+export async function markMigratedGasFtpV2(): Promise<void> {
+  await set(KEYS.FTP_GAS_SEED_VERSION, true);
 }
 
 export async function hasMigratedGasBankScreensV2(): Promise<boolean> {
