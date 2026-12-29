@@ -41,8 +41,8 @@ const KEYS = {
   FTP_GAS_SEED_VERSION: 'ahihi_ftp_gas_seed_v2',
   BANK_SCREENS_SEED_VERSION: 'ahihi_bank_screens_seed_v2',
   BANK_SCREENS_GAS_SEED_VERSION: 'ahihi_bank_screens_gas_seed_v2',
-  POLICY_SEED_VERSION: 'ahihi_policy_seed_v2',
-  POLICY_GAS_SEED_VERSION: 'ahihi_policy_gas_seed_v2',
+  POLICY_SEED_VERSION: 'ahihi_policy_seed_v3',
+  POLICY_GAS_SEED_VERSION: 'ahihi_policy_gas_seed_v3',
 };
 
 export async function loadAllLocalState(): Promise<{
@@ -244,11 +244,11 @@ export async function markMigratedGasBankScreensV2(): Promise<void> {
   await set(KEYS.BANK_SCREENS_GAS_SEED_VERSION, true);
 }
 
-export async function hasMigratedGasPolicyV2(): Promise<boolean> {
+export async function hasMigratedGasPolicyV3(): Promise<boolean> {
   return Boolean(await get<boolean>(KEYS.POLICY_GAS_SEED_VERSION));
 }
 
-export async function markMigratedGasPolicyV2(): Promise<void> {
+export async function markMigratedGasPolicyV3(): Promise<void> {
   await set(KEYS.POLICY_GAS_SEED_VERSION, true);
 }
 

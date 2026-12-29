@@ -164,6 +164,10 @@ describe('Nghiệp vụ Nút 1 (loanCalculator + plannerExport)', () => {
     expect(res.forward.balloonPrincipal).toBe(200_000_000);
     expect(res.documents[1].items.some((x) => x.toLowerCase().includes('thấu chi'))).toBe(true);
     expect(res.contractClauses.mustStateInContract.some((x) => x.includes('Thấu chi'))).toBe(true);
+    expect(
+      res.contractClauses.mustStateInContract.some((x) => x.includes('150% lãi suất thấu chi trong hạn'))
+    ).toBe(true);
+    expect(res.contractClauses.overduePrincipalRate).toBe(10.8);
   });
 
   it('Gốc trả theo Quý (3T), lãi hàng tháng — chỉ thu gốc tháng 3, 6, 9, 12', () => {

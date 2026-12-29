@@ -75,10 +75,11 @@ export function resolveRepaymentConfig(input: FinancialPlanInput): ResolvedRepay
       ? Math.max(0, Math.round(input.customPeriodicPrincipal || 0))
       : 0;
 
-  const overduePrincipalMultiplier =
-    input.overduePrincipalMultiplier !== undefined &&
-    Number.isFinite(input.overduePrincipalMultiplier) &&
-    input.overduePrincipalMultiplier >= 0
+  const overduePrincipalMultiplier = isOverdraft
+    ? 150
+    : input.overduePrincipalMultiplier !== undefined &&
+        Number.isFinite(input.overduePrincipalMultiplier) &&
+        input.overduePrincipalMultiplier >= 0
       ? input.overduePrincipalMultiplier
       : 120;
 
@@ -485,8 +486,12 @@ function buildContractClauses(
 ): ContractClausesSummary {
   const loan = Math.max(0, input.loanAmount || 0);
   const regularRate = Math.max(0, input.regularRate || 0);
+  const overdueBaseRate =
+    cfg.isOverdraft && cfg.effectivePromoMonths > 0
+      ? Math.max(0, input.promoRate || regularRate)
+      : regularRate;
   const overduePrincipalRate = Number(
-    ((regularRate * cfg.overduePrincipalMultiplier) / 100).toFixed(2)
+    ((overdueBaseRate * cfg.overduePrincipalMultiplier) / 100).toFixed(2)
   );
   const overdueBase = forward.hasBalloonPrincipal ? forward.balloonPrincipal : loan;
   const estimatedMonthlyOverdueInterest = roundUp10k(
@@ -509,7 +514,9 @@ function buildContractClauses(
   }
 
   mustStateInContract.push(
-    `Lãi suất nợ gốc quá hạn = ${cfg.overduePrincipalMultiplier}% LS cho vay thông thường = ${overduePrincipalRate}%/năm (ước tính ${formatVND(estimatedMonthlyOverdueInterest)}/tháng nếu quá hạn số gốc ${formatVND(overdueBase)}).`
+    cfg.isOverdraft
+      ? `Lãi suất quá hạn thấu chi = ${cfg.overduePrincipalMultiplier}% lãi suất thấu chi trong hạn (${overdueBaseRate}%/năm) = ${overduePrincipalRate}%/năm (ước tính ${formatVND(estimatedMonthlyOverdueInterest)}/tháng nếu quá hạn số gốc ${formatVND(overdueBase)}).`
+      : `Lãi suất nợ gốc quá hạn = ${cfg.overduePrincipalMultiplier}% LS cho vay thông thường = ${overduePrincipalRate}%/năm (ước tính ${formatVND(estimatedMonthlyOverdueInterest)}/tháng nếu quá hạn số gốc ${formatVND(overdueBase)}).`
   );
 
   mustStateInContract.push(
@@ -518,7 +525,7 @@ function buildContractClauses(
 
   if (cfg.isOverdraft) {
     mustStateInContract.push(
-      `Thấu chi hạn mức: Lãi thu hàng tháng theo dư nợ thực tế từng ngày; quá hạn hạn mức chuyển nợ quá hạn theo LS thông thường × ${cfg.overduePrincipalMultiplier}%.`
+      `Thấu chi hạn mức: Lãi thu hàng tháng theo dư nợ thực tế từng ngày; lãi suất quá hạn = ${cfg.overduePrincipalMultiplier}% lãi suất thấu chi trong hạn.`
     );
   }
 
@@ -826,9 +833,15 @@ export function buildPlannerZaloText(
 
   if (includeContractClause) {
     const cc = result.contractClauses;
-    lines.push(
-      `- Lưu ý theo HĐTD: Sau thời hạn ưu đãi/khi đến hạn nếu phát sinh quá hạn sẽ áp dụng LS thông thường (${cc.regularRate}%/năm), LS nợ gốc quá hạn ${cc.overduePrincipalMultiplier}% (${cc.overduePrincipalRate}%/năm) và LS chậm trả lãi ${cc.lateInterestRate}%/năm.`
-    );
+    if (input.purpose === 'THAU_CHI') {
+      lines.push(
+        `- Lưu ý theo HĐ thấu chi: Lãi suất quá hạn = ${cc.overduePrincipalMultiplier}% lãi suất thấu chi trong hạn (${cc.overduePrincipalRate}%/năm) và LS chậm trả lãi ${cc.lateInterestRate}%/năm.`
+      );
+    } else {
+      lines.push(
+        `- Lưu ý theo HĐTD: Sau thời hạn ưu đãi/khi đến hạn nếu phát sinh quá hạn sẽ áp dụng LS thông thường (${cc.regularRate}%/năm), LS nợ gốc quá hạn ${cc.overduePrincipalMultiplier}% (${cc.overduePrincipalRate}%/năm) và LS chậm trả lãi ${cc.lateInterestRate}%/năm.`
+      );
+    }
   }
 
   lines.push(

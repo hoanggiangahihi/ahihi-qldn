@@ -13,7 +13,7 @@ import {
 import {
   hasMigratedGasBankScreensV2,
   hasMigratedGasFtpV2,
-  hasMigratedGasPolicyV2,
+  hasMigratedGasPolicyV3,
   hasMigratedGasPromosV4,
   loadAllLocalState,
   loadLoanNotesLocal,
@@ -22,7 +22,7 @@ import {
   loadWorkspaceLocal,
   markMigratedGasBankScreensV2,
   markMigratedGasFtpV2,
-  markMigratedGasPolicyV2,
+  markMigratedGasPolicyV3,
   markMigratedGasPromosV4,
   saveCollateralsLocal,
   saveLoanNotesLocal,
@@ -522,12 +522,12 @@ export function App() {
         remotePolicyRules && remotePolicyRules.length > 0 ? remotePolicyRules : policyRules;
       let migratedRemotePolicy = false;
       if (remotePolicyRules && remotePolicyRules.length > 0) {
-        const gasPolicyV2Done = await hasMigratedGasPolicyV2();
-        if (!gasPolicyV2Done) {
+        const gasPolicyV3Done = await hasMigratedGasPolicyV3();
+        if (!gasPolicyV3Done) {
           const migrated = migratePolicyRules(remotePolicyRules, todayISO);
           syncedPolicyRules = migrated.rules;
           migratedRemotePolicy = migrated.changed;
-          await markMigratedGasPolicyV2();
+          await markMigratedGasPolicyV3();
         }
       }
 

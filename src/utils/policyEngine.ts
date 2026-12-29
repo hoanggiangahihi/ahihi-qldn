@@ -291,27 +291,31 @@ export function createDefaultPolicyRules(todayISO: string): PolicyRuleItem[] {
     {
       id: 'policy_thau_chi_4468',
       category: 'CHO_VAY_THAU_CHI',
-      title: 'Cho vay theo Hạn mức thấu chi (SĐBS Quy định 1499)',
-      docRef: 'Quyết định 4468/QĐ-NHNo-TD (31/12/2024, HL 15/01/2025) & Mục III CV 15266/NHNo-TD',
+      title: 'Cho vay theo Hạn mức thấu chi (Hợp nhất QĐ 1499 & SĐBS 4468)',
+      docRef:
+        'Quy định 1499/QyĐ-NHNo-TD (23/06/2023, HL 15/08/2023), SĐBS 4468/QyĐ-NHNo-TD (31/12/2024, HL 15/01/2025) & Mục III CV 15266/NHNo-TD',
       effectiveDate: '2025-01-15',
       replacesDocRef:
-        'SĐBS Quy định 1499/QyĐ-NHNo-TD (23/06/2023) — Lưu ý: đang thiếu bản gốc 1499, sẽ hợp nhất bổ sung khi có file',
+        'Hợp nhất toàn văn 1499 (giữ nguyên Điều 1–6, 8–10, 12–22, 24–25 & PL 02, 03/TC) + 4468 (sửa Điều 7, 11, 23.1 & thay PL 01, 04, 05, 06/TC)',
       status: 'ACTIVE',
       summary:
-        'Cấp hạn mức thấu chi trên tài khoản thanh toán cho khách hàng cá nhân (trả lương/hưu trí), hộ KD, khách hàng có STK/Trái phiếu Agribank, có QSDĐ/nhà ở và pháp nhân.',
+        'Cấp hạn mức thấu chi bằng VND trên 01 tài khoản thanh toán duy nhất (tự động hoàn hạn mức khi có giao dịch CÓ; không được rút tiền mặt dưới bất kỳ hình thức nào) để thanh toán chi phí SXKD, dịch vụ, đời sống hợp pháp cho 6 nhóm đối tượng (PL 01/TC đến PL 06/TC).',
       keyNumbers: [
-        '• Thời hạn duy trì hạn mức thấu chi: tối đa 12 tháng (không quá thời hạn còn lại của GTCG/HMTD ngắn hạn)',
-        '• Tín chấp từ lương (PL 01/TC): NLĐ Agribank ≤ 12T lương (tối đa 1 tỷ) • CBCCVC ĐV hợp tác ≤ 12T (tối đa 500 tr) • Lương qua Agribank ≤ 12T (tối đa 200 tr) • Công nhân KCN/KCX ≤ 6T (tối đa 20 tr)',
-        '• Cầm cố STK/Trái phiếu Agribank (PL 04/TC): Cá nhân/DNTN tối đa 5 tỷ • Pháp nhân tối đa 20 tỷ (Trái phiếu 90%; TG VND ≤12T 100%; >12T 90%; USD ≤12T 85%)',
-        '• Thế chấp QSDĐ/Nhà ở (PL 05/TC): Cá nhân/chủ DNTN tối đa 5 tỷ • Pháp nhân tối đa 10 tỷ • Không vượt quá 50% giá trị TSBĐ (XHTD A1–A8)',
-        '• Pháp nhân (PL 06/TC): tối đa 20% tổng hạn mức vay vốn ngắn hạn trong kỳ',
+        '• Thời hạn duy trì HM: tối đa 12 tháng (không quá thời hạn còn lại của GTCG/HMTD ngắn hạn); hết hạn phải trả hết nợ (số dư TK không âm)',
+        '• Lãi suất quá hạn thấu chi: 150% lãi suất cho vay thấu chi trong hạn',
+        '• PL 01/TC — Tín chấp từ lương (4468): NLĐ Agribank (HĐ KXDTH hoặc HĐ có TH + công tác ≥1 năm) ≤ 12T lương (tối đa 1 tỷ) • CBCCVC ĐV hợp tác ≤ 12T (tối đa 500 tr) • Trả lương qua Agribank ≤ 12T (tối đa 200 tr) • Công nhân KCN/KCX ≤ 6T (tối đa 20 tr) • Hưu trí ≤ 6T (tối đa 30 tr) • Đối tượng khác theo CT của TGĐ ≤ 12T (tối đa 1 tỷ)',
+        '• PL 02/TC — Cá nhân/HGĐ vay theo hạn mức (1499, gồm vay quy mô nhỏ & vay không TSBĐ theo CS Chính phủ): tối đa 100 triệu đồng, nằm trong tổng HM cho vay cá nhân',
+        '• PL 03/TC — HKD có ĐKKD, chủ trang trại (1499): tối đa 1 tỷ đồng; đồng thời ≤ 30% HM cho vay và ≤ 20% doanh số chuyển tiền vào TKTT tại Agribank 12 tháng liền kề (đang vay HM & quan hệ vay/TK ≥ 2 năm)',
+        '• PL 04/TC — Cầm cố Trái phiếu Agribank / Tiền gửi có kỳ hạn tại Agribank (4468): Cá nhân/DNTN tối đa 5 tỷ • Pháp nhân tối đa 20 tỷ (Trái phiếu 90% mệnh giá; VND ≤12T 100% Gốc+Lãi-Thuế/Phí-Lãi vay; VND >12T 90%; USD ≤12T 85%; USD >12T 80%)',
+        '• PL 05/TC — Thế chấp QSDĐ ở, nhà ở (4468, đã bỏ giới hạn đô thị): Cá nhân/chủ DNTN tối đa 5 tỷ • Pháp nhân tối đa 10 tỷ • Không vượt 50% giá trị TSBĐ (XHTD A1–A8; phần giá trị TSBĐ còn lại được bảo đảm cho nghĩa vụ khác)',
+        '• PL 06/TC — Pháp nhân (4468): tối đa 10 tỷ đồng; đồng thời ≤ 20% tổng HM vay ngắn hạn và ≤ 30% doanh số chuyển tiền vào TKTT 12 tháng liền kề (trừ tiền tự chuyển từ TK khác của KH). ĐK: hoạt động ≥ 2 năm, quan hệ tại Agribank ≥ 1 năm, XHTD A1–A8, đang vay HM SXKD',
       ].join('\n'),
       conditions:
-        'Thu nhập từ lương phải chuyển vào tài khoản thấu chi mở tại Agribank nơi cho vay. Có thể kết hợp nhiều đối tượng (ví dụ PL 01 + PL 05) nhưng tổng hạn mức không vượt trần đối tượng cao nhất và phải hoàn thiện hồ sơ bảo đảm trước khi cấp.',
+        'Điều kiện chung (Điều 6 QĐ 1499): (1) Đáp ứng Quy chế cho vay; (2) Không có nợ nhóm 2 trở lên tại Agribank và TCTD khác tại thời điểm thẩm định/cấp HM (trừ PL 04/TC); (3) Cá nhân không quá 70 tuổi tại thời điểm cấp HM; (4) Có TKTT mở tại Agribank nơi cho vay; (5) Tự nguyện đăng ký dịch vụ thanh toán không dùng tiền mặt (SMS Banking, Agribank E-Mobile Banking...); (6) Đáp ứng ĐK từng Phụ lục. Được kết hợp nhiều đối tượng (Điều 7 QĐ 4468) nhưng tổng HM không vượt trần đối tượng cao nhất; nếu kết hợp PL 01 + đối tượng có TSBĐ phải hoàn thiện hồ sơ bảo đảm trước khi cấp.',
       exclusions:
-        'Phát sinh cấp thấu chi vượt thẩm quyền tại các Phụ lục phải trình Tổng Giám đốc (qua Ban Thẩm định & Phê duyệt TD). Bổ sung điều khoản cơ cấu lại thời hạn trả nợ vào HĐ thấu chi theo Mục III CV 15266/NHNo-TD.',
+        'Cấm rút tiền mặt từ HM thấu chi dưới mọi hình thức; cấm dùng cho nhu cầu vốn bị cấm. Tạm ngừng HM khi chuyển nợ nhóm 2 (Agribank/CIC, trừ PL 04/TC) hoặc vi phạm HĐ; Chấm dứt & thu hồi trước hạn (KH phải trả hết trong 30 ngày) khi chuyển nợ nhóm 3+, có kết luận thanh tra/kiểm toán, cung cấp thông tin sai sự thật hoặc vi phạm HĐ. Cấp vượt trần các Phụ lục phải trình Tổng Giám đốc (qua Ban TĐ&PDTD).',
       internalNote:
-        'Lưu ý đang thiếu văn bản gốc 1499/QyĐ-NHNo-TD (23/06/2023) (chưa có Phụ lục 02/TC, 03/TC). Khi có file 1499 sẽ hợp nhất bổ sung đầy đủ vào thẻ này.',
+        'Lưu ý nghiệp vụ CBTD (1499 + 4468 + CV 15266): (1) Ưu tiên thanh toán trước cho nghĩa vụ thấu chi khi xử lý TSBĐ nếu KH có nhiều khoản vay (Đ8.2); (2) Khi đổi LS, LS mới áp cho toàn bộ dư nợ thấu chi từ thời điểm thông báo (Đ9.2); (3) Chứng từ giao dịch điện tử/chuyển khoản & số liệu hệ thống là bằng chứng nhận nợ (Đ14.2); (4) Chủ động giảm HM phải báo trước 03 ngày làm việc (Đ15.5); cấp lại HM cần PA sử dụng vốn trước ngày đến hạn ít nhất 10 ngày làm việc (Đ16.1); (5) Thứ tự thu nợ quá hạn: Gốc trước → Chi phí xử lý TSBĐ → Phí → Phạt → Lãi (Đ20.2); (6) Hồ sơ trùng nhau khi kết hợp nhiều đối tượng chỉ lấy 01 lần (Đ11.1); bổ sung điều khoản cơ cấu lại thời hạn trả nợ vào HĐ thấu chi theo Mục III CV 15266.',
       collateralTypes: ['KHONG_TSBD', 'SO_TIET_KIEM', 'BDS'],
       updatedAt: now,
     },
@@ -366,9 +370,11 @@ export function migratePolicyRules(
 ): { rules: PolicyRuleItem[]; changed: boolean } {
   const defaults = createDefaultPolicyRules(todayISO);
   const noxhDefault = defaults.find((d) => d.id === 'policy_noxh_llvt_nq33');
+  const thauChiDefault = defaults.find((d) => d.id === 'policy_thau_chi_4468');
   let changed = false;
 
   // Nâng cấp khung mẫu NOXH cũ (nếu người dùng chưa tự chuyển sang ACTIVE) thành bản thật NQ 33
+  // và nâng cấp thẻ thấu chi 4468 cũ (còn đánh dấu thiếu bản gốc 1499) thành bản hợp nhất 1499 + 4468
   const upgraded = existing.map((item) => {
     if (
       item.id === 'tpl_cho_vay_noxh' &&
@@ -377,6 +383,15 @@ export function migratePolicyRules(
     ) {
       changed = true;
       return noxhDefault;
+    }
+    if (
+      item.id === 'policy_thau_chi_4468' &&
+      thauChiDefault &&
+      ((item.replacesDocRef || '').includes('đang thiếu bản gốc 1499') ||
+        (item.internalNote || '').includes('đang thiếu văn bản gốc 1499'))
+    ) {
+      changed = true;
+      return thauChiDefault;
     }
     return item;
   });
@@ -438,6 +453,16 @@ export function matchPoliciesForSituation(
   }
   if (input.category === 'CHO_VAY_TRA_NO_TCTD_KHAC') {
     warnings.push('Lưu ý kiểm tra điều kiện Nợ nhóm 1 tại TCTD cũ và phương án phong tỏa giải chấp – ĐKBPBĐ.');
+  }
+  if (input.category === 'CHO_VAY_THAU_CHI') {
+    warnings.push(
+      'Thấu chi (QĐ 1499/4468): Không được rút tiền mặt; KH cá nhân ≤ 70 tuổi; không nợ nhóm 2+ tại Agribank/CIC (trừ PL 04/TC cầm cố STK/Trái phiếu).'
+    );
+    if (input.collateralType === 'BDS' && actualLtvPercent !== null && actualLtvPercent > 50.01) {
+      warnings.push(
+        `Thấu chi thế chấp QSDĐ ở/nhà ở (PL 05/TC QĐ 4468): Hạn mức tối đa 50% giá trị TSBĐ (dự kiến hiện tại ${actualLtvPercent.toFixed(1)}%).`
+      );
+    }
   }
 
   return {
