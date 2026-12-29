@@ -39,6 +39,7 @@ interface PolicyLibraryViewProps {
   rules: PolicyRuleItem[];
   ltvRules: CollateralLtvRule[];
   initialCategory?: PolicyCategory | 'ALL';
+  initialSearch?: string;
   onSaveRules: (next: PolicyRuleItem[]) => Promise<void>;
   onApplyToPlanner: (opts: {
     loanCategory: PolicyCategory;
@@ -96,6 +97,7 @@ export function PolicyLibraryView({
   rules,
   ltvRules,
   initialCategory = 'ALL',
+  initialSearch = '',
   onSaveRules,
   onApplyToPlanner,
   onOpenFtpTab,
@@ -105,7 +107,7 @@ export function PolicyLibraryView({
 }: PolicyLibraryViewProps) {
   const [activeTab, setActiveTab] = useState<'LIBRARY' | 'MATCHER'>('LIBRARY');
   const [catFilter, setCatFilter] = useState<'ALL' | PolicyCategory>(initialCategory);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
   const [ltvTableOpen, setLtvTableOpen] = useState(true);
   const [editingRule, setEditingRule] = useState<PolicyRuleItem | null>(null);
   const [toast, setToast] = useState('');

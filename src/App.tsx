@@ -119,6 +119,7 @@ import { LoanManagementView } from './components/LoanManagementView';
 import { AiAssistantDrawer } from './components/AiAssistantDrawer';
 import { SettingsModal } from './components/SettingsModal';
 import { GlassySidebar } from './components/GlassySidebar';
+import { GlobalSearchModal } from './components/GlobalSearchModal';
 
 const VIEWER_ALLOWED_ROUTES: ActiveRoute[] = ['HOME', 'BTN1', 'BTN4', 'BTN6', 'BTN7', 'BTN8'];
 
@@ -137,7 +138,36 @@ export function App() {
   const [route, setRoute] = useState<ActiveRoute>('HOME');
   const [aiOpen, setAiOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [loanJumpTarget, setLoanJumpTarget] = useState<{
+    tab?: 'NEED' | 'ALL' | 'NOTES';
+    search?: string;
+    cif?: string;
+    nonce: number;
+  } | null>(null);
+  const [promoInitialSearch, setPromoInitialSearch] = useState('');
+  const [policyInitialSearch, setPolicyInitialSearch] = useState('');
+  const [bankScreenInitialSearch, setBankScreenInitialSearch] = useState('');
+  const [showHomeTiles, setShowHomeTiles] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('ahihi_show_home_tiles') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleHomeTiles = () => {
+    setShowHomeTiles((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('ahihi_show_home_tiles', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const [currentPlan, setCurrentPlan] = useState<FinancialPlanInput>(() =>
     createDefaultFinancialPlan()
@@ -821,7 +851,7 @@ export function App() {
   const activeCasesCount = loanCases.filter((c) => c.status === 'ACTIVE').length;
 
   return (
-    <div className="md:pl-[84px]">
+    <div className={showHomeTiles ? '' : 'md:pl-[204px]'}>
       {route === 'HOME' && (
         <HomeDashboard
           isViewer={isViewer}
@@ -856,6 +886,8 @@ export function App() {
           promoCount={promoPackages.length}
           bankScreensCount={bankScreens.length}
           policyCount={policyRules.length}
+          showHomeTiles={showHomeTiles}
+          onToggleHomeTiles={handleToggleHomeTiles}
         />
       )}
 
@@ -974,6 +1006,7 @@ export function App() {
           customDocTypes={customDocTypes}
           onSaveLoanNote={handleSaveLoanNote}
           onAddCustomDocType={handleAddCustomDocType}
+          jumpTarget={loanJumpTarget}
         />
       )}
 
@@ -1003,9 +1036,10 @@ export function App() {
 
       {route === 'BTN6' && (
         <PromoPackagesView
-          key={promoInitialTab}
+          key={`${promoInitialTab}:${promoInitialSearch}`}
           readOnly={isViewer}
           initialTab={promoInitialTab}
+          initialSearch={promoInitialSearch}
           packages={promoPackages}
           onSavePackages={handleSavePromos}
           depositRates={depositRates}
@@ -1052,8 +1086,10 @@ export function App() {
 
       {route === 'BTN7' && (
         <BankScreensView
+          key={bankScreenInitialSearch}
           readOnly={isViewer}
           screens={bankScreens}
+          initialSearch={bankScreenInitialSearch}
           onSaveScreens={handleSaveBankScreens}
           onBack={() => setRoute('HOME')}
         />
@@ -1061,11 +1097,12 @@ export function App() {
 
       {route === 'BTN8' && (
         <PolicyLibraryView
-          key={policyInitialCategory}
+          key={`${policyInitialCategory}:${policyInitialSearch}`}
           readOnly={isViewer}
           rules={policyRules}
           ltvRules={createDefaultCollateralLtvRules()}
           initialCategory={policyInitialCategory}
+          initialSearch={policyInitialSearch}
           onSaveRules={handleSavePolicyRules}
           onApplyToPlanner={({ loanCategory, collateralType, loanAmount, collateralValue }) => {
             setPlannerLoanCategory(loanCategory);
@@ -1118,7 +1155,62 @@ export function App() {
         }}
         pinEnabled={settings.pinEnabled && /^\d{6}$/.test(settings.pinCode)}
         onLockNow={() => setLocked(true)}
-        hidden={aiOpen || settingsOpen}
+        onOpenGlobalSearch={() => setGlobalSearchOpen(true)}
+        onHideSidebarShowTiles={() => {
+          if (!showHomeTiles) handleToggleHomeTiles();
+        }}
+        hidden={showHomeTiles || aiOpen || settingsOpen || globalSearchOpen}
+      />
+
+      <GlobalSearchModal
+        open={globalSearchOpen}
+        onClose={() => setGlobalSearchOpen(false)}
+        isViewer={isViewer}
+        privacyMode={privacyMode}
+        loans={scoped.loans}
+        overdueLdsSet={new Set(table1Rows.filter((r) => r.isOverdue).map((r) => r.ldsNo))}
+        policyRules={policyRules}
+        ltvRules={createDefaultCollateralLtvRules()}
+        promoPackages={promoPackages}
+        quickNotes={quickNotes}
+        loanCases={loanCases}
+        bankScreens={bankScreens}
+        hasGasConfigured={Boolean(settings.gasUrl)}
+        onSelectCustomer={({ cif, customerName }) => {
+          setLoanJumpTarget({
+            tab: 'ALL',
+            search: customerName,
+            cif,
+            nonce: Date.now(),
+          });
+          handleNavigate('BTN4');
+        }}
+        onSelectPolicy={({ category, searchTerm }) => {
+          setPolicyInitialCategory(category);
+          setPolicyInitialSearch(searchTerm);
+          handleNavigate('BTN8');
+        }}
+        onSelectPromo={({ searchTerm }) => {
+          setPromoInitialTab('PROMOS');
+          setPromoInitialSearch(searchTerm);
+          handleNavigate('BTN6');
+        }}
+        onSelectCase={(caseId) => {
+          setSelectedCaseId(caseId);
+          handleNavigate('BTN3');
+        }}
+        onSelectNote={() => handleNavigate('BTN2')}
+        onSelectScreen={(code) => {
+          setBankScreenInitialSearch(code);
+          handleNavigate('BTN7');
+        }}
+        onSelectRoute={handleNavigate}
+        onQuickAction={(action) => {
+          if (action === 'AI') setAiOpen(true);
+          else if (action === 'SETTINGS') setSettingsOpen(true);
+          else if (action === 'PRIVACY') setPrivacyMode((v) => !v);
+          else if (action === 'SYNC') void handleSyncDrive();
+        }}
       />
 
       <AiAssistantDrawer

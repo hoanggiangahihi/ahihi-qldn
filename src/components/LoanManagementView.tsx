@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Download,
@@ -84,6 +84,7 @@ interface LoanManagementViewProps {
   customDocTypes: string[];
   onSaveLoanNote: (note: LoanNote) => Promise<void>;
   onAddCustomDocType: (label: string) => Promise<void>;
+  jumpTarget?: { tab?: 'NEED' | 'ALL' | 'NOTES'; search?: string; cif?: string; nonce: number } | null;
 }
 
 type MainTab = 'NEED' | 'ALL' | 'NOTES';
@@ -121,6 +122,7 @@ export function LoanManagementView({
   customDocTypes,
   onSaveLoanNote,
   onAddCustomDocType,
+  jumpTarget,
 }: LoanManagementViewProps) {
   const [searchText, setSearchText] = useState('');
   const [t1Filter, setT1Filter] = useState<Table1Filter>('ALL');
@@ -141,8 +143,25 @@ export function LoanManagementView({
   const [noteModalOpen, setNoteModalOpen] = useState(false);
   const [noteTarget, setNoteTarget] = useState<LoanNoteTarget | null>(null);
   const [expandedCif, setExpandedCif] = useState<string | null>(null);
+  const [collapsedWhenSearching, setCollapsedWhenSearching] = useState<Record<string, boolean>>({});
 
   const qNorm = useMemo(() => removeDiacritics(searchText), [searchText]);
+
+  useEffect(() => {
+    setCollapsedWhenSearching({});
+  }, [qNorm]);
+
+  useEffect(() => {
+    if (!jumpTarget) return;
+    if (jumpTarget.tab) setMainTab(jumpTarget.tab);
+    if (jumpTarget.search !== undefined) setSearchText(jumpTarget.search);
+    if (jumpTarget.cif) setExpandedCif(jumpTarget.cif);
+  }, [jumpTarget?.nonce]);
+
+  const hasExtendedSkDnFields = useMemo(
+    () => allScopedLoans.some((l) => Boolean(l.customerAddress || l.udpCode1 || l.udpCode2)),
+    [allScopedLoans]
+  );
 
   const activeNotes = useMemo(() => getActiveLoanNotes(loanNotes), [loanNotes]);
 
@@ -186,13 +205,18 @@ export function LoanManagementView({
   };
 
   const customerGroups = useMemo(() => {
-    const map = new Map<string, { cif: string; name: string; loans: LoanRecord[] }>();
+    const map = new Map<
+      string,
+      { cif: string; name: string; address: string; loans: LoanRecord[] }
+    >();
     for (const l of allScopedLoans) {
       const key = l.cif || l.customerName;
       let g = map.get(key);
       if (!g) {
-        g = { cif: l.cif, name: l.customerName, loans: [] };
+        g = { cif: l.cif, name: l.customerName, address: l.customerAddress || '', loans: [] };
         map.set(key, g);
+      } else if (!g.address && l.customerAddress) {
+        g.address = l.customerAddress;
       }
       g.loans.push(l);
     }
@@ -201,7 +225,12 @@ export function LoanManagementView({
       .filter((g) => {
         if (!q) return true;
         const hay = removeDiacritics(
-          `${g.name} ${g.cif} ${g.loans.map((x) => `${x.ldsNo} ${x.lavNo}`).join(' ')}`
+          `${g.name} ${g.cif} ${g.address} ${g.loans
+            .map(
+              (x) =>
+                `${x.ldsNo} ${x.lavNo} ${x.loanPurpose || ''} ${x.udpCode1 || ''} ${x.udpCode2 || ''} ${x.customerAddress || ''} ${x.phone || ''}`
+            )
+            .join(' ')}`
         );
         return hay.includes(q);
       })
@@ -1754,6 +1783,16 @@ export function LoanManagementView({
             <h2 className="text-base md:text-lg font-extrabold text-slate-900 px-1">
               Tất cả khoản vay ({customerGroups.length} khách hàng)
             </h2>
+            {allScopedLoans.length > 0 && !hasExtendedSkDnFields && (
+              <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200 text-xs text-sky-900 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" />
+                <span>
+                  Dữ liệu đang lưu được nạp trước bản cập nhật — hãy nạp lại file{' '}
+                  <b>SK DN .XLS</b> để hiển thị thêm <b>Địa chỉ KH (cột BA)</b> và{' '}
+                  <b>Mã UDP (cột CG/CH)</b>.
+                </span>
+              </div>
+            )}
             {customerGroups.length === 0 ? (
               <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
                 Không có khách hàng nào khớp.
@@ -1764,14 +1803,27 @@ export function LoanManagementView({
                   const key = g.cif || g.name;
                   const total = g.loans.reduce((s, l) => s + (l.balance || 0), 0);
                   const maxGroup = Math.max(...g.loans.map((l) => l.debtGroup || 1));
-                  const isOpen = expandedCif === key;
+                  const autoExpand = qNorm.length > 0 && customerGroups.length <= 15;
+                  const isOpen = autoExpand
+                    ? !collapsedWhenSearching[key]
+                    : expandedCif === key;
                   const nCount = notesCountByCif.get(g.cif) || 0;
+                  const toggleCustomer = () => {
+                    if (autoExpand) {
+                      setCollapsedWhenSearching((prev) => ({
+                        ...prev,
+                        [key]: !prev[key],
+                      }));
+                    } else {
+                      setExpandedCif(isOpen ? null : key);
+                    }
+                  };
                   return (
                     <div key={key} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
                       <div className="flex items-start justify-between gap-2">
                         <button
                           type="button"
-                          onClick={() => setExpandedCif(isOpen ? null : key)}
+                          onClick={toggleCustomer}
                           className="text-left min-w-0 flex-1"
                         >
                           <div className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
@@ -1785,6 +1837,11 @@ export function LoanManagementView({
                           <div className="text-[11px] text-slate-500 tabular-nums">
                             {g.loans.length} LDS • Nhóm {maxGroup} • CIF {g.cif.slice(-9)}
                           </div>
+                          {g.address && (
+                            <div className="text-[11px] text-slate-600 mt-0.5 line-clamp-1">
+                              📍 {privacyMode ? '***' : g.address}
+                            </div>
+                          )}
                         </button>
                         <div className="text-right shrink-0">
                           <div className="font-extrabold text-sm text-[#8B1D3B] tabular-nums">
@@ -1803,45 +1860,102 @@ export function LoanManagementView({
                         </div>
                       </div>
                       {isOpen && (
-                        <div className="mt-2 pt-2 border-t border-slate-100 space-y-1.5">
-                          {g.loans.map((l) => (
-                            <div
-                              key={l.ldsNo}
-                              className="flex items-center justify-between gap-2 text-xs bg-slate-50 rounded-xl px-2.5 py-2"
-                            >
-                              <div className="min-w-0">
-                                <div className="font-mono font-bold">{l.ldsNo}</div>
-                                <div className="text-slate-500">
-                                  {l.loanType} • LS {l.interestRate}% • HH {formatDateVN(l.ldsMaturityDate)} •{' '}
-                                  {l.debtGroupLabel}
+                        <div className="mt-2 pt-2 border-t border-slate-100 space-y-2">
+                          {g.loans.map((l) => {
+                            const udpCodes = [l.udpCode1, l.udpCode2]
+                              .map((x) => (x || '').trim())
+                              .filter(Boolean);
+                            return (
+                              <div
+                                key={l.ldsNo}
+                                className="rounded-xl bg-slate-50 border border-slate-200/70 px-3 py-2.5 space-y-1.5 text-xs"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                    <span className="font-mono font-bold text-slate-900">
+                                      {l.ldsNo}
+                                    </span>
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                        l.debtGroup >= 3
+                                          ? 'bg-red-100 text-red-700'
+                                          : l.debtGroup === 2
+                                            ? 'bg-amber-100 text-amber-800'
+                                            : 'bg-emerald-100 text-emerald-800'
+                                      }`}
+                                    >
+                                      {l.debtGroupLabel}
+                                    </span>
+                                  </div>
+                                  <div className="text-right shrink-0">
+                                    <div className="font-extrabold text-[#8B1D3B] tabular-nums">
+                                      {formatVND(l.balance, privacyMode)}
+                                    </div>
+                                    {!readOnly && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          openNotes({
+                                            level: 'LDS',
+                                            cif: l.cif,
+                                            ldsNo: l.ldsNo,
+                                            lavNo: l.lavNo,
+                                          })
+                                        }
+                                        className="mt-0.5 text-amber-800 font-bold underline"
+                                      >
+                                        Ghi chú
+                                        {(notesByLds.get(l.ldsNo)?.length || 0) > 0
+                                          ? ` (${notesByLds.get(l.ldsNo)?.length})`
+                                          : ''}
+                                      </button>
+                                    )}
+                                  </div>
                                 </div>
-                              </div>
-                              <div className="text-right shrink-0">
-                                <div className="font-bold tabular-nums">
-                                  {formatVND(l.balance, privacyMode)}
+
+                                <div className="text-[11px] text-slate-600 tabular-nums flex flex-wrap gap-x-2 gap-y-0.5">
+                                  <span>
+                                    <b>Ngày LDS:</b> {formatDateVN(l.ldsDate)}
+                                  </span>
+                                  <span>
+                                    • <b>Đáo hạn:</b> {formatDateVN(l.ldsMaturityDate)}
+                                  </span>
+                                  <span>
+                                    • <b>LS:</b> {l.interestRate}%
+                                  </span>
+                                  {l.loanType && <span>• {l.loanType}</span>}
                                 </div>
-                                {!readOnly && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openNotes({
-                                        level: 'LDS',
-                                        cif: l.cif,
-                                        ldsNo: l.ldsNo,
-                                        lavNo: l.lavNo,
-                                      })
-                                    }
-                                    className="mt-0.5 text-amber-800 font-bold underline"
-                                  >
-                                    Ghi chú
-                                    {(notesByLds.get(l.ldsNo)?.length || 0) > 0
-                                      ? ` (${notesByLds.get(l.ldsNo)?.length})`
-                                      : ''}
-                                  </button>
+
+                                {(l.loanPurpose || udpCodes.length > 0 || l.customerAddress) && (
+                                  <div className="pt-1 border-t border-slate-200/70 space-y-1 text-[11px] text-slate-700">
+                                    {l.loanPurpose && (
+                                      <div>
+                                        🎯 <b>Mục đích:</b> {l.loanPurpose}
+                                      </div>
+                                    )}
+                                    {udpCodes.length > 0 && (
+                                      <div className="flex flex-wrap items-center gap-1">
+                                        {udpCodes.map((code, idx) => (
+                                          <span
+                                            key={`${code}-${idx}`}
+                                            className="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-800 font-mono font-bold text-[10px]"
+                                          >
+                                            🏷️ UDP: {code}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
+                                    {l.customerAddress && (
+                                      <div>
+                                        📍 <b>Địa chỉ:</b>{' '}
+                                        {privacyMode ? '***' : l.customerAddress}
+                                      </div>
+                                    )}
+                                  </div>
                                 )}
                               </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
                     </div>

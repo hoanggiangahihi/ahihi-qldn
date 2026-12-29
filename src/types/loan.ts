@@ -42,6 +42,9 @@ export interface LoanRecord {
   creditType: string; // Cột CC (credittype)
   sectorCode?: string; // Cột BH (fndprpstpcd_code): mã ngành kinh tế / mã mục đích
   loanPurpose?: string; // Cột BG (fndprpstpcd): tên mục đích vay
+  customerAddress?: string; // Cột BA (addr1): địa chỉ khách hàng
+  udpCode1?: string; // Cột CG (udpcd1): mã UDP 1
+  udpCode2?: string; // Cột CH (udpcd2): mã UDP 2
   phone?: string; // Bổ sung từ lnma01 nếu có
   duePrincipalAmt?: number; // Bổ sung từ Goc den han_lnma01 nếu có
   dueInterestAmt?: number; // Bổ sung từ Lai den han_lnma01 nếu có

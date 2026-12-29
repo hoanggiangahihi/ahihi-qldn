@@ -6,6 +6,7 @@ import { removeDiacritics } from '../utils/vn';
 interface BankScreensViewProps {
   readOnly?: boolean;
   screens: BankScreenItem[];
+  initialSearch?: string;
   onSaveScreens: (next: BankScreenItem[]) => Promise<void>;
   onBack: () => void;
 }
@@ -15,10 +16,11 @@ const CATEGORIES = ['Thấu chi', 'Cho vay', 'TSBD', 'Chứng từ / In ấn', '
 export function BankScreensView({
   readOnly = false,
   screens,
+  initialSearch = '',
   onSaveScreens,
   onBack,
 }: BankScreensViewProps) {
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
   const [filter, setFilter] = useState('ALL');
   const [editId, setEditId] = useState<string | null>(null);
   const [code, setCode] = useState('');

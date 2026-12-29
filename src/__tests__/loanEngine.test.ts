@@ -484,4 +484,19 @@ describe('Nghiệp vụ Nút 4 (loanEngine + xlsParser + excelExport)', () => {
       )
     ).toEqual(['LDS_B1']);
   });
+
+  it('Đọc đúng Địa chỉ KH (cột BA), Mục đích sử dụng vốn (cột BG), Mã UDP (cột CG/CH) và Ngày LDS (cột J)', () => {
+    const filePath = path.resolve(__dirname, '../../../SK DN TXN 25 12 2026.XLS');
+    if (fs.existsSync(filePath)) {
+      const buf = fs.readFileSync(filePath);
+      const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+      const parsed = parseXlsBuffer(ab, 'SK DN TXN 25 12 2026.XLS');
+      expect(parsed.reportType).toBe('SK_DN');
+      expect(parsed.loans.length).toBeGreaterThan(0);
+      expect(parsed.loans.some((l) => Boolean(l.customerAddress))).toBe(true);
+      expect(parsed.loans.some((l) => Boolean(l.loanPurpose))).toBe(true);
+      expect(parsed.loans.some((l) => Boolean(l.udpCode1 || l.udpCode2))).toBe(true);
+      expect(parsed.loans.some((l) => Boolean(l.ldsDate))).toBe(true);
+    }
+  });
 });

@@ -15,6 +15,8 @@ import {
   RefreshCw,
   Monitor,
   BookOpen,
+  LayoutGrid,
+  PanelLeft,
 } from 'lucide-react';
 import type { OfficerSummary, PortfolioKpi, ScopeMode, SyncMeta } from '../types/loan';
 import type { PostLoanSummary } from '../utils/postLoanEngine';
@@ -51,6 +53,8 @@ interface HomeDashboardProps {
   promoCount: number;
   bankScreensCount: number;
   policyCount?: number;
+  showHomeTiles: boolean;
+  onToggleHomeTiles: () => void;
 }
 
 interface HomeTileConfig {
@@ -140,6 +144,8 @@ export function HomeDashboard({
   promoCount,
   bankScreensCount,
   policyCount = 0,
+  showHomeTiles,
+  onToggleHomeTiles,
 }: HomeDashboardProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const tileRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -342,6 +348,28 @@ export function HomeDashboard({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
+                onClick={onToggleHomeTiles}
+                title={
+                  showHomeTiles
+                    ? 'Hiện Sidebar dọc & ẩn 8 nút to'
+                    : 'Hiện 8 nút to & ẩn Sidebar dọc'
+                }
+                className="px-2.5 py-2 glass-header-btn font-bold text-xs flex items-center gap-1.5"
+              >
+                {showHomeTiles ? (
+                  <>
+                    <PanelLeft className="w-4 h-4" />
+                    <span className="hidden sm:inline">Hiện Sidebar</span>
+                  </>
+                ) : (
+                  <>
+                    <LayoutGrid className="w-4 h-4" />
+                    <span className="hidden sm:inline">Hiện 8 nút</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
                 onClick={onTogglePrivacy}
                 title={privacyMode ? 'Hiện số liệu' : 'Ẩn số liệu nhạy cảm'}
                 className="p-2.5 glass-header-btn"
@@ -451,7 +479,11 @@ export function HomeDashboard({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-5 space-y-5">
+      <main
+        className={`flex-1 max-w-5xl w-full mx-auto py-5 space-y-5 ${
+          showHomeTiles ? 'px-4' : 'pl-[152px] pr-3 md:px-4'
+        }`}
+      >
         {/* Banner hướng dẫn nạp nhanh file nếu chưa có dữ liệu */}
         {!hasData && (
           <div className="glass-surface-card rounded-[28px] p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -508,97 +540,158 @@ export function HomeDashboard({
           </div>
         )}
 
-        {/* Grid nút bấm TO: Kính chảy 3D + Hiệu ứng phóng to Dock */}
-        <div
-          className={`grid ${
-            isViewer ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 md:grid-cols-3'
-          } gap-4 md:gap-5 overflow-visible py-2`}
-          onPointerEnter={(e) => {
-            if (e.pointerType === 'mouse') {
-              captureTileRects();
-            }
-          }}
-          onPointerMove={(e) => {
-            if (e.pointerType !== 'mouse') return;
-            if (baseRectsRef.current.length === 0) {
-              captureTileRects();
-            }
-            setPointerPos({ x: e.clientX, y: e.clientY });
-          }}
-          onPointerLeave={() => {
-            setPointerPos(null);
-          }}
-        >
-          {visibleTiles.map((tile, idx) => {
-            const rect = baseRectsRef.current[idx];
-            let influence = 0;
-            let mx = '50%';
-            let my = '18%';
-
-            if (pointerPos && rect && rect.cx > 0) {
-              const dx = pointerPos.x - rect.cx;
-              const dy = pointerPos.y - rect.cy;
-              const dist = Math.hypot(dx, dy);
-              const radius = 280;
-              if (dist < radius) {
-                influence = 0.5 * (1 + Math.cos((Math.PI * dist) / radius));
-              }
-              mx = `${Math.round(pointerPos.x - rect.left)}px`;
-              my = `${Math.round(pointerPos.y - rect.top)}px`;
-            }
-
-            const isLaunching = launchingRoute === tile.route;
-            const scale = isLaunching ? 1.11 : 1 + 0.1 * influence;
-            const liftY = isLaunching ? -8 : -9 * influence;
-            const zIndex = isLaunching ? 40 : Math.round(10 + 20 * influence);
-            const iconScale = isLaunching ? 1.16 : 1 + 0.14 * influence;
-            const iconLift = isLaunching ? -3 : -2 * influence;
-
-            const tileStyle: CSSProperties & { '--mx'?: string; '--my'?: string } = {
-              transform: `translate3d(0, ${liftY}px, 0) scale(${scale})`,
-              zIndex,
-              '--mx': mx,
-              '--my': my,
-            };
-
-            return (
+        {/* Nội dung Trang chủ: Ẩn 8 nút khi đang ở chế độ Sidebar dọc */}
+        {!showHomeTiles ? (
+          <div className="glass-surface-card rounded-[28px] p-4 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="font-extrabold text-base sm:text-lg text-[#8B1D3B]">
+                  Chế độ Sidebar dọc
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                  Chọn nhanh các nghiệp vụ ở thanh kính bên trái, hoặc bấm nút{' '}
+                  <span className="font-bold text-slate-800">&gt;</span> /{' '}
+                  <span className="font-bold text-slate-800">⌘K</span> để mở rộng &amp; tìm nhanh.
+                </p>
+              </div>
               <button
-                key={tile.route}
-                ref={(el) => {
-                  tileRefs.current[idx] = el;
-                }}
                 type="button"
-                data-elevated={influence > 0.35 ? 'true' : 'false'}
-                onClick={() => handleTileSelect(tile.route)}
-                style={tileStyle}
-                className={`min-h-[150px] md:min-h-[172px] glass-tile-3d ${tile.themeClass} ${
-                  isLaunching ? 'is-launching' : ''
-                } text-white p-4 text-left flex flex-col justify-between focus:outline-none`}
+                onClick={onToggleHomeTiles}
+                className="shrink-0 w-full sm:w-auto px-4 py-2.5 glass-pill-active text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2"
               >
-                <div className="relative z-[2] flex items-start justify-between gap-2">
-                  <div
-                    className="w-12 h-12 glass-icon-3d text-amber-200 flex items-center justify-center"
-                    style={{
-                      transform: `translate3d(0, ${iconLift}px, 0) scale(${iconScale})`,
-                    }}
-                  >
-                    {tile.icon}
-                  </div>
-                  <span className="px-2.5 py-0.5 glass-badge-3d text-[11px] font-extrabold">
-                    Sẵn sàng
-                  </span>
-                </div>
-
-                <div className="relative z-[2]">
-                  <div className="font-extrabold text-sm md:text-base leading-snug drop-shadow-sm">
-                    {tile.title}
-                  </div>
-                  {renderTileFooter(tile.route)}
-                </div>
+                <LayoutGrid className="w-4 h-4" />
+                <span>Hiện 8 nút to (Ẩn Sidebar)</span>
               </button>
-            );
-          })}
-        </div>
+            </div>
+
+            {hasData && (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 pt-1">
+                <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
+                  <div className="text-[11px] font-bold text-slate-500">Tổng dư nợ</div>
+                  <div className="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5 tabular-nums">
+                    {formatMillionOrBillion(kpi.totalBalance, privacyMode)}
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
+                  <div className="text-[11px] font-bold text-slate-500">Số khách hàng</div>
+                  <div className="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5 tabular-nums">
+                    {kpi.totalCustomers} KH
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
+                  <div className="text-[11px] font-bold text-slate-500">LDS quá hạn</div>
+                  <div
+                    className={`text-sm sm:text-base font-extrabold mt-0.5 tabular-nums ${
+                      kpi.overdueLdss > 0 ? 'text-red-600' : 'text-emerald-700'
+                    }`}
+                  >
+                    {kpi.overdueLdss}
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
+                  <div className="text-[11px] font-bold text-slate-500">
+                    {isViewer ? 'Gói ưu đãi' : 'Việc sau cho vay'}
+                  </div>
+                  <div className="text-sm sm:text-base font-extrabold text-[#8B1D3B] mt-0.5 tabular-nums">
+                    {isViewer ? `${promoCount} gói` : `${postLoanSummary.totalUrgent} việc gấp`}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          /* Grid nút bấm TO: Kính chảy 3D + Hiệu ứng phóng to Dock */
+          <div
+            className={`grid ${
+              isViewer ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 md:grid-cols-3'
+            } gap-4 md:gap-5 overflow-visible py-2`}
+            onPointerEnter={(e) => {
+              if (e.pointerType === 'mouse') {
+                captureTileRects();
+              }
+            }}
+            onPointerMove={(e) => {
+              if (e.pointerType !== 'mouse') return;
+              if (baseRectsRef.current.length === 0) {
+                captureTileRects();
+              }
+              setPointerPos({ x: e.clientX, y: e.clientY });
+            }}
+            onPointerLeave={() => {
+              setPointerPos(null);
+            }}
+          >
+            {visibleTiles.map((tile, idx) => {
+              const rect = baseRectsRef.current[idx];
+              let influence = 0;
+              let mx = '50%';
+              let my = '18%';
+
+              if (pointerPos && rect && rect.cx > 0) {
+                const dx = pointerPos.x - rect.cx;
+                const dy = pointerPos.y - rect.cy;
+                const dist = Math.hypot(dx, dy);
+                const radius = 280;
+                if (dist < radius) {
+                  influence = 0.5 * (1 + Math.cos((Math.PI * dist) / radius));
+                }
+                mx = `${Math.round(pointerPos.x - rect.left)}px`;
+                my = `${Math.round(pointerPos.y - rect.top)}px`;
+              }
+
+              const isLaunching = launchingRoute === tile.route;
+              const scale = isLaunching ? 1.11 : 1 + 0.1 * influence;
+              const liftY = isLaunching ? -8 : -9 * influence;
+              const zIndex = isLaunching ? 40 : Math.round(10 + 20 * influence);
+              const iconScale = isLaunching ? 1.16 : 1 + 0.14 * influence;
+              const iconLift = isLaunching ? -3 : -2 * influence;
+
+              const tileStyle: CSSProperties & { '--mx'?: string; '--my'?: string } = {
+                transform: `translate3d(0, ${liftY}px, 0) scale(${scale})`,
+                zIndex,
+                '--mx': mx,
+                '--my': my,
+              };
+
+              return (
+                <button
+                  key={tile.route}
+                  ref={(el) => {
+                    tileRefs.current[idx] = el;
+                  }}
+                  type="button"
+                  data-elevated={influence > 0.35 ? 'true' : 'false'}
+                  onClick={() => handleTileSelect(tile.route)}
+                  style={tileStyle}
+                  className={`min-h-[150px] md:min-h-[172px] glass-tile-3d ${tile.themeClass} ${
+                    isLaunching ? 'is-launching' : ''
+                  } text-white p-4 text-left flex flex-col justify-between focus:outline-none`}
+                >
+                  <div className="relative z-[2] flex items-start justify-between gap-2">
+                    <div
+                      className="w-12 h-12 glass-icon-3d text-amber-200 flex items-center justify-center"
+                      style={{
+                        transform: `translate3d(0, ${iconLift}px, 0) scale(${iconScale})`,
+                      }}
+                    >
+                      {tile.icon}
+                    </div>
+                    <span className="px-2.5 py-0.5 glass-badge-3d text-[11px] font-extrabold">
+                      Sẵn sàng
+                    </span>
+                  </div>
+
+                  <div className="relative z-[2]">
+                    <div className="font-extrabold text-sm md:text-base leading-snug drop-shadow-sm">
+                      {tile.title}
+                    </div>
+                    {renderTileFooter(tile.route)}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </main>
     </div>
   );

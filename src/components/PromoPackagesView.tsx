@@ -54,6 +54,7 @@ interface PromoPackagesViewProps {
   onBack: () => void;
   onOpenAi: () => void;
   initialTab?: 'PROMOS' | 'FEES' | 'DEPOSIT' | 'FTP';
+  initialSearch?: string;
   policyRules?: PolicyRuleItem[];
   onOpenPolicyLibrary?: (cat?: PolicyCategory) => void;
 }
@@ -89,13 +90,14 @@ export function PromoPackagesView({
   onBack,
   onOpenAi,
   initialTab = 'PROMOS',
+  initialSearch = '',
   policyRules = [],
   onOpenPolicyLibrary,
 }: PromoPackagesViewProps) {
   const [activeTab, setActiveTab] = useState<'PROMOS' | 'FEES' | 'DEPOSIT' | 'FTP'>(initialTab);
   const [summaryOpen, setSummaryOpen] = useState(true);
   const [groupFilter, setGroupFilter] = useState<'ALL' | PromoGroup>('ALL');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
   const [selectedTierByPkg, setSelectedTierByPkg] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editingPkg, setEditingPkg] = useState<PromoPackage | null>(null);

@@ -145,7 +145,11 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
     const iCreditType = col('credittype');
     const iOfficerUser = col('Officeruser');
     const iSectorCode = colAny('fndprpstpcd_code', 'fndprpstpcdcode');
-    const iLoanPurpose = colAny('fndprpstpcd');
+    const iAddr1 = colAny('addr1') >= 0 ? colAny('addr1') : headers.length >= 53 ? 52 : -1;
+    const iLoanPurpose =
+      colAny('fndprpstpcd') >= 0 ? colAny('fndprpstpcd') : headers.length >= 59 ? 58 : -1;
+    const iUdp1 = colAny('udpcd1') >= 0 ? colAny('udpcd1') : headers.length >= 85 ? 84 : -1;
+    const iUdp2 = colAny('udpcd2') >= 0 ? colAny('udpcd2') : headers.length >= 86 ? 85 : -1;
 
     const loans: LoanRecord[] = [];
     for (let r = 1; r < rows.length; r++) {
@@ -187,6 +191,9 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
         creditType: toStr(row[iCreditType]),
         sectorCode: iSectorCode >= 0 ? toStr(row[iSectorCode]) : '',
         loanPurpose: iLoanPurpose >= 0 ? toStr(row[iLoanPurpose]) : '',
+        customerAddress: iAddr1 >= 0 ? toStr(row[iAddr1]) : '',
+        udpCode1: iUdp1 >= 0 ? toStr(row[iUdp1]) : '',
+        udpCode2: iUdp2 >= 0 ? toStr(row[iUdp2]) : '',
       });
     }
 
