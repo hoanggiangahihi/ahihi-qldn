@@ -466,8 +466,12 @@ export function HomeDashboard({
 
           {/* Scope Toggle + Lọc CBTD + Quick Status */}
           {!isShared && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <div
+              className={`flex flex-wrap items-center justify-between gap-2 ${
+                !showHomeTiles ? 'pl-[80px] md:pl-0' : ''
+              }`}
+            >
+            <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
               {isViewer ? (
                 <span className="px-3 py-1.5 rounded-full bg-white/20 border border-white/30 text-xs font-extrabold">
                   Toàn PGD
@@ -496,7 +500,7 @@ export function HomeDashboard({
                   aria-label="Lọc theo CBTD"
                   value={selectedOfficer}
                   onChange={(e) => onChangeOfficer(e.target.value)}
-                  className="px-3 py-1.5 rounded-full bg-white/15 border border-white/30 text-white text-base sm:text-xs font-bold focus:outline-none focus:bg-[#6E142D]"
+                  className="max-w-full min-w-0 px-3 py-1.5 rounded-full bg-white/15 border border-white/30 text-white text-base sm:text-xs font-bold focus:outline-none focus:bg-[#6E142D]"
                 >
                   <option value="" className="text-slate-900">
                     Tất cả CBTD ({officers.length})
@@ -510,35 +514,8 @@ export function HomeDashboard({
               )}
             </div>
 
-            {isShared ? (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 pt-1">
-                <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
-                  <div className="text-[11px] font-bold text-slate-500">Phương án vay (1)</div>
-                  <div className="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5 tabular-nums">
-                    {savedPlansCount} phương án
-                  </div>
-                </div>
-                <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
-                  <div className="text-[11px] font-bold text-slate-500">Note chốt KH (2)</div>
-                  <div className="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5 tabular-nums">
-                    {notesCount} ghi chú
-                  </div>
-                </div>
-                <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
-                  <div className="text-[11px] font-bold text-slate-500">Hồ sơ đang chạy (3)</div>
-                  <div className="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5 tabular-nums">
-                    {activeCasesCount} hồ sơ
-                  </div>
-                </div>
-                <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
-                  <div className="text-[11px] font-bold text-slate-500">Ưu đãi &amp; Quy chế</div>
-                  <div className="text-sm sm:text-base font-extrabold text-[#8B1D3B] mt-0.5 tabular-nums">
-                    {promoCount} gói • {policyCount} VB
-                  </div>
-                </div>
-              </div>
-            ) : hasData && (
-              <div className="flex items-center gap-2 text-xs font-semibold tabular-nums">
+            {hasData && (
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tabular-nums">
                 <span className="px-3 py-1 rounded-full bg-white/15 border border-white/25 shadow-sm">
                   {kpi.totalCustomers} KH • {formatMillionOrBillion(kpi.totalBalance, privacyMode)}
                 </span>
@@ -557,7 +534,7 @@ export function HomeDashboard({
       {/* Main Content */}
       <main
         className={`flex-1 max-w-5xl w-full mx-auto py-5 space-y-5 ${
-          showHomeTiles ? 'px-4' : 'pl-[82px] pr-3 md:px-4'
+          showHomeTiles ? 'px-4' : 'pl-[86px] pr-3 md:px-4'
         }`}
       >
         {/* Nhắc nhở Safari iOS lưu ra màn hình chính để tránh mất dữ liệu sau 7 ngày */}

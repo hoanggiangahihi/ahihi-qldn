@@ -562,7 +562,7 @@ export function GlassySidebar({
           expanded
             ? 'left-3 top-1/2 -translate-y-1/2 w-[280px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-24px)]'
             : activeRoute === 'HOME'
-              ? 'left-2 top-[152px] bottom-3 translate-y-0 md:left-3 md:top-1/2 md:bottom-auto md:-translate-y-1/2 w-[68px] md:w-[92px] md:max-h-[calc(100vh-24px)]'
+              ? 'left-2 top-[max(162px,calc(env(safe-area-inset-top,0px)+118px))] bottom-3 translate-y-0 md:left-3 md:top-1/2 md:bottom-auto md:-translate-y-1/2 w-[68px] md:w-[92px] md:max-h-[calc(100vh-24px)]'
               : 'left-2 top-3 bottom-3 translate-y-0 md:left-3 md:top-1/2 md:bottom-auto md:-translate-y-1/2 w-[68px] md:w-[92px] md:max-h-[calc(100vh-24px)]'
         }`}
       >
