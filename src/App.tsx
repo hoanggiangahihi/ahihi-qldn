@@ -118,7 +118,7 @@ import { HomeDashboard, type ActiveRoute } from './components/HomeDashboard';
 import { LoanManagementView } from './components/LoanManagementView';
 import { AiAssistantDrawer } from './components/AiAssistantDrawer';
 import { SettingsModal } from './components/SettingsModal';
-import { LiquidGlassDock } from './components/LiquidGlassDock';
+import { GlassySidebar } from './components/GlassySidebar';
 
 const VIEWER_ALLOWED_ROUTES: ActiveRoute[] = ['HOME', 'BTN1', 'BTN4', 'BTN6', 'BTN7', 'BTN8'];
 
@@ -821,7 +821,7 @@ export function App() {
   const activeCasesCount = loanCases.filter((c) => c.status === 'ACTIVE').length;
 
   return (
-    <>
+    <div className="md:pl-[84px]">
       {route === 'HOME' && (
         <HomeDashboard
           isViewer={isViewer}
@@ -1090,12 +1090,34 @@ export function App() {
         />
       )}
 
-      <LiquidGlassDock
+      <GlassySidebar
         isViewer={isViewer}
         activeRoute={route}
         onNavigate={handleNavigate}
+        onOpenPromoTab={(tab) => {
+          setPromoInitialTab(tab);
+          handleNavigate('BTN6');
+        }}
+        onOpenPolicyCategory={(cat) => {
+          setPolicyInitialCategory(cat);
+          handleNavigate('BTN8');
+        }}
+        scopeLabel={scopeLabel}
+        kpi={kpi}
+        hasData={loans.length > 0}
         overdueCount={kpi.overdueLdss}
         postLoanUrgentCount={isViewer ? 0 : postLoanSummary.totalUrgent}
+        privacyMode={privacyMode}
+        onTogglePrivacy={() => setPrivacyMode((v) => !v)}
+        onOpenAi={() => setAiOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
+        hasGasConfigured={Boolean(settings.gasUrl)}
+        syncing={syncing}
+        onSyncDrive={async () => {
+          await handleSyncDrive();
+        }}
+        pinEnabled={settings.pinEnabled && /^\d{6}$/.test(settings.pinCode)}
+        onLockNow={() => setLocked(true)}
         hidden={aiOpen || settingsOpen}
       />
 
@@ -1208,7 +1230,7 @@ export function App() {
           onSyncDrive={handleSyncDrive}
         />
       )}
-    </>
+    </div>
   );
 }
 
