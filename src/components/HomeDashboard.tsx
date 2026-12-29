@@ -481,7 +481,7 @@ export function HomeDashboard({
       {/* Main Content */}
       <main
         className={`flex-1 max-w-5xl w-full mx-auto py-5 space-y-5 ${
-          showHomeTiles ? 'px-4' : 'pl-[152px] pr-3 md:px-4'
+          showHomeTiles ? 'px-4' : 'pl-[82px] pr-3 md:px-4'
         }`}
       >
         {/* Banner hướng dẫn nạp nhanh file nếu chưa có dữ liệu */}

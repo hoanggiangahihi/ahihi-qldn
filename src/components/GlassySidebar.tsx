@@ -139,11 +139,11 @@ const SIDEBAR_ITEMS: SidebarItemDef[] = [
 ];
 
 function renderRailIcon(route: ActiveRoute): ReactNode {
-  const cls = 'w-10 h-10 md:w-12 md:h-12 text-white drop-shadow-sm';
+  const cls = 'w-5 h-5 md:w-6 md:h-6 text-white drop-shadow-sm';
   switch (route) {
     case 'HOME':
       return (
-        <span className="text-[34px] md:text-[42px] font-black leading-none tracking-tight text-white drop-shadow-sm">
+        <span className="text-[18px] md:text-[22px] font-black leading-none tracking-tight text-white drop-shadow-sm">
           AH
         </span>
       );
@@ -515,7 +515,7 @@ export function GlassySidebar({
         type="button"
         aria-label="Mở lại thanh điều hướng Glassy SideBar"
         onClick={() => setMobileTucked(false)}
-        className="md:hidden fixed left-0 top-1/2 -translate-y-1/2 z-40 glassy-sidebar-edge-handle w-9 h-24 flex flex-col items-center justify-center gap-1 text-[#5B3F28]"
+        className="md:hidden fixed left-0 top-1/2 -translate-y-1/2 z-40 glassy-sidebar-edge-handle w-7 h-[72px] flex flex-col items-center justify-center gap-0.5 text-[#5B3F28]"
       >
         <span className="text-[11px] font-black text-[#8B1D3B] leading-none">AH</span>
         <ChevronRight className="w-4 h-4" />
@@ -550,17 +550,17 @@ export function GlassySidebar({
         aria-label="Thanh điều hướng Glassy SideBar"
         className={`fixed z-50 transition-all duration-200 ${
           expanded
-            ? 'left-3 top-1/2 -translate-y-1/2 w-[340px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-24px)]'
+            ? 'left-3 top-1/2 -translate-y-1/2 w-[280px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-24px)]'
             : activeRoute === 'HOME'
-              ? 'left-2 top-[152px] bottom-3 translate-y-0 md:left-3 md:top-1/2 md:bottom-auto md:-translate-y-1/2 w-[136px] md:w-[184px] md:max-h-[calc(100vh-24px)]'
-              : 'left-2 top-3 bottom-3 translate-y-0 md:left-3 md:top-1/2 md:bottom-auto md:-translate-y-1/2 w-[136px] md:w-[184px] md:max-h-[calc(100vh-24px)]'
+              ? 'left-2 top-[152px] bottom-3 translate-y-0 md:left-3 md:top-1/2 md:bottom-auto md:-translate-y-1/2 w-[68px] md:w-[92px] md:max-h-[calc(100vh-24px)]'
+              : 'left-2 top-3 bottom-3 translate-y-0 md:left-3 md:top-1/2 md:bottom-auto md:-translate-y-1/2 w-[68px] md:w-[92px] md:max-h-[calc(100vh-24px)]'
         }`}
       >
         <div
           className={`glassy-sidebar-shell relative flex flex-col ${
             expanded
               ? 'rounded-[28px] p-3.5 max-h-[calc(100vh-24px)]'
-              : 'rounded-[46px] md:rounded-[58px] py-3.5 px-3 md:py-5 md:px-4 h-full md:h-auto md:max-h-[calc(100vh-24px)]'
+              : 'rounded-[34px] md:rounded-[44px] py-2 px-1.5 md:py-3 md:px-2 h-full md:h-auto md:max-h-[calc(100vh-24px)]'
           }`}
         >
           {/* Nút tròn mở rộng / thu gọn nổi ở mép phải trên cùng */}
@@ -573,27 +573,27 @@ export function GlassySidebar({
                 setHoveredRoute(null);
                 setExpanded(true);
               }}
-              className="glassy-sidebar-toggle-btn absolute -right-5 top-8 z-20"
+              className="glassy-sidebar-toggle-btn absolute -right-3.5 top-5 z-20"
             >
-              <ChevronRight className="w-5 h-5 md:w-6 md:h-6" />
+              <ChevronRight className="w-4 h-4" />
             </button>
           )}
 
-          {/* ============== TRẠNG THÁI THU GỌN (RAIL DỌC 3X) ============== */}
+          {/* ============== TRẠNG THÁI THU GỌN (RAIL DỌC) ============== */}
           {!expanded && (
-            <div className="glassy-sidebar-scroll flex flex-col items-center gap-3 md:gap-4 overflow-y-auto overflow-x-visible py-1">
+            <div className="glassy-sidebar-scroll flex flex-col items-center gap-1.5 md:gap-2.5 overflow-y-auto overflow-x-visible py-0.5">
               {/* Nút tìm kiếm kính tròn */}
               <button
                 type="button"
                 aria-label="Tìm nhanh"
                 title="Tìm nhanh (⌘K)"
                 onClick={openAndFocusSearch}
-                className="w-[74px] h-[74px] md:w-[92px] md:h-[92px] shrink-0 rounded-full flex items-center justify-center text-[#5B3F28] bg-white/80 border-2 border-white/95 shadow-md hover:bg-white hover:scale-105 active:scale-95 transition-all"
+                className="w-[40px] h-[40px] md:w-[48px] md:h-[48px] shrink-0 rounded-full flex items-center justify-center text-[#5B3F28] bg-white/80 border border-white/95 shadow-sm hover:bg-white hover:scale-105 active:scale-95 transition-all"
               >
-                <Search className="w-7 h-7 md:w-9 md:h-9" />
+                <Search className="w-4 h-4 md:w-5 md:h-5" />
               </button>
 
-              <div className="w-16 md:w-24 h-px bg-[#6f4f36]/20 shrink-0 my-0.5" />
+              <div className="w-8 md:w-12 h-px bg-[#6f4f36]/20 shrink-0 my-0.5" />
 
               {/* Danh sách icon các mục nghiệp vụ */}
               {visibleItems.map((item) => {
@@ -614,7 +614,7 @@ export function GlassySidebar({
                       aria-label={item.label}
                       aria-current={isActive ? 'page' : undefined}
                       onClick={() => handleSelectRoute(item.route)}
-                      className={`glassy-sidebar-icon w-[96px] h-[96px] md:w-[124px] md:h-[124px] flex flex-col items-center justify-center gap-1.5 px-2 ${
+                      className={`glassy-sidebar-icon w-[50px] h-[50px] md:w-[64px] md:h-[64px] flex flex-col items-center justify-center gap-0.5 md:gap-1 px-1 ${
                         isActive
                           ? 'glassy-sidebar-icon-active'
                           : 'hover:scale-105 active:scale-95'
@@ -622,13 +622,13 @@ export function GlassySidebar({
                       style={{ background: item.bgStyle }}
                     >
                       {renderRailIcon(item.route)}
-                      <span className="text-[11px] md:text-[13px] font-extrabold text-white/95 leading-tight text-center line-clamp-1 drop-shadow-sm">
+                      <span className="text-[8.5px] md:text-[10px] font-extrabold text-white/95 leading-none text-center line-clamp-1 drop-shadow-sm">
                         {item.shortLabel}
                       </span>
                     </button>
 
                     {badge > 0 && (
-                      <span className="pointer-events-none absolute -top-1.5 -right-1.5 min-w-[28px] h-[28px] md:min-w-[34px] md:h-[34px] px-1.5 rounded-full bg-red-500 text-white text-[12px] md:text-[14px] font-black leading-[26px] md:leading-[32px] text-center border-2 border-white shadow-md tabular-nums">
+                      <span className="pointer-events-none absolute -top-1 -right-1 min-w-[18px] h-[18px] md:min-w-[22px] md:h-[22px] px-1 rounded-full bg-red-500 text-white text-[10px] md:text-[11px] font-black leading-[16px] md:leading-[20px] text-center border border-white shadow-sm tabular-nums">
                         {badge > 99 ? '99+' : badge}
                       </span>
                     )}
@@ -636,7 +636,7 @@ export function GlassySidebar({
                 );
               })}
 
-              <div className="w-16 md:w-24 h-px bg-[#6f4f36]/20 shrink-0 my-0.5" />
+              <div className="w-8 md:w-12 h-px bg-[#6f4f36]/20 shrink-0 my-0.5" />
 
               {/* Tác vụ nhanh đáy rail */}
               <button
@@ -644,9 +644,9 @@ export function GlassySidebar({
                 aria-label="Hỏi AI"
                 title="Hỏi AI"
                 onClick={onOpenAi}
-                className="w-[74px] h-[74px] md:w-[92px] md:h-[92px] shrink-0 rounded-full flex items-center justify-center text-[#7c3f00] bg-gradient-to-br from-amber-200/95 to-amber-400/90 border-2 border-white/90 shadow-md hover:scale-105 active:scale-95 transition-all"
+                className="w-[40px] h-[40px] md:w-[48px] md:h-[48px] shrink-0 rounded-full flex items-center justify-center text-[#7c3f00] bg-gradient-to-br from-amber-200/95 to-amber-400/90 border border-white/90 shadow-sm hover:scale-105 active:scale-95 transition-all"
               >
-                <Sparkles className="w-7 h-7 md:w-9 md:h-9" />
+                <Sparkles className="w-4 h-4 md:w-5 md:h-5" />
               </button>
 
               <button
@@ -654,16 +654,16 @@ export function GlassySidebar({
                 aria-label={privacyMode ? 'Hiện số tiền' : 'Ẩn số tiền'}
                 title={privacyMode ? 'Hiện số tiền' : 'Ẩn số tiền'}
                 onClick={onTogglePrivacy}
-                className={`w-[74px] h-[74px] md:w-[92px] md:h-[92px] shrink-0 rounded-full flex items-center justify-center border-2 shadow-md transition-all hover:scale-105 active:scale-95 ${
+                className={`w-[40px] h-[40px] md:w-[48px] md:h-[48px] shrink-0 rounded-full flex items-center justify-center border shadow-sm transition-all hover:scale-105 active:scale-95 ${
                   privacyMode
                     ? 'bg-[#8B1D3B] text-white border-white/80'
                     : 'bg-white/75 text-[#5B3F28] border-white/90'
                 }`}
               >
                 {privacyMode ? (
-                  <EyeOff className="w-7 h-7 md:w-9 md:h-9" />
+                  <EyeOff className="w-4 h-4 md:w-5 md:h-5" />
                 ) : (
-                  <Eye className="w-7 h-7 md:w-9 md:h-9" />
+                  <Eye className="w-4 h-4 md:w-5 md:h-5" />
                 )}
               </button>
 
@@ -672,9 +672,9 @@ export function GlassySidebar({
                 aria-label="Cài đặt"
                 title="Cài đặt"
                 onClick={onOpenSettings}
-                className="w-[74px] h-[74px] md:w-[92px] md:h-[92px] shrink-0 rounded-full flex items-center justify-center text-[#5B3F28] bg-white/75 border-2 border-white/90 shadow-md hover:bg-white hover:scale-105 active:scale-95 transition-all"
+                className="w-[40px] h-[40px] md:w-[48px] md:h-[48px] shrink-0 rounded-full flex items-center justify-center text-[#5B3F28] bg-white/75 border border-white/90 shadow-sm hover:bg-white hover:scale-105 active:scale-95 transition-all"
               >
-                <Settings className="w-7 h-7 md:w-9 md:h-9" />
+                <Settings className="w-4 h-4 md:w-5 md:h-5" />
               </button>
 
               {/* Nút thu gọn vào mép trái chỉ hiện trên Mobile */}
@@ -682,9 +682,9 @@ export function GlassySidebar({
                 type="button"
                 aria-label="Thu thanh điều hướng vào mép trái"
                 onClick={() => setMobileTucked(true)}
-                className="md:hidden w-[60px] h-[44px] shrink-0 rounded-full flex items-center justify-center text-[#5B3F28]/85 bg-white/55 border border-white/80 active:scale-95 transition-all"
+                className="md:hidden w-[36px] h-[28px] shrink-0 rounded-full flex items-center justify-center text-[#5B3F28]/85 bg-white/55 border border-white/80 active:scale-95 transition-all"
               >
-                <ChevronLeft className="w-5 h-5" />
+                <ChevronLeft className="w-4 h-4" />
               </button>
             </div>
           )}
@@ -1052,7 +1052,7 @@ export function GlassySidebar({
         <div
           onMouseEnter={handleFlyoutEnter}
           onMouseLeave={handleRailMouseLeave}
-          className="hidden md:flex fixed left-[212px] z-50 flex-col gap-2 -translate-y-1/2"
+          className="hidden md:flex fixed left-[116px] z-50 flex-col gap-2 -translate-y-1/2"
           style={{ top: `${Math.min(Math.max(hoverTop, 96), window.innerHeight - 110)}px` }}
         >
           {hoveredSubs.length > 0 ? (

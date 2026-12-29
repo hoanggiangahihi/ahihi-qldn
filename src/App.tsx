@@ -851,7 +851,7 @@ export function App() {
   const activeCasesCount = loanCases.filter((c) => c.status === 'ACTIVE').length;
 
   return (
-    <div className={showHomeTiles ? '' : 'md:pl-[204px]'}>
+    <div className={showHomeTiles ? '' : 'md:pl-[112px]'}>
       {route === 'HOME' && (
         <HomeDashboard
           isViewer={isViewer}
