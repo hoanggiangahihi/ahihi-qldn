@@ -99,9 +99,19 @@ describe('Nghiệp vụ Nút 1 (loanCalculator + plannerExport)', () => {
     expect(res.forward.monthlyInterestPromo).toBe(3_250_000);
     expect(res.forward.balloonPrincipal).toBe(600_000_000);
     expect(res.forward.hasBalloonPrincipal).toBe(true);
-    expect(res.contractClauses.overduePrincipalRate).toBe(13.5);
-    expect(res.contractClauses.lateInterestRate).toBe(10);
-    expect(res.contractClauses.estimatedMonthlyOverdueInterest).toBe(6_750_000);
+    expect(res.contractClauses.overduePrincipalMultiplier).toBe(120);
+    expect(res.contractClauses.overduePrincipalRate).toBe(10.8);
+    expect(res.contractClauses.lateInterestRate).toBe(5);
+    expect(res.contractClauses.estimatedMonthlyOverdueInterest).toBe(5_400_000);
+
+    const customOverdue = calculateFinancialPlan({
+      ...input,
+      overduePrincipalMultiplier: 150,
+      lateInterestRate: 10,
+    });
+    expect(customOverdue.contractClauses.overduePrincipalRate).toBe(13.5);
+    expect(customOverdue.contractClauses.lateInterestRate).toBe(10);
+    expect(customOverdue.contractClauses.estimatedMonthlyOverdueInterest).toBe(6_750_000);
 
     const zalo = buildPlannerZaloText(input, res);
     expect(zalo).not.toContain('18 tháng đầu');

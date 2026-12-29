@@ -167,7 +167,7 @@ export function createDefaultFinancialPlan(): FinancialPlanInput {
     existingDebtPayment: 19_500_000,
     minLivingReserve: 10_000_000,
     note: '',
-    overduePrincipalMultiplier: 150,
-    lateInterestRate: 10,
+    overduePrincipalMultiplier: 120,
+    lateInterestRate: 5,
   };
 }

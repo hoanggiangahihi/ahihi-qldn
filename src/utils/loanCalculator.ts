@@ -76,14 +76,18 @@ export function resolveRepaymentConfig(input: FinancialPlanInput): ResolvedRepay
       : 0;
 
   const overduePrincipalMultiplier =
-    input.overduePrincipalMultiplier && input.overduePrincipalMultiplier > 0
+    input.overduePrincipalMultiplier !== undefined &&
+    Number.isFinite(input.overduePrincipalMultiplier) &&
+    input.overduePrincipalMultiplier >= 0
       ? input.overduePrincipalMultiplier
-      : 150;
+      : 120;
 
   const lateInterestRate =
-    input.lateInterestRate !== undefined && input.lateInterestRate >= 0
+    input.lateInterestRate !== undefined &&
+    Number.isFinite(input.lateInterestRate) &&
+    input.lateInterestRate >= 0
       ? input.lateInterestRate
-      : 10;
+      : 5;
 
   return {
     term,

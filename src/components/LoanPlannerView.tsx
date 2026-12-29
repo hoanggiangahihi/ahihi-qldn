@@ -128,6 +128,8 @@ export function LoanPlannerView({
   const [calcMode, setCalcMode] = useState<'FORWARD' | 'REVERSE'>('FORWARD');
   const [showSchedule, setShowSchedule] = useState(false);
   const [showAdvancedRepayment, setShowAdvancedRepayment] = useState(false);
+  const [overdueDraft, setOverdueDraft] = useState<string | null>(null);
+  const [lateRateDraft, setLateRateDraft] = useState<string | null>(null);
   const [policyBoxOpen, setPolicyBoxOpen] = useState(true);
   const [localLoanCategory, setLocalLoanCategory] = useState<PolicyCategory>(loanCategory);
   const [localCollateralType, setLocalCollateralType] = useState<CollateralTypeKey>(collateralType);
@@ -1093,35 +1095,73 @@ export function LoanPlannerView({
                         <label className="flex items-center gap-1 font-bold text-amber-900">
                           <span>Quá hạn gốc:</span>
                           <input
-                            type="number"
-                            min={100}
-                            max={200}
-                            value={plan.overduePrincipalMultiplier ?? 150}
-                            onChange={(e) =>
-                              updateField(
-                                'overduePrincipalMultiplier',
-                                Math.max(100, Number(e.target.value) || 150)
-                              )
+                            type="text"
+                            inputMode="decimal"
+                            value={overdueDraft ?? String(plan.overduePrincipalMultiplier ?? 120)}
+                            onFocus={() =>
+                              setOverdueDraft(String(plan.overduePrincipalMultiplier ?? 120))
                             }
-                            className="w-14 px-1.5 py-0.5 rounded-lg border border-amber-300 bg-white text-center font-bold tabular-nums"
+                            onChange={(e) => {
+                              const raw = e.target.value.replace(',', '.').replace(/[^0-9.]/g, '');
+                              const parts = raw.split('.');
+                              const cleaned =
+                                parts.length > 2 ? `${parts[0]}.${parts.slice(1).join('')}` : raw;
+                              setOverdueDraft(cleaned);
+                              if (cleaned !== '' && cleaned !== '.') {
+                                const num = Number(cleaned);
+                                if (Number.isFinite(num) && num >= 0) {
+                                  updateField('overduePrincipalMultiplier', num);
+                                }
+                              }
+                            }}
+                            onBlur={() => {
+                              const num = overdueDraft ? Number(overdueDraft) : NaN;
+                              if (overdueDraft === '' || !Number.isFinite(num) || num < 0) {
+                                updateField('overduePrincipalMultiplier', 120);
+                              } else {
+                                updateField(
+                                  'overduePrincipalMultiplier',
+                                  Math.min(300, Math.max(0, num))
+                                );
+                              }
+                              setOverdueDraft(null);
+                            }}
+                            className="w-16 px-2 py-1 rounded-lg border border-amber-300 bg-white text-center text-xs font-bold tabular-nums"
                           />
                           <span>%</span>
                         </label>
                         <label className="flex items-center gap-1 font-bold text-amber-900">
                           <span>Chậm trả lãi:</span>
                           <input
-                            type="number"
-                            min={0}
-                            max={20}
-                            step="0.5"
-                            value={plan.lateInterestRate ?? 10}
-                            onChange={(e) =>
-                              updateField(
-                                'lateInterestRate',
-                                Math.max(0, Number(e.target.value) || 0)
-                              )
+                            type="text"
+                            inputMode="decimal"
+                            value={lateRateDraft ?? String(plan.lateInterestRate ?? 5)}
+                            onFocus={() =>
+                              setLateRateDraft(String(plan.lateInterestRate ?? 5))
                             }
-                            className="w-14 px-1.5 py-0.5 rounded-lg border border-amber-300 bg-white text-center font-bold tabular-nums"
+                            onChange={(e) => {
+                              const raw = e.target.value.replace(',', '.').replace(/[^0-9.]/g, '');
+                              const parts = raw.split('.');
+                              const cleaned =
+                                parts.length > 2 ? `${parts[0]}.${parts.slice(1).join('')}` : raw;
+                              setLateRateDraft(cleaned);
+                              if (cleaned !== '' && cleaned !== '.') {
+                                const num = Number(cleaned);
+                                if (Number.isFinite(num) && num >= 0) {
+                                  updateField('lateInterestRate', num);
+                                }
+                              }
+                            }}
+                            onBlur={() => {
+                              const num = lateRateDraft ? Number(lateRateDraft) : NaN;
+                              if (lateRateDraft === '' || !Number.isFinite(num) || num < 0) {
+                                updateField('lateInterestRate', 5);
+                              } else {
+                                updateField('lateInterestRate', Math.min(50, Math.max(0, num)));
+                              }
+                              setLateRateDraft(null);
+                            }}
+                            className="w-16 px-2 py-1 rounded-lg border border-amber-300 bg-white text-center text-xs font-bold tabular-nums"
                           />
                           <span>%/năm</span>
                         </label>
