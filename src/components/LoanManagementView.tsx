@@ -19,6 +19,7 @@ import {
   NotebookPen,
   Plus,
   Circle,
+  ShieldCheck,
 } from 'lucide-react';
 import type {
   LoanNote,
@@ -34,6 +35,7 @@ import type {
   Table1Row,
   Table2Row,
 } from '../types/loan';
+import type { CollateralRecord } from '../types/postLoan';
 import {
   formatBillionVN,
   formatDateVN,
@@ -46,6 +48,7 @@ import {
   maskPhone,
   removeDiacritics,
 } from '../utils/vn';
+import { formatCollateralAreaM2, getCustomerCollaterals } from '../utils/loanEngine';
 import { exportLoanReportExcel } from '../utils/excelExport';
 import { LoanNoteModal, type LoanNoteTarget } from './LoanNoteModal';
 import {
@@ -80,6 +83,7 @@ interface LoanManagementViewProps {
   syncing: boolean;
   todayISO: string;
   allScopedLoans: LoanRecord[];
+  collaterals?: CollateralRecord[];
   loanNotes: LoanNote[];
   customDocTypes: string[];
   onSaveLoanNote: (note: LoanNote) => Promise<void>;
@@ -118,6 +122,7 @@ export function LoanManagementView({
   syncing,
   todayISO,
   allScopedLoans,
+  collaterals = [],
   loanNotes,
   customDocTypes,
   onSaveLoanNote,
@@ -162,6 +167,34 @@ export function LoanManagementView({
     () => allScopedLoans.some((l) => Boolean(l.customerAddress || l.udpCode1 || l.udpCode2)),
     [allScopedLoans]
   );
+
+  const hasExtendedCollateralFields = useMemo(
+    () => collaterals.some((c) => Boolean(c.serialNo || (c.area ?? 0) > 0)),
+    [collaterals]
+  );
+
+  const hasAnyDueAmounts = useMemo(
+    () =>
+      table1Rows.some(
+        (r) =>
+          (r.displayPrincipalAmt ?? 0) > 0 || (r.displayInterestAmt ?? 0) > 0
+      ),
+    [table1Rows]
+  );
+
+  const collateralsByCif = useMemo(() => {
+    const map = new Map<string, CollateralRecord[]>();
+    if (collaterals.length === 0) return map;
+    const seenCifs = new Set<string>();
+    for (const l of allScopedLoans) {
+      const cif = (l.cif || '').trim();
+      if (!cif || seenCifs.has(cif)) continue;
+      seenCifs.add(cif);
+      const list = getCustomerCollaterals(collaterals, cif);
+      if (list.length > 0) map.set(cif, list);
+    }
+    return map;
+  }, [allScopedLoans, collaterals]);
 
   const activeNotes = useMemo(() => getActiveLoanNotes(loanNotes), [loanNotes]);
 
@@ -224,18 +257,21 @@ export function LoanManagementView({
     return Array.from(map.values())
       .filter((g) => {
         if (!q) return true;
+        const custCols = collateralsByCif.get((g.cif || '').trim()) || [];
         const hay = removeDiacritics(
           `${g.name} ${g.cif} ${g.address} ${g.loans
             .map(
               (x) =>
                 `${x.ldsNo} ${x.lavNo} ${x.loanPurpose || ''} ${x.udpCode1 || ''} ${x.udpCode2 || ''} ${x.customerAddress || ''} ${x.phone || ''}`
             )
+            .join(' ')} ${custCols
+            .map((c) => `${c.clno} ${c.serialNo || ''} ${c.ownerName || ''} ${c.collateralType || ''}`)
             .join(' ')}`
         );
         return hay.includes(q);
       })
       .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-  }, [allScopedLoans, qNorm]);
+  }, [allScopedLoans, qNorm, collateralsByCif]);
 
   const filteredNotesList = useMemo(() => {
     const upcomingIds = new Set(
@@ -359,9 +395,15 @@ export function LoanManagementView({
 
   const handleCopyZalo = async (row: Table1Row) => {
     const dueStr = formatDateVN(row.earliestDate);
+    const prinAmt = row.displayPrincipalAmt ?? row.duePrincipalAmt;
+    const intAmt = row.displayInterestAmt ?? row.dueInterestAmt;
+    const totalAmt =
+      row.displayTotalDueAmt ??
+      (prinAmt && intAmt ? prinAmt + intAmt : undefined);
     const amtParts: string[] = [];
-    if (row.duePrincipalAmt) amtParts.push(`Gốc: ${formatVND(row.duePrincipalAmt)}`);
-    if (row.dueInterestAmt) amtParts.push(`Lãi: ${formatVND(row.dueInterestAmt)}`);
+    if (prinAmt) amtParts.push(`Gốc: ${formatVND(prinAmt)}`);
+    if (intAmt) amtParts.push(`Lãi: ${formatVND(intAmt)}`);
+    if (totalAmt) amtParts.push(`Tổng: ${formatVND(totalAmt)}`);
     const amtLine = amtParts.length ? ` (${amtParts.join(' | ')})` : '';
     const text = `Em chào anh/chị ${row.customerName}, em ở Agribank xin nhắc lịch trả nợ ${row.dueLabel} đến hạn ngày ${dueStr}${amtLine} cho khế ước ${row.ldsNo}. Anh/chị thu xếp nộp tiền vào tài khoản trước giờ giao dịch để tránh phát sinh quá hạn nhé ạ. Em cảm ơn!`;
     try {
@@ -371,6 +413,61 @@ export function LoanManagementView({
     } catch {
       showToast('Không thể copy tự động trên trình duyệt.');
     }
+  };
+
+  const renderDueAmounts = (row: Table1Row, compact = false) => {
+    const hasPrin = (row.displayPrincipalAmt ?? 0) > 0;
+    const hasInt = (row.displayInterestAmt ?? 0) > 0;
+    const hasTotal = (row.displayTotalDueAmt ?? 0) > 0;
+    if (!hasPrin && !hasInt) return null;
+
+    const prinDateMismatch =
+      hasPrin && row.duePrincipalDate && row.duePrincipalDate !== row.nextPrincipalDate;
+    const intDateMismatch =
+      hasInt && row.dueInterestDate && row.dueInterestDate !== row.nextInterestDate;
+
+    return (
+      <div
+        className={`rounded-xl bg-white/85 border border-slate-200/90 px-2.5 py-1.5 text-[11px] tabular-nums space-y-0.5 ${
+          compact ? 'text-right' : ''
+        }`}
+      >
+        {hasPrin && (
+          <div className="flex items-center justify-between gap-2 text-sky-900">
+            <span className="font-semibold">Gốc:</span>
+            <span className="font-bold">
+              {formatVND(row.displayPrincipalAmt || 0, privacyMode)}
+              {prinDateMismatch && (
+                <span className="ml-1 text-[10px] font-normal text-amber-700">
+                  (kỳ lnma {formatShortDateVN(row.duePrincipalDate || '', todayISO)})
+                </span>
+              )}
+            </span>
+          </div>
+        )}
+        {hasInt && (
+          <div className="flex items-center justify-between gap-2 text-teal-900">
+            <span className="font-semibold">Lãi:</span>
+            <span className="font-bold">
+              {formatVND(row.displayInterestAmt || 0, privacyMode)}
+              {intDateMismatch && (
+                <span className="ml-1 text-[10px] font-normal text-amber-700">
+                  (kỳ lnma {formatShortDateVN(row.dueInterestDate || '', todayISO)})
+                </span>
+              )}
+            </span>
+          </div>
+        )}
+        {hasTotal && (
+          <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-200 text-[#8B1D3B]">
+            <span className="font-extrabold">Tổng (Gốc + Lãi):</span>
+            <span className="font-extrabold">
+              {formatVND(row.displayTotalDueAmt || 0, privacyMode)}
+            </span>
+          </div>
+        )}
+      </div>
+    );
   };
 
   const renderDueBadge = (row: Table1Row) => {
@@ -1252,6 +1349,16 @@ export function LoanManagementView({
             <span className="text-xs text-slate-500">Mốc: đến hết tháng hiện tại</span>
           </div>
 
+          {table1Rows.length > 0 && !hasAnyDueAmounts && (
+            <div className="p-2.5 rounded-2xl bg-sky-50 border border-sky-200 text-xs text-sky-900 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-sky-700 shrink-0" />
+              <span>
+                Chưa có số tiền Gốc/Lãi đến hạn khớp LDS — hãy nạp thêm file{' '}
+                <b>Goc den han_lnma01</b> / <b>Lai den han_lnma01</b> (hoặc Đồng bộ Drive).
+              </span>
+            </div>
+          )}
+
           {filteredT1.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
               Không có LDS nào khớp điều kiện lọc.
@@ -1333,6 +1440,8 @@ export function LoanManagementView({
                         )}
                         {row.phone && <span>SĐT: {maskPhone(row.phone, privacyMode)}</span>}
                       </div>
+
+                      {renderDueAmounts(row)}
 
                       {!readOnly && (rem?.note || rem?.promisedDate) ? (
                         <div className="text-xs bg-white/80 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700">
@@ -1465,6 +1574,7 @@ export function LoanManagementView({
                         <th className="py-3 px-3 font-bold">Loại KH</th>
                         <th className="py-3 px-3 font-bold">Số LDS</th>
                         <th className="py-3 px-3 font-bold text-right">Dư nợ</th>
+                        <th className="py-3 px-3 font-bold text-right">Gốc & Lãi đến hạn</th>
                         <th className="py-3 px-3 font-bold text-center">Nhóm nợ</th>
                         <th className="py-3 px-3 font-bold text-center">Tác nghiệp</th>
                       </tr>
@@ -1562,6 +1672,12 @@ export function LoanManagementView({
 
                             <td className="py-3 px-3 whitespace-nowrap align-top text-right font-bold tabular-nums text-slate-900">
                               {formatVND(row.balance, privacyMode)}
+                            </td>
+
+                            <td className="py-3 px-3 whitespace-nowrap align-top min-w-[200px]">
+                              {renderDueAmounts(row, true) || (
+                                <div className="text-right text-xs text-slate-400">—</div>
+                              )}
                             </td>
 
                             <td className="py-3 px-3 whitespace-nowrap align-top text-center">
@@ -1793,6 +1909,16 @@ export function LoanManagementView({
                 </span>
               </div>
             )}
+            {collaterals.length > 0 && !hasExtendedCollateralFields && (
+              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <span>
+                  Dữ liệu TSBĐ đang lưu được nạp trước bản cập nhật — hãy nạp lại file{' '}
+                  <b>SK TSBD .XLS</b> hoặc Đồng bộ Drive để hiển thị thêm <b>Số seri (cột BH)</b>{' '}
+                  và <b>Diện tích (cột Y)</b>.
+                </span>
+              </div>
+            )}
             {customerGroups.length === 0 ? (
               <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
                 Không có khách hàng nào khớp.
@@ -1803,6 +1929,7 @@ export function LoanManagementView({
                   const key = g.cif || g.name;
                   const total = g.loans.reduce((s, l) => s + (l.balance || 0), 0);
                   const maxGroup = Math.max(...g.loans.map((l) => l.debtGroup || 1));
+                  const custCollaterals = collateralsByCif.get((g.cif || '').trim()) || [];
                   const autoExpand = qNorm.length > 0 && customerGroups.length <= 15;
                   const isOpen = autoExpand
                     ? !collapsedWhenSearching[key]
@@ -1836,6 +1963,11 @@ export function LoanManagementView({
                           </div>
                           <div className="text-[11px] text-slate-500 tabular-nums">
                             {g.loans.length} LDS • Nhóm {maxGroup} • CIF {g.cif.slice(-9)}
+                            {custCollaterals.length > 0 && (
+                              <span className="ml-1 font-semibold text-teal-700">
+                                • {custCollaterals.length} TSBĐ
+                              </span>
+                            )}
                           </div>
                           {g.address && (
                             <div className="text-[11px] text-slate-600 mt-0.5 line-clamp-1">
@@ -1956,6 +2088,74 @@ export function LoanManagementView({
                               </div>
                             );
                           })}
+
+                          {/* Khối thông tin Tài sản bảo đảm của khách hàng */}
+                          {custCollaterals.length > 0 ? (
+                            <div className="pt-2 border-t border-slate-200/80 space-y-2">
+                              <div className="flex items-center gap-1.5 text-xs font-extrabold text-teal-800">
+                                <ShieldCheck className="w-4 h-4 text-teal-700 shrink-0" />
+                                <span>Tài sản bảo đảm ({custCollaterals.length})</span>
+                              </div>
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                {custCollaterals.map((col) => {
+                                  const areaText = formatCollateralAreaM2(col.area);
+                                  return (
+                                    <div
+                                      key={col.clno}
+                                      className="rounded-xl bg-teal-50/60 border border-teal-200/80 px-3 py-2.5 space-y-1.5 text-xs"
+                                    >
+                                      <div className="flex items-start justify-between gap-2">
+                                        <span className="font-bold text-teal-950">
+                                          {col.collateralType || '—'}
+                                        </span>
+                                        <span className="font-extrabold text-[#8B1D3B] tabular-nums shrink-0">
+                                          {col.appraisedValue > 0
+                                            ? formatVND(col.appraisedValue, privacyMode)
+                                            : '—'}
+                                        </span>
+                                      </div>
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] text-slate-700">
+                                        <div>
+                                          <span className="text-slate-500">Mã thế chấp: </span>
+                                          <span className="font-mono font-bold text-slate-900">
+                                            {col.clno}
+                                          </span>
+                                        </div>
+                                        <div>
+                                          <span className="text-slate-500">Số seri: </span>
+                                          <span className="font-mono font-semibold text-slate-900">
+                                            {col.serialNo || '—'}
+                                          </span>
+                                        </div>
+                                        <div>
+                                          <span className="text-slate-500">Chủ TS: </span>
+                                          <span className="font-semibold text-slate-900">
+                                            {col.ownerName
+                                              ? maskCustomerName(col.ownerName, privacyMode)
+                                              : '—'}
+                                          </span>
+                                        </div>
+                                        <div>
+                                          <span className="text-slate-500">Diện tích: </span>
+                                          <span className="font-semibold text-slate-900 tabular-nums">
+                                            {areaText || '—'}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ) : (
+                            collaterals.length === 0 &&
+                            qNorm.length > 0 && (
+                              <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-500 italic">
+                                Chưa nạp file <b>SK TSBD .XLS</b> nên chưa có thông tin tài sản bảo
+                                đảm.
+                              </div>
+                            )
+                          )}
                         </div>
                       )}
                     </div>

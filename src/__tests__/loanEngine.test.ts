@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as XLSX from 'xlsx';
-import type { LoanRecord } from '../types/loan';
+import type { LnmaRecord, LoanRecord } from '../types/loan';
+import type { CollateralRecord } from '../types/postLoan';
 import {
   classifySectorTT15,
   computeKpi,
@@ -11,10 +12,12 @@ import {
   computeTable1,
   computeTable2,
   filterByScope,
+  formatCollateralAreaM2,
+  getCustomerCollaterals,
   getLoanTermKey,
   normalizeOfficerKey,
 } from '../utils/loanEngine';
-import { parseXlsBuffer } from '../utils/xlsParser';
+import { mergeLoansWithLnma, parseXlsBuffer } from '../utils/xlsParser';
 import { buildExcelBuffer } from '../utils/excelExport';
 import { buildAiContextSummary } from '../utils/aiContext';
 import { formatBillionVN, formatExportFilename, formatPercentVN } from '../utils/vn';
@@ -498,5 +501,295 @@ describe('Nghiệp vụ Nút 4 (loanEngine + xlsParser + excelExport)', () => {
       expect(parsed.loans.some((l) => Boolean(l.udpCode1 || l.udpCode2))).toBe(true);
       expect(parsed.loans.some((l) => Boolean(l.ldsDate))).toBe(true);
     }
+  });
+
+  it('mergeLoansWithLnma + computeTable1: hiển thị đúng Gốc, Lãi và Tổng (Gốc + Lãi)', () => {
+    const today = '2026-11-20';
+    const loans: LoanRecord[] = [
+      // Chỉ đến hạn Gốc trong tháng
+      makeLoan({
+        ldsNo: '1401LDS_GOC_ONLY',
+        nextPrincipalDate: '2026-11-25',
+        nextInterestDate: '2026-12-25',
+      }),
+      // Chỉ đến hạn Lãi trong tháng
+      makeLoan({
+        ldsNo: '1401LDS_LAI_ONLY',
+        nextPrincipalDate: '2026-12-25',
+        nextInterestDate: '2026-11-25',
+      }),
+      // Đến hạn cả Gốc & Lãi cùng ngày
+      makeLoan({
+        ldsNo: '1401LDS_BOTH_SAME',
+        nextPrincipalDate: '2026-11-25',
+        nextInterestDate: '2026-11-25',
+      }),
+      // Đến hạn cả Gốc & Lãi lệch ngày trong cùng tháng
+      makeLoan({
+        ldsNo: '1401LDS_BOTH_DIFF',
+        nextPrincipalDate: '2026-11-22',
+        nextInterestDate: '2026-11-28',
+      }),
+    ];
+
+    const lnma: LnmaRecord[] = [
+      {
+        aplno: '1401LDS_GOC_ONLY',
+        cif: '1401000000001',
+        customerName: 'KH Mẫu',
+        matdt: '2026-11-25',
+        apprMatDt: '2040-01-01',
+        amt: 10_000_000,
+        phone: '',
+        type: 'GOC',
+        officerName: '',
+      },
+      {
+        aplno: '1401LDS_LAI_ONLY',
+        cif: '1401000000001',
+        customerName: 'KH Mẫu',
+        matdt: '2026-11-25',
+        apprMatDt: '2040-01-01',
+        amt: 2_500_000,
+        phone: '',
+        type: 'LAI',
+        officerName: '',
+      },
+      {
+        aplno: ' 1401lds_both_same ',
+        cif: '1401000000001',
+        customerName: 'KH Mẫu',
+        matdt: '2026-11-25',
+        apprMatDt: '2045-05-05',
+        amt: 15_000_000,
+        phone: '',
+        type: 'GOC',
+        officerName: '',
+      },
+      {
+        aplno: '1401LDS_BOTH_SAME',
+        cif: '1401000000001',
+        customerName: 'KH Mẫu',
+        matdt: '2026-11-25',
+        apprMatDt: '2045-05-05',
+        amt: 3_200_000,
+        phone: '',
+        type: 'LAI',
+        officerName: '',
+      },
+      {
+        aplno: '1401LDS_BOTH_DIFF',
+        cif: '1401000000001',
+        customerName: 'KH Mẫu',
+        matdt: '2026-11-22',
+        apprMatDt: '2035-01-01',
+        amt: 5_000_000,
+        phone: '',
+        type: 'GOC',
+        officerName: '',
+      },
+      {
+        aplno: '1401LDS_BOTH_DIFF',
+        cif: '1401000000001',
+        customerName: 'KH Mẫu',
+        matdt: '2026-11-28',
+        apprMatDt: '2035-01-01',
+        amt: 1_100_000,
+        phone: '',
+        type: 'LAI',
+        officerName: '',
+      },
+    ];
+
+    const merged = mergeLoansWithLnma(loans, lnma);
+    const t1 = computeTable1(merged, today);
+    const byLds = new Map(t1.map((r) => [r.ldsNo, r]));
+
+    expect(byLds.get('1401LDS_GOC_ONLY')?.displayPrincipalAmt).toBe(10_000_000);
+    expect(byLds.get('1401LDS_GOC_ONLY')?.displayInterestAmt).toBeUndefined();
+    expect(byLds.get('1401LDS_GOC_ONLY')?.displayTotalDueAmt).toBeUndefined();
+
+    expect(byLds.get('1401LDS_LAI_ONLY')?.displayPrincipalAmt).toBeUndefined();
+    expect(byLds.get('1401LDS_LAI_ONLY')?.displayInterestAmt).toBe(2_500_000);
+    expect(byLds.get('1401LDS_LAI_ONLY')?.displayTotalDueAmt).toBeUndefined();
+
+    expect(byLds.get('1401LDS_BOTH_SAME')?.displayPrincipalAmt).toBe(15_000_000);
+    expect(byLds.get('1401LDS_BOTH_SAME')?.displayInterestAmt).toBe(3_200_000);
+    expect(byLds.get('1401LDS_BOTH_SAME')?.displayTotalDueAmt).toBe(18_200_000);
+
+    expect(byLds.get('1401LDS_BOTH_DIFF')?.displayPrincipalAmt).toBe(5_000_000);
+    expect(byLds.get('1401LDS_BOTH_DIFF')?.displayInterestAmt).toBe(1_100_000);
+    expect(byLds.get('1401LDS_BOTH_DIFF')?.displayTotalDueAmt).toBe(6_100_000);
+  });
+
+  it('Đọc thật Goc/Lai den han_lnma01 & SK TSBD (nếu có file ở thư mục cha)', () => {
+    const gocPath = path.resolve(__dirname, '../../../Goc den han_lnma01 T11.2.XLS');
+    const laiPath = path.resolve(__dirname, '../../../Lai den han_lnma01 T11.2.XLS');
+    const tsbdPath = path.resolve(__dirname, '../../../SK TSBD _ PGD Thanh Xuan Nam.XLS');
+
+    if (fs.existsSync(gocPath)) {
+      const buf = fs.readFileSync(gocPath);
+      const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+      const parsed = parseXlsBuffer(ab, 'Goc den han_lnma01 T11.2.XLS');
+      expect(parsed.reportType).toBe('GOC_DEN_HAN');
+      expect(parsed.lnmaRecords.length).toBeGreaterThan(0);
+      expect(parsed.lnmaRecords.every((r) => Boolean(r.aplno && r.matdt))).toBe(true);
+      expect(parsed.lnmaRecords.some((r) => Boolean(r.apprMatDt))).toBe(true);
+      expect(parsed.lnmaRecords.some((r) => r.amt > 0)).toBe(true);
+    }
+
+    if (fs.existsSync(laiPath)) {
+      const buf = fs.readFileSync(laiPath);
+      const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+      const parsed = parseXlsBuffer(ab, 'Lai den han_lnma01 T11.2.XLS');
+      expect(parsed.reportType).toBe('LAI_DEN_HAN');
+      expect(parsed.lnmaRecords.length).toBeGreaterThan(0);
+      expect(parsed.lnmaRecords.some((r) => Boolean(r.apprMatDt))).toBe(true);
+      expect(parsed.lnmaRecords.some((r) => r.amt > 0)).toBe(true);
+    }
+
+    if (fs.existsSync(tsbdPath)) {
+      const buf = fs.readFileSync(tsbdPath);
+      const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+      const parsed = parseXlsBuffer(ab, 'SK TSBD _ PGD Thanh Xuan Nam.XLS');
+      expect(parsed.reportType).toBe('SK_TSBD');
+      expect(parsed.collaterals.length).toBeGreaterThan(0);
+      expect(parsed.collaterals.some((c) => Boolean(c.clno && c.collateralType))).toBe(true);
+      expect(parsed.collaterals.some((c) => Boolean(c.serialNo))).toBe(true);
+      expect(parsed.collaterals.some((c) => (c.area ?? 0) > 0)).toBe(true);
+      expect(parsed.collaterals.some((c) => Boolean(c.ownerName && c.appraisedValue > 0))).toBe(true);
+    }
+  });
+
+  it('getCustomerCollaterals & formatCollateralAreaM2: khớp đúng bên vay và định dạng m2', () => {
+    const cols: CollateralRecord[] = [
+      {
+        clno: 'LCL_1',
+        collateralType: '[Bất động sản]',
+        ownerCif: '1401000000999',
+        ownerName: 'Chủ TS A',
+        borrowerCif: '1401000000001',
+        borrowerName: 'Người vay 1',
+        appraisedValue: 2_000_000_000,
+        appraisedDate: '2025-01-01',
+        expiryDate: '',
+        insuranceAmount: 0,
+        insuranceDate: '',
+        location: '',
+        statusName: 'New',
+        pledgeNo: '',
+        serialNo: 'SR-001',
+        area: 120,
+      },
+      {
+        clno: 'LCL_2',
+        collateralType: '[Bất động sản]',
+        ownerCif: '1401000000002',
+        ownerName: 'Chủ TS B',
+        borrowerCif: '1401000000002',
+        borrowerName: 'Người vay 2',
+        extraBorrowerCifs: ['1401000000001'],
+        appraisedValue: 5_000_000_000,
+        appraisedDate: '2025-01-01',
+        expiryDate: '',
+        insuranceAmount: 0,
+        insuranceDate: '',
+        location: '',
+        statusName: 'New',
+        pledgeNo: '',
+        serialNo: 'SR-002',
+        area: 68.5,
+      },
+      {
+        clno: 'LCL_3_NO_BORROWER',
+        collateralType: '[Chứng chỉ tiền gửi]',
+        ownerCif: '1401000000003',
+        ownerName: 'Chủ TS C',
+        borrowerCif: '',
+        borrowerName: '',
+        appraisedValue: 500_000_000,
+        appraisedDate: '',
+        expiryDate: '',
+        insuranceAmount: 0,
+        insuranceDate: '',
+        location: '',
+        statusName: '',
+        pledgeNo: '',
+      },
+    ];
+
+    // Khớp theo borrowerCif và extraBorrowerCifs, sắp xếp giảm dần theo giá trị
+    expect(getCustomerCollaterals(cols, '1401000000001').map((c) => c.clno)).toEqual([
+      'LCL_2',
+      'LCL_1',
+    ]);
+    // KHÔNG ghép nhầm TS của bên thứ 3 vào chủ TS khi borrowerCif đã có và khác ownerCif
+    expect(getCustomerCollaterals(cols, '1401000000999')).toEqual([]);
+    // Fallback ownerCif khi borrowerCif rỗng
+    expect(getCustomerCollaterals(cols, '1401000000003').map((c) => c.clno)).toEqual([
+      'LCL_3_NO_BORROWER',
+    ]);
+
+    expect(formatCollateralAreaM2(120)).toBe('120 m2');
+    expect(formatCollateralAreaM2(1250)).toBe('1.250 m2');
+    expect(formatCollateralAreaM2(68.5)).toBe('68,5 m2');
+    expect(formatCollateralAreaM2(0)).toBe('');
+    expect(formatCollateralAreaM2(undefined)).toBe('');
+  });
+
+  it('Xuất Excel Sheet 1 chứa đúng 3 cột Gốc đến hạn, Lãi đến hạn, Tổng gốc + lãi', async () => {
+    const today = '2026-11-20';
+    const loans = mergeLoansWithLnma(
+      [
+        makeLoan({
+          ldsNo: '1401LDS_EX',
+          nextPrincipalDate: '2026-11-25',
+          nextInterestDate: '2026-11-25',
+        }),
+      ],
+      [
+        {
+          aplno: '1401LDS_EX',
+          cif: '1401000000001',
+          customerName: 'KH Mẫu',
+          matdt: '2026-11-25',
+          amt: 7_000_000,
+          phone: '',
+          type: 'GOC',
+          officerName: '',
+        },
+        {
+          aplno: '1401LDS_EX',
+          cif: '1401000000001',
+          customerName: 'KH Mẫu',
+          matdt: '2026-11-25',
+          amt: 1_500_000,
+          phone: '',
+          type: 'LAI',
+          officerName: '',
+        },
+      ]
+    );
+    const t1 = computeTable1(loans, today);
+    const { buffer } = await buildExcelBuffer({
+      table1Rows: t1,
+      table2Rows: [],
+      reminders: {},
+      scopeLabel: 'Danh mục cá nhân',
+      todayISO: today,
+    });
+    const wb = XLSX.read(buffer, { type: 'array' });
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets['LDS Den Han'], {
+      header: 1,
+      defval: '',
+    });
+    const headerRow = rows[2] as string[];
+    expect(headerRow[11]).toBe('Gốc đến hạn (VNĐ)');
+    expect(headerRow[12]).toBe('Lãi đến hạn (VNĐ)');
+    expect(headerRow[13]).toBe('Tổng gốc + lãi (VNĐ)');
+    const dataRow = rows[3] as number[];
+    expect(dataRow[11]).toBe(7_000_000);
+    expect(dataRow[12]).toBe(1_500_000);
+    expect(dataRow[13]).toBe(8_500_000);
   });
 });

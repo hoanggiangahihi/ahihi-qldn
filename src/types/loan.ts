@@ -48,14 +48,17 @@ export interface LoanRecord {
   phone?: string; // Bổ sung từ lnma01 nếu có
   duePrincipalAmt?: number; // Bổ sung từ Goc den han_lnma01 nếu có
   dueInterestAmt?: number; // Bổ sung từ Lai den han_lnma01 nếu có
+  duePrincipalDate?: string; // Cột B (matdt) từ Goc den han_lnma01: YYYY-MM-DD
+  dueInterestDate?: string; // Cột B (matdt) từ Lai den han_lnma01: YYYY-MM-DD
 }
 
 export interface LnmaRecord {
   aplno: string; // 1401LDS...
   cif: string; // custseqno
   customerName: string;
-  matdt: string; // YYYY-MM-DD
-  amt: number;
+  matdt: string; // Cột B (matdt): YYYY-MM-DD (ngày đến hạn kỳ trả gốc/lãi)
+  apprMatDt?: string; // Cột AY (appr_matdt): YYYY-MM-DD (ngày đáo hạn HĐ LAV)
+  amt: number; // Cột J (amt)
   phone: string;
   type: 'GOC' | 'LAI';
   officerName: string;
@@ -78,6 +81,11 @@ export interface Table1Row extends LoanRecord {
   mismatchNote: string; // Ví dụ: 'Lãi: 30/12'
   isOverdue: boolean; // earliestDate < todayISO
   isDueToday: boolean; // earliestDate === todayISO
+  isPrincipalDueThisMonth: boolean;
+  isInterestDueThisMonth: boolean;
+  displayPrincipalAmt?: number;
+  displayInterestAmt?: number;
+  displayTotalDueAmt?: number;
 }
 
 export type LavStatus = 'OVERDUE' | 'THIS_MONTH' | 'NEXT_MONTH';

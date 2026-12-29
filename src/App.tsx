@@ -1043,6 +1043,7 @@ export function App() {
           syncing={syncing}
           todayISO={todayISO}
           allScopedLoans={scoped.loans}
+          collaterals={collaterals}
           loanNotes={scopedNotes}
           customDocTypes={customDocTypes}
           onSaveLoanNote={handleSaveLoanNote}

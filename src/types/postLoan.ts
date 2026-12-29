@@ -14,6 +14,9 @@ export interface CollateralRecord {
   location: string; // clloc
   statusName: string; // clstscdnm
   pledgeNo: string; // plgno
+  serialNo?: string; // seriano (cột BH)
+  area?: number; // qtysz (cột Y)
+  unit?: string; // unit (cột BF)
 }
 
 export interface Check30Record {

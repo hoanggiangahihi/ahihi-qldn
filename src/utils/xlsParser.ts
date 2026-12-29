@@ -201,15 +201,21 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
   }
 
   if (reportType === 'GOC_DEN_HAN') {
-    const iMatdt = col('matdt');
+    const iMatdt = colAny('matdt') >= 0 ? colAny('matdt') : 1;
     const iCustseqno = col('custseqno');
     const iCustnm = col('custnm');
     const iMatadmtpcd = col('matadmtpcd');
-    const iAmt = col('amt');
-    const iAplno = col('aplno');
+    const iAmt = colAny('amt') >= 0 ? colAny('amt') : 9;
+    const iAplno = colAny('aplno') >= 0 ? colAny('aplno') : 14;
     const iCellno = col('cellno');
     const iTelno = col('telno');
     const iLnofcnm = col('lnofcnm');
+    const iApprMatDt =
+      colAny('appr_matdt', 'apprmatdt') >= 0
+        ? colAny('appr_matdt', 'apprmatdt')
+        : headers.length > 50
+          ? 50
+          : -1;
 
     const firstKind = toStr(rows[1]?.[iMatadmtpcd]).toLowerCase();
     const isLai = firstKind.includes('lãi') || firstKind.includes('interest');
@@ -231,6 +237,7 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
         cif: toStr(row[iCustseqno]),
         customerName: toStr(row[iCustnm]),
         matdt: excelSerialToISO(row[iMatdt]),
+        apprMatDt: iApprMatDt >= 0 ? excelSerialToISO(row[iApprMatDt]) : '',
         amt: toNum(row[iAmt]),
         phone: toStr(row[iCellno]) || toStr(row[iTelno]),
         type: recType,
@@ -256,6 +263,9 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
     const iBorrowerName = col('custnm');
     const iBorrowerCif = col('custseqclcustno');
     const iStatusName = col('clstscdnm');
+    const iSeriano = colAny('seriano') >= 0 ? colAny('seriano') : headers.length > 59 ? 59 : -1;
+    const iQtysz = colAny('qtysz') >= 0 ? colAny('qtysz') : headers.length > 24 ? 24 : -1;
+    const iUnit = colAny('unit') >= 0 ? colAny('unit') : headers.length > 57 ? 57 : -1;
 
     const byClno = new Map<string, CollateralRecord>();
     for (let r = 1; r < rows.length; r++) {
@@ -265,6 +275,11 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
       if (!clno) continue;
 
       const borrowerCif = toStr(row[iBorrowerCif]);
+      const serialNo = iSeriano >= 0 ? toStr(row[iSeriano]) : '';
+      const rawArea = iQtysz >= 0 ? toNum(row[iQtysz]) : 0;
+      const area = rawArea > 0 ? rawArea : undefined;
+      const unit = iUnit >= 0 ? toStr(row[iUnit]) : '';
+
       const existing = byClno.get(clno);
       if (existing) {
         if (
@@ -274,6 +289,9 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
         ) {
           existing.extraBorrowerCifs = [...(existing.extraBorrowerCifs || []), borrowerCif];
         }
+        if (!existing.serialNo && serialNo) existing.serialNo = serialNo;
+        if (!existing.area && area !== undefined) existing.area = area;
+        if (!existing.unit && unit) existing.unit = unit;
         continue;
       }
 
@@ -292,6 +310,9 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
         location: toStr(row[iClloc]),
         statusName: toStr(row[iStatusName]),
         pledgeNo: toStr(row[iPlgno]),
+        serialNo: serialNo || undefined,
+        area,
+        unit: unit || undefined,
       });
     }
 
@@ -309,31 +330,71 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
 
 /**
  * Ghép thêm SĐT & số tiền gốc/lãi dự thu từ các file lnma01 vào danh sách SK DN.
+ * Không dùng cột AY (appr_matdt - ngày đáo hạn LAV) để lọc loại trừ; ghép chính xác theo LDS (cột O).
  */
 export function mergeLoansWithLnma(loans: LoanRecord[], lnmaRecords: LnmaRecord[]): LoanRecord[] {
   if (!lnmaRecords.length) return loans;
 
+  const normKey = (s: string) => s.trim().toUpperCase();
   const phoneByLds = new Map<string, string>();
   const phoneByCif = new Map<string, string>();
-  const gocByLds = new Map<string, number>();
-  const laiByLds = new Map<string, number>();
+  const gocByLds = new Map<string, LnmaRecord[]>();
+  const laiByLds = new Map<string, LnmaRecord[]>();
 
   for (const rec of lnmaRecords) {
+    const key = normKey(rec.aplno);
+    if (!key) continue;
     if (rec.phone) {
-      if (!phoneByLds.has(rec.aplno)) phoneByLds.set(rec.aplno, rec.phone);
+      if (!phoneByLds.has(key)) phoneByLds.set(key, rec.phone);
       if (rec.cif && !phoneByCif.has(rec.cif)) phoneByCif.set(rec.cif, rec.phone);
     }
-    if (rec.type === 'GOC' && rec.amt > 0) {
-      gocByLds.set(rec.aplno, (gocByLds.get(rec.aplno) || 0) + rec.amt);
-    } else if (rec.type === 'LAI' && rec.amt > 0) {
-      laiByLds.set(rec.aplno, (laiByLds.get(rec.aplno) || 0) + rec.amt);
+    if (rec.type === 'GOC') {
+      const list = gocByLds.get(key) || [];
+      list.push(rec);
+      gocByLds.set(key, list);
+    } else if (rec.type === 'LAI') {
+      const list = laiByLds.get(key) || [];
+      list.push(rec);
+      laiByLds.set(key, list);
     }
   }
 
-  return loans.map((loan) => ({
-    ...loan,
-    phone: loan.phone || phoneByLds.get(loan.ldsNo) || phoneByCif.get(loan.cif) || undefined,
-    duePrincipalAmt: gocByLds.get(loan.ldsNo) ?? loan.duePrincipalAmt,
-    dueInterestAmt: laiByLds.get(loan.ldsNo) ?? loan.dueInterestAmt,
-  }));
+  const pickAmountAndDate = (
+    records: LnmaRecord[] | undefined,
+    preferredDate: string
+  ): { amt?: number; matdt?: string } => {
+    if (!records || records.length === 0) return {};
+    const positive = records.filter((r) => r.amt > 0);
+    if (positive.length === 0) return {};
+
+    const exact = preferredDate ? positive.filter((r) => r.matdt === preferredDate) : [];
+    const chosen = exact.length > 0 ? exact : positive;
+
+    const amt = chosen.reduce((sum, r) => sum + r.amt, 0);
+    let earliestMatdt = '';
+    for (const r of chosen) {
+      if (r.matdt && (!earliestMatdt || r.matdt < earliestMatdt)) {
+        earliestMatdt = r.matdt;
+      }
+    }
+    return {
+      amt: amt > 0 ? amt : undefined,
+      matdt: earliestMatdt || undefined,
+    };
+  };
+
+  return loans.map((loan) => {
+    const key = normKey(loan.ldsNo);
+    const gocPick = pickAmountAndDate(gocByLds.get(key), loan.nextPrincipalDate);
+    const laiPick = pickAmountAndDate(laiByLds.get(key), loan.nextInterestDate);
+
+    return {
+      ...loan,
+      phone: loan.phone || phoneByLds.get(key) || phoneByCif.get(loan.cif) || undefined,
+      duePrincipalAmt: gocPick.amt ?? loan.duePrincipalAmt,
+      duePrincipalDate: gocPick.matdt ?? loan.duePrincipalDate,
+      dueInterestAmt: laiPick.amt ?? loan.dueInterestAmt,
+      dueInterestDate: laiPick.matdt ?? loan.dueInterestDate,
+    };
+  });
 }

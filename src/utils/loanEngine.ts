@@ -15,9 +15,11 @@ import type {
   Table1Row,
   Table2Row,
 } from '../types/loan';
+import type { CollateralRecord } from '../types/postLoan';
 import {
   compareViName,
   formatShortDateVN,
+  formatThousandsDot,
   getMonthBounds,
   removeDiacritics,
 } from './vn';
@@ -122,6 +124,24 @@ export function computeTable1(loans: LoanRecord[], todayISO: string): Table1Row[
 
     if (earliestDate > endOfThisMonthISO) continue;
 
+    const isPrincipalDueThisMonth = Boolean(ao && ao <= endOfThisMonthISO);
+    const isInterestDueThisMonth = Boolean(ap && ap <= endOfThisMonthISO);
+    const displayPrincipalAmt =
+      isPrincipalDueThisMonth && (loan.duePrincipalAmt ?? 0) > 0
+        ? loan.duePrincipalAmt
+        : undefined;
+    const displayInterestAmt =
+      isInterestDueThisMonth && (loan.dueInterestAmt ?? 0) > 0
+        ? loan.dueInterestAmt
+        : undefined;
+    const displayTotalDueAmt =
+      isPrincipalDueThisMonth &&
+      isInterestDueThisMonth &&
+      displayPrincipalAmt !== undefined &&
+      displayInterestAmt !== undefined
+        ? displayPrincipalAmt + displayInterestAmt
+        : undefined;
+
     rows.push({
       ...loan,
       earliestDate,
@@ -129,6 +149,11 @@ export function computeTable1(loans: LoanRecord[], todayISO: string): Table1Row[
       mismatchNote,
       isOverdue: earliestDate < todayISO,
       isDueToday: earliestDate === todayISO,
+      isPrincipalDueThisMonth,
+      isInterestDueThisMonth,
+      displayPrincipalAmt,
+      displayInterestAmt,
+      displayTotalDueAmt,
     });
   }
 
@@ -628,4 +653,45 @@ export function computeOfficerSummaries(loans: LoanRecord[], todayISO: string): 
       if (b.totalBalance !== a.totalBalance) return b.totalBalance - a.totalBalance;
       return compareViName(a.officerName, b.officerName);
     });
+}
+
+/**
+ * Lấy danh sách TSBĐ gắn với một khách hàng vay (CIF):
+ * Khớp theo `borrowerCif` và `extraBorrowerCifs`; chỉ fallback sang `ownerCif` khi `borrowerCif` rỗng.
+ */
+export function getCustomerCollaterals(
+  collaterals: CollateralRecord[],
+  cif: string
+): CollateralRecord[] {
+  const target = (cif || '').trim();
+  if (!target || collaterals.length === 0) return [];
+  return collaterals
+    .filter((col) => {
+      const borrower = (col.borrowerCif || '').trim();
+      const owner = (col.ownerCif || '').trim();
+      if (borrower === target) return true;
+      if ((col.extraBorrowerCifs || []).some((x) => (x || '').trim() === target)) return true;
+      if (!borrower && owner === target) return true;
+      return false;
+    })
+    .slice()
+    .sort((a, b) => {
+      const valDiff = (b.appraisedValue || 0) - (a.appraisedValue || 0);
+      if (valDiff !== 0) return valDiff;
+      return a.clno.localeCompare(b.clno);
+    });
+}
+
+/**
+ * Định dạng diện tích TSBĐ kèm đơn vị "m2" (tương thích Safari iOS 15.4.1).
+ */
+export function formatCollateralAreaM2(area?: number): string {
+  if (area === undefined || !Number.isFinite(area) || area <= 0) return '';
+  if (Math.abs(area - Math.round(area)) < 1e-6) {
+    return `${formatThousandsDot(Math.round(area))} m2`;
+  }
+  const fixed = area.toFixed(2).replace(/\.?0+$/, '');
+  const [intPart, decPart] = fixed.split('.');
+  const formattedInt = formatThousandsDot(Number(intPart));
+  return decPart ? `${formattedInt},${decPart} m2` : `${formattedInt} m2`;
 }

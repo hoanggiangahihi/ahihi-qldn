@@ -48,14 +48,14 @@ export async function buildExcelBuffer(input: ExportWorkbookInput): Promise<{
 
   // === SHEET 1: LDS ĐẾN HẠN ===
   const ws1 = workbook.addWorksheet('LDS Den Han');
-  ws1.mergeCells('A1:M1');
+  ws1.mergeCells('A1:P1');
   const title1 = ws1.getCell('A1');
   title1.value = `BẢNG 1: DANH SÁCH KHẾ ƯỚC (LDS) ĐẾN HẠN — ${scopeLabel.toUpperCase()}`;
   title1.font = { bold: true, size: 13, color: { argb: 'FF8B1D3B' } };
   title1.alignment = { vertical: 'middle', horizontal: 'left' };
   ws1.getRow(1).height = 24;
 
-  ws1.mergeCells('A2:M2');
+  ws1.mergeCells('A2:P2');
   const sub1 = ws1.getCell('A2');
   sub1.value = `Ngày lập báo cáo: ${formatDateVN(todayISO)} | Tổng số LDS trong bảng: ${table1Rows.length}`;
   sub1.font = { italic: true, size: 10, color: { argb: 'FF4B5563' } };
@@ -72,6 +72,9 @@ export async function buildExcelBuffer(input: ExportWorkbookInput): Promise<{
     'Số LDS',
     'Ngày LDS',
     'Dư nợ (VNĐ)',
+    'Gốc đến hạn (VNĐ)',
+    'Lãi đến hạn (VNĐ)',
+    'Tổng gốc + lãi (VNĐ)',
     'Nhóm nợ',
     'Đã nhắc / Hẹn trả',
   ];
@@ -85,8 +88,18 @@ export async function buildExcelBuffer(input: ExportWorkbookInput): Promise<{
   });
 
   let totalBal1 = 0;
+  let totalPrin1 = 0;
+  let totalInt1 = 0;
+  let totalBoth1 = 0;
   table1Rows.forEach((item, idx) => {
     totalBal1 += item.balance || 0;
+    const prinAmt = item.displayPrincipalAmt ?? 0;
+    const intAmt = item.displayInterestAmt ?? 0;
+    const bothAmt = item.displayTotalDueAmt ?? 0;
+    totalPrin1 += prinAmt;
+    totalInt1 += intAmt;
+    totalBoth1 += bothAmt;
+
     const rem = reminders[item.ldsNo];
     const statusText = item.isOverdue ? 'Quá hạn' : item.isDueToday ? 'Hôm nay' : 'Trong tháng';
     const remText = rem?.reminded
@@ -105,6 +118,9 @@ export async function buildExcelBuffer(input: ExportWorkbookInput): Promise<{
       item.ldsNo,
       formatDateVN(item.ldsDate),
       item.balance,
+      prinAmt > 0 ? prinAmt : '',
+      intAmt > 0 ? intAmt : '',
+      bothAmt > 0 ? bothAmt : '',
       item.debtGroupLabel,
       remText,
     ]);
@@ -121,11 +137,13 @@ export async function buildExcelBuffer(input: ExportWorkbookInput): Promise<{
       if (fillArgb) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillArgb } };
       }
-      if (colNum === 1 || colNum === 3 || colNum === 4 || colNum === 10 || colNum === 12) {
+      if (colNum === 1 || colNum === 3 || colNum === 4 || colNum === 10 || colNum === 15) {
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
-      } else if (colNum === 11) {
+      } else if (colNum === 11 || colNum === 12 || colNum === 13 || colNum === 14) {
         cell.alignment = { vertical: 'middle', horizontal: 'right' };
-        cell.numFmt = '#,##0';
+        if (typeof cell.value === 'number') {
+          cell.numFmt = '#,##0';
+        }
       } else {
         cell.alignment = { vertical: 'middle', horizontal: 'left' };
       }
@@ -144,6 +162,9 @@ export async function buildExcelBuffer(input: ExportWorkbookInput): Promise<{
     '',
     '',
     totalBal1,
+    totalPrin1 > 0 ? totalPrin1 : '',
+    totalInt1 > 0 ? totalInt1 : '',
+    totalBoth1 > 0 ? totalBoth1 : '',
     '',
     '',
   ]);
@@ -151,7 +172,12 @@ export async function buildExcelBuffer(input: ExportWorkbookInput): Promise<{
     cell.font = { bold: true, size: 10 };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
     cell.border = BORDER_THIN;
-    if (colNum === 11) cell.numFmt = '#,##0';
+    if (colNum === 11 || colNum === 12 || colNum === 13 || colNum === 14) {
+      cell.alignment = { vertical: 'middle', horizontal: 'right' };
+      if (typeof cell.value === 'number') {
+        cell.numFmt = '#,##0';
+      }
+    }
   });
 
   ws1.columns = [
@@ -166,6 +192,9 @@ export async function buildExcelBuffer(input: ExportWorkbookInput): Promise<{
     { width: 18 },
     { width: 13 },
     { width: 18 },
+    { width: 18 },
+    { width: 18 },
+    { width: 20 },
     { width: 11 },
     { width: 26 },
   ];
