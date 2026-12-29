@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ahihi-qldn-v6';
+const CACHE_NAME = 'ahihi-qldn-__AHIHI_CACHE_VERSION__';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -9,6 +9,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  // Chỉ dọn Cache Storage cũ (HTML/JS/CSS), tuyệt đối không đụng vào IndexedDB hay localStorage
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
@@ -22,6 +23,12 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // Luôn tải mới version.json từ mạng để phát hiện ngay bản cập nhật trên GitHub
+  if (url.pathname.endsWith('/version.json') || url.pathname.endsWith('version.json')) {
+    event.respondWith(fetch(req, { cache: 'no-store' }));
+    return;
+  }
 
   // Network-first cho HTML/navigation để tự cập nhật phiên bản mới
   if (req.mode === 'navigate' || url.pathname.endsWith('.html')) {

@@ -17,15 +17,18 @@ import {
   BookOpen,
   LayoutGrid,
   PanelLeft,
+  ShieldAlert,
 } from 'lucide-react';
 import type { OfficerSummary, PortfolioKpi, ScopeMode, SyncMeta } from '../types/loan';
 import type { PostLoanSummary } from '../utils/postLoanEngine';
+import { isIosSafariBrowserMode } from '../utils/localVault';
 import { formatBillionVN, formatDateVN, formatMillionOrBillion } from '../utils/vn';
 
 export type ActiveRoute = 'HOME' | 'BTN1' | 'BTN2' | 'BTN3' | 'BTN4' | 'BTN5' | 'BTN6' | 'BTN7' | 'BTN8';
 
 interface HomeDashboardProps {
   isViewer: boolean;
+  isShared?: boolean;
   scope: ScopeMode;
   onChangeScope: (s: ScopeMode) => void;
   officers: OfficerSummary[];
@@ -117,6 +120,7 @@ const HOME_TILES: HomeTileConfig[] = [
 
 export function HomeDashboard({
   isViewer,
+  isShared = false,
   scope,
   onChangeScope,
   officers,
@@ -154,6 +158,28 @@ export function HomeDashboard({
 
   const [pointerPos, setPointerPos] = useState<{ x: number; y: number } | null>(null);
   const [launchingRoute, setLaunchingRoute] = useState<ActiveRoute | null>(null);
+  const [iosTipDismissed, setIosTipDismissed] = useState<boolean>(() => {
+    try {
+      const raw = window.localStorage.getItem('ahihi_ios_tip_dismissed_at');
+      if (!raw) return false;
+      const ms = Date.parse(raw);
+      return Number.isFinite(ms) && Date.now() - ms < 7 * 86400 * 1000;
+    } catch {
+      return false;
+    }
+  });
+
+  const hasPersonalData = savedPlansCount + notesCount + activeCasesCount > 0;
+  const showIosSafariTip = isIosSafariBrowserMode() && hasPersonalData && !iosTipDismissed;
+
+  const dismissIosTip = () => {
+    setIosTipDismissed(true);
+    try {
+      window.localStorage.setItem('ahihi_ios_tip_dismissed_at', new Date().toISOString());
+    } catch {
+      // ignore
+    }
+  };
 
   const visibleTiles = isViewer
     ? HOME_TILES.filter(
@@ -218,6 +244,14 @@ export function HomeDashboard({
   };
 
   const renderTileFooter = (route: ActiveRoute) => {
+    if (isShared && (route === 'BTN4' || route === 'BTN5')) {
+      return (
+        <div className="text-xs text-white/90 mt-1 line-clamp-2 flex items-center gap-1">
+          <Lock className="w-3.5 h-3.5 shrink-0" />
+          <span>Chức năng dành cho Chủ sở hữu</span>
+        </div>
+      );
+    }
     switch (route) {
       case 'BTN1':
         return (
@@ -331,17 +365,30 @@ export function HomeDashboard({
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-lg md:text-xl font-extrabold tracking-tight drop-shadow-sm">
-                  {isViewer ? 'AHihi QLDN — Lãnh đạo PGD' : 'AHihi QLDN Cá Nhân'}
+                  {isViewer
+                    ? 'AHihi QLDN — Lãnh đạo PGD'
+                    : isShared
+                      ? 'AHihi QLDN'
+                      : 'AHihi QLDN Cá Nhân'}
                 </h1>
                 {isViewer && (
                   <span className="px-2 py-0.5 rounded-full bg-white/20 border border-white/30 text-[11px] font-bold">
                     👁️ Chỉ xem • Mục 1, 4, 6, 7, 8
                   </span>
                 )}
+                {isShared && (
+                  <span className="px-2 py-0.5 rounded-full bg-white/20 border border-white/30 text-[11px] font-bold">
+                    🔒 Dữ liệu riêng trên máy
+                  </span>
+                )}
               </div>
               <p className="text-xs text-rose-100/95">
                 Hôm nay: {formatDateVN(todayISO)}
-                {syncMeta ? ` • Nạp ${syncMeta.fileNames[0] || 'dữ liệu'}` : ' • Chưa nạp dữ liệu'}
+                {isShared
+                  ? ' • Mở khóa Nút 4 & 5 dành cho Chủ sở hữu'
+                  : syncMeta
+                    ? ` • Nạp ${syncMeta.fileNames[0] || 'dữ liệu'}`
+                    : ' • Chưa nạp dữ liệu'}
               </p>
             </div>
 
@@ -385,7 +432,7 @@ export function HomeDashboard({
                 <Sparkles className="w-4 h-4" />
                 <span className="hidden sm:inline">Hỏi AI</span>
               </button>
-              {hasGasConfigured && (
+              {!isShared && hasGasConfigured && (
                 <button
                   type="button"
                   disabled={syncing}
@@ -418,7 +465,8 @@ export function HomeDashboard({
           </div>
 
           {/* Scope Toggle + Lọc CBTD + Quick Status */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          {!isShared && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               {isViewer ? (
                 <span className="px-3 py-1.5 rounded-full bg-white/20 border border-white/30 text-xs font-extrabold">
@@ -462,7 +510,34 @@ export function HomeDashboard({
               )}
             </div>
 
-            {hasData && (
+            {isShared ? (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 pt-1">
+                <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
+                  <div className="text-[11px] font-bold text-slate-500">Phương án vay (1)</div>
+                  <div className="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5 tabular-nums">
+                    {savedPlansCount} phương án
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
+                  <div className="text-[11px] font-bold text-slate-500">Note chốt KH (2)</div>
+                  <div className="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5 tabular-nums">
+                    {notesCount} ghi chú
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
+                  <div className="text-[11px] font-bold text-slate-500">Hồ sơ đang chạy (3)</div>
+                  <div className="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5 tabular-nums">
+                    {activeCasesCount} hồ sơ
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
+                  <div className="text-[11px] font-bold text-slate-500">Ưu đãi &amp; Quy chế</div>
+                  <div className="text-sm sm:text-base font-extrabold text-[#8B1D3B] mt-0.5 tabular-nums">
+                    {promoCount} gói • {policyCount} VB
+                  </div>
+                </div>
+              </div>
+            ) : hasData && (
               <div className="flex items-center gap-2 text-xs font-semibold tabular-nums">
                 <span className="px-3 py-1 rounded-full bg-white/15 border border-white/25 shadow-sm">
                   {kpi.totalCustomers} KH • {formatMillionOrBillion(kpi.totalBalance, privacyMode)}
@@ -474,7 +549,8 @@ export function HomeDashboard({
                 )}
               </div>
             )}
-          </div>
+            </div>
+          )}
         </div>
       </header>
 
@@ -484,8 +560,39 @@ export function HomeDashboard({
           showHomeTiles ? 'px-4' : 'pl-[82px] pr-3 md:px-4'
         }`}
       >
-        {/* Banner hướng dẫn nạp nhanh file nếu chưa có dữ liệu */}
-        {!hasData && (
+        {/* Nhắc nhở Safari iOS lưu ra màn hình chính để tránh mất dữ liệu sau 7 ngày */}
+        {showIosSafariTip && (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-amber-950 shadow-sm">
+            <div className="flex items-start gap-2.5 text-xs">
+              <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-extrabold">Mẹo bảo vệ dữ liệu trên iPhone Safari</div>
+                <p className="mt-0.5 text-amber-900/90">
+                  Bạn đang mở bằng tab trình duyệt thường. Hãy bấm <b>Chia sẻ → Thêm vào Màn hình chính</b> để Safari không tự xóa ghi chú sau 7 ngày, và thỉnh thoảng sao lưu file <code>.json</code> trong Cài đặt.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="flex-1 sm:flex-none px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold"
+              >
+                Sao lưu ngay
+              </button>
+              <button
+                type="button"
+                onClick={dismissIosTip}
+                className="px-3 py-1.5 rounded-xl border border-amber-300 bg-white text-amber-900 text-xs font-bold"
+              >
+                Đã hiểu
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Banner hướng dẫn nạp nhanh file nếu chưa có dữ liệu (ẩn với SHARED) */}
+        {!isShared && !hasData && (
           <div className="glass-surface-card rounded-[28px] p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
               <h2 className="font-extrabold text-base text-[#8B1D3B]">
@@ -564,7 +671,34 @@ export function HomeDashboard({
               </button>
             </div>
 
-            {hasData && (
+            {isShared ? (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 pt-1">
+                <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
+                  <div className="text-[11px] font-bold text-slate-500">Phương án vay (1)</div>
+                  <div className="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5 tabular-nums">
+                    {savedPlansCount} phương án
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
+                  <div className="text-[11px] font-bold text-slate-500">Note chốt KH (2)</div>
+                  <div className="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5 tabular-nums">
+                    {notesCount} ghi chú
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
+                  <div className="text-[11px] font-bold text-slate-500">Hồ sơ đang chạy (3)</div>
+                  <div className="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5 tabular-nums">
+                    {activeCasesCount} hồ sơ
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
+                  <div className="text-[11px] font-bold text-slate-500">Ưu đãi &amp; Quy chế</div>
+                  <div className="text-sm sm:text-base font-extrabold text-[#8B1D3B] mt-0.5 tabular-nums">
+                    {promoCount} gói • {policyCount} VB
+                  </div>
+                </div>
+              </div>
+            ) : hasData && (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 pt-1">
                 <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
                   <div className="text-[11px] font-bold text-slate-500">Tổng dư nợ</div>
@@ -653,6 +787,8 @@ export function HomeDashboard({
                 '--my': my,
               };
 
+              const isTileLocked = isShared && (tile.route === 'BTN4' || tile.route === 'BTN5');
+
               return (
                 <button
                   key={tile.route}
@@ -665,7 +801,7 @@ export function HomeDashboard({
                   style={tileStyle}
                   className={`min-h-[150px] md:min-h-[172px] glass-tile-3d ${tile.themeClass} ${
                     isLaunching ? 'is-launching' : ''
-                  } text-white p-4 text-left flex flex-col justify-between focus:outline-none`}
+                  } ${isTileLocked ? 'opacity-75' : ''} text-white p-4 text-left flex flex-col justify-between focus:outline-none`}
                 >
                   <div className="relative z-[2] flex items-start justify-between gap-2">
                     <div
@@ -674,10 +810,14 @@ export function HomeDashboard({
                         transform: `translate3d(0, ${iconLift}px, 0) scale(${iconScale})`,
                       }}
                     >
-                      {tile.icon}
+                      {isTileLocked ? <Lock className="w-5 h-5" /> : tile.icon}
                     </div>
-                    <span className="px-2.5 py-0.5 glass-badge-3d text-[11px] font-extrabold">
-                      Sẵn sàng
+                    <span
+                      className={`px-2.5 py-0.5 glass-badge-3d text-[11px] font-extrabold ${
+                        isTileLocked ? 'bg-slate-900/45 border-white/40' : ''
+                      }`}
+                    >
+                      {isTileLocked ? '🔒 Chủ sở hữu' : 'Sẵn sàng'}
                     </span>
                   </div>
 

@@ -18,6 +18,7 @@ export type GlobalSearchResultKind =
 export interface GlobalSearchInput {
   query: string;
   isViewer: boolean;
+  isShared?: boolean;
   loans: LoanRecord[];
   overdueLdsSet: Set<string>;
   policyRules: PolicyRuleItem[];
@@ -72,6 +73,7 @@ export const SUGGESTED_SEARCH_CHIPS: string[] = [
 ];
 
 const VIEWER_ROUTES: ActiveRoute[] = ['HOME', 'BTN1', 'BTN4', 'BTN6', 'BTN7', 'BTN8'];
+const SHARED_ROUTES: ActiveRoute[] = ['HOME', 'BTN1', 'BTN2', 'BTN3', 'BTN6', 'BTN7', 'BTN8'];
 
 /**
  * Tìm trường chứa từ khóa khớp đầu tiên và cắt gọn (~110 ký tự) quanh vị trí khớp.
@@ -95,7 +97,7 @@ export function extractMatchSnippet(fields: string[], normalizedQuery: string): 
   return '';
 }
 
-function getActionDefinitions(isViewer: boolean, hasGasConfigured: boolean) {
+function getActionDefinitions(isViewer: boolean, isShared: boolean, hasGasConfigured: boolean) {
   const allNavItems: Array<{
     id: string;
     title: string;
@@ -113,7 +115,11 @@ function getActionDefinitions(isViewer: boolean, hasGasConfigured: boolean) {
     { id: 'act-btn7', title: '7. Các màn hình ít dùng', subtitle: 'Mã màn hình IPCAS', route: 'BTN7', keywords: 'man hinh it dung dpcb20 dptp06 ipcas' },
     { id: 'act-btn8', title: '8. Quy chế - Quy định & TSBĐ', subtitle: 'Văn bản & LTV', route: 'BTN8', keywords: 'quy che quy dinh tsbd ltv noxh thau chi' },
   ];
-  const navItems = allNavItems.filter((x) => !isViewer || VIEWER_ROUTES.includes(x.route));
+  const navItems = allNavItems.filter((x) => {
+    if (isViewer) return VIEWER_ROUTES.includes(x.route);
+    if (isShared) return SHARED_ROUTES.includes(x.route);
+    return true;
+  });
 
   const quickItems: Array<{
     id: string;
@@ -124,10 +130,10 @@ function getActionDefinitions(isViewer: boolean, hasGasConfigured: boolean) {
   }> = [
     { id: 'qa-ai', title: 'Hỏi AI trợ lý nghiệp vụ', subtitle: 'Tác vụ nhanh', quickAction: 'AI', keywords: 'hoi ai tro ly gemini tu van' },
     { id: 'qa-privacy', title: 'Chế độ riêng tư (Ẩn/Hiện số tiền)', subtitle: 'Tác vụ nhanh', quickAction: 'PRIVACY', keywords: 'an so tien rieng tu privacy bao mat' },
-    { id: 'qa-settings', title: 'Cài đặt & Nạp file .XLS', subtitle: 'Hệ thống', quickAction: 'SETTINGS', keywords: 'cai dat nap file xls drive pin cau hinh' },
+    { id: 'qa-settings', title: isShared ? 'Cài đặt & Sao lưu dữ liệu' : 'Cài đặt & Nạp file .XLS', subtitle: 'Hệ thống', quickAction: 'SETTINGS', keywords: 'cai dat nap file xls drive pin cau hinh sao luu' },
   ];
 
-  if (hasGasConfigured) {
+  if (hasGasConfigured && !isShared) {
     quickItems.push({
       id: 'qa-sync',
       title: 'Đồng bộ dữ liệu Google Drive',
@@ -149,8 +155,9 @@ export function runGlobalSearch(input: GlobalSearchInput): GlobalSearchResultGro
   const wantsOverdue =
     qNorm === 'qua han' || qNorm === 'no qua han' || qNorm === 'lds qua han' || qNorm === 'qh';
 
-  // 1. KHÁCH HÀNG & KHOẢN VAY (gộp theo CIF / tên KH)
-  const customerMap = new Map<
+  // 1. KHÁCH HÀNG & KHOẢN VAY (gộp theo CIF / tên KH) — Ẩn hoàn toàn khi chế độ SHARED
+  if (!input.isShared) {
+    const customerMap = new Map<
     string,
     {
       cif: string;
@@ -260,12 +267,13 @@ export function runGlobalSearch(input: GlobalSearchInput): GlobalSearchResultGro
     return (b.item.totalBalance || 0) - (a.item.totalBalance || 0);
   });
 
-  if (matchedCustomers.length > 0) {
-    groups.push({
-      kind: 'CUSTOMER',
-      label: 'Khách hàng & Khoản vay',
-      items: matchedCustomers.slice(0, 8).map((x) => x.item),
-    });
+    if (matchedCustomers.length > 0) {
+      groups.push({
+        kind: 'CUSTOMER',
+        label: 'Khách hàng & Khoản vay',
+        items: matchedCustomers.slice(0, 8).map((x) => x.item),
+      });
+    }
   }
 
   // 2. QUY CHẾ - QUY ĐỊNH & TSBĐ (Mục 8)
@@ -454,7 +462,11 @@ export function runGlobalSearch(input: GlobalSearchInput): GlobalSearchResultGro
   }
 
   // 6. ĐIỀU HƯỚNG & TÁC VỤ NHANH
-  const { navItems, quickItems } = getActionDefinitions(input.isViewer, input.hasGasConfigured);
+  const { navItems, quickItems } = getActionDefinitions(
+    input.isViewer,
+    Boolean(input.isShared),
+    input.hasGasConfigured
+  );
   const actionItems: GlobalSearchResultItem[] = [];
 
   for (const nav of navItems) {

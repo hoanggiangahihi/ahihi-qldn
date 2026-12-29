@@ -31,6 +31,7 @@ interface LoanPipelineViewProps {
   onSaveCase: (c: LoanCase) => Promise<void>;
   onDeleteCase: (id: string) => Promise<void>;
   onOpenNotes: () => void;
+  allowPushToPostLoan?: boolean;
   onPushToPostLoan: (c: LoanCase) => Promise<void>;
   onBack: () => void;
   onOpenAi: () => void;
@@ -43,6 +44,7 @@ export function LoanPipelineView({
   onSaveCase,
   onDeleteCase,
   onOpenNotes,
+  allowPushToPostLoan = true,
   onPushToPostLoan,
   onBack,
   onOpenAi,
@@ -397,13 +399,19 @@ export function LoanPipelineView({
                             updatedAt: new Date().toISOString(),
                           };
                           await onSaveCase(updated);
-                          await onPushToPostLoan(updated);
-                          showToast('Đã chốt Giải ngân & tạo nhắc việc ở Nút 5!');
+                          if (allowPushToPostLoan) {
+                            await onPushToPostLoan(updated);
+                            showToast('Đã chốt Giải ngân & tạo nhắc việc ở Nút 5!');
+                          } else {
+                            showToast('Đã đánh dấu hồ sơ Đã giải ngân!');
+                          }
                         }}
                         className="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold flex items-center gap-1.5"
                       >
                         <ShieldCheck className="w-4 h-4" />
-                        Hoàn tất Giải ngân → Đẩy Nút 5
+                        {allowPushToPostLoan
+                          ? 'Hoàn tất Giải ngân → Đẩy Nút 5'
+                          : 'Đánh dấu Đã giải ngân'}
                       </button>
                     ) : (
                       <span className="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-bold">

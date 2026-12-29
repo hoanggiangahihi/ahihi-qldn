@@ -27,6 +27,7 @@ interface GlobalSearchModalProps {
   open: boolean;
   onClose: () => void;
   isViewer: boolean;
+  isShared?: boolean;
   privacyMode: boolean;
   loans: LoanRecord[];
   overdueLdsSet: Set<string>;
@@ -129,6 +130,7 @@ export function GlobalSearchModal({
   open,
   onClose,
   isViewer,
+  isShared = false,
   privacyMode,
   loans,
   overdueLdsSet,
@@ -178,6 +180,7 @@ export function GlobalSearchModal({
     return runGlobalSearch({
       query,
       isViewer,
+      isShared,
       loans,
       overdueLdsSet,
       policyRules,
@@ -191,6 +194,7 @@ export function GlobalSearchModal({
   }, [
     query,
     isViewer,
+    isShared,
     loans,
     overdueLdsSet,
     policyRules,
@@ -208,9 +212,9 @@ export function GlobalSearchModal({
     setActiveIdx(0);
   }, [query]);
 
-  // Top khách hàng cần chú ý khi ô tìm kiếm trống
+  // Top khách hàng cần chú ý khi ô tìm kiếm trống (ẩn ở chế độ SHARED)
   const priorityCustomers = useMemo(() => {
-    if (loans.length === 0) return [];
+    if (isShared || loans.length === 0) return [];
     const map = new Map<
       string,
       {
@@ -247,7 +251,7 @@ export function GlobalSearchModal({
         return b.totalBalance - a.totalBalance;
       })
       .slice(0, 4);
-  }, [loans, overdueLdsSet]);
+  }, [isShared, loans, overdueLdsSet]);
 
   if (!open) return null;
 
@@ -323,7 +327,11 @@ export function GlobalSearchModal({
                 activateItem(flatItems[activeIdx]);
               }
             }}
-            placeholder="Tìm tên KH, CIF, LDS, mã UDP, địa chỉ, quy chế, LTV, gói ưu đãi..."
+            placeholder={
+              isShared
+                ? 'Tìm note KH, hồ sơ 9 bước, quy chế, LTV, gói ưu đãi, mã màn hình...'
+                : 'Tìm tên KH, CIF, LDS, mã UDP, địa chỉ, quy chế, LTV, gói ưu đãi...'
+            }
             className="flex-1 min-w-0 bg-transparent text-base sm:text-[15px] font-semibold text-[#362417] placeholder:text-[#86674e] focus:outline-none"
           />
           {query && (

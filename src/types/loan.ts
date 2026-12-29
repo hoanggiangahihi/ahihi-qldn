@@ -2,7 +2,7 @@ export type CustomerType = 'CA_NHAN' | 'TO_CHUC';
 
 export type ScopeMode = 'MINE' | 'ALL';
 
-export type AccessRole = 'OWNER' | 'VIEWER';
+export type AccessRole = 'SHARED' | 'OWNER' | 'VIEWER';
 
 export interface OfficerSummary {
   officerCode: string; // Khóa chuẩn hóa để lọc (in hoa mã CBTD hoặc 'NAME:...')
@@ -197,11 +197,11 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  officerCode: 'HN1NHGIANG',
-  officerName: 'Ngô Hoàng Giang',
+  officerCode: '',
+  officerName: '',
   gasUrl: '',
   gasApiKey: '',
-  accessRole: 'OWNER',
+  accessRole: 'SHARED',
   geminiApiKey: '',
   geminiModel: 'gemini-2.5-flash',
   aiAnonymizeDefault: true,

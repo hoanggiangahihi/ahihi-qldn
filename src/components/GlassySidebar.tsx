@@ -30,6 +30,9 @@ export type PromoTabKey = 'PROMOS' | 'FEES' | 'DEPOSIT' | 'FTP';
 
 interface GlassySidebarProps {
   isViewer?: boolean;
+  isShared?: boolean;
+  sharedNotesCount?: number;
+  sharedCasesCount?: number;
   activeRoute: ActiveRoute;
   onNavigate: (route: ActiveRoute) => void;
   onOpenPromoTab: (tab: PromoTabKey) => void;
@@ -196,6 +199,9 @@ const FAN_ROTATIONS = [-5, -1.5, 2, 5];
 
 export function GlassySidebar({
   isViewer = false,
+  isShared = false,
+  sharedNotesCount = 0,
+  sharedCasesCount = 0,
   activeRoute,
   onNavigate,
   onOpenPromoTab,
@@ -241,10 +247,14 @@ export function GlassySidebar({
   );
 
   const getBadgeCount = (route: ActiveRoute) => {
+    if (isShared) return 0;
     if (route === 'BTN4') return overdueCount;
     if (route === 'BTN5') return postLoanUrgentCount;
     return 0;
   };
+
+  const isItemOwnerLocked = (route: ActiveRoute) =>
+    isShared && (route === 'BTN4' || route === 'BTN5');
 
   const getSubItems = (subKind?: 'PROMO' | 'POLICY'): SubMenuItem[] => {
     if (subKind === 'PROMO') {
@@ -476,7 +486,7 @@ export function GlassySidebar({
       },
     ];
 
-    if (hasGasConfigured) {
+    if (hasGasConfigured && !isShared) {
       quickActions.push({
         id: 'qa-sync',
         label: 'Đồng bộ Drive',
@@ -599,6 +609,7 @@ export function GlassySidebar({
               {visibleItems.map((item) => {
                 const isActive = activeRoute === item.route;
                 const badge = getBadgeCount(item.route);
+                const ownerLocked = isItemOwnerLocked(item.route);
                 return (
                   <div
                     key={item.route}
@@ -611,13 +622,15 @@ export function GlassySidebar({
                   >
                     <button
                       type="button"
-                      aria-label={item.label}
+                      aria-label={ownerLocked ? `${item.label} (Chủ sở hữu)` : item.label}
                       aria-current={isActive ? 'page' : undefined}
                       onClick={() => handleSelectRoute(item.route)}
                       className={`glassy-sidebar-icon w-[50px] h-[50px] md:w-[64px] md:h-[64px] flex flex-col items-center justify-center gap-0.5 md:gap-1 px-1 ${
                         isActive
                           ? 'glassy-sidebar-icon-active'
-                          : 'hover:scale-105 active:scale-95'
+                          : ownerLocked
+                            ? 'opacity-60 hover:opacity-85 active:scale-95'
+                            : 'hover:scale-105 active:scale-95'
                       }`}
                       style={{ background: item.bgStyle }}
                     >
@@ -626,6 +639,12 @@ export function GlassySidebar({
                         {item.shortLabel}
                       </span>
                     </button>
+
+                    {ownerLocked && (
+                      <span className="pointer-events-none absolute -top-1 -right-1 w-[18px] h-[18px] rounded-full bg-slate-800 text-amber-200 flex items-center justify-center border border-white shadow-sm">
+                        <Lock className="w-2.5 h-2.5" />
+                      </span>
+                    )}
 
                     {badge > 0 && (
                       <span className="pointer-events-none absolute -top-1 -right-1 min-w-[18px] h-[18px] md:min-w-[22px] md:h-[22px] px-1 rounded-full bg-red-500 text-white text-[10px] md:text-[11px] font-black leading-[16px] md:leading-[20px] text-center border border-white shadow-sm tabular-nums">
@@ -711,7 +730,7 @@ export function GlassySidebar({
                         AHihi Mobile
                       </span>
                       <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-wide bg-gradient-to-r from-[#A8244A] to-[#7A1734] text-white shrink-0">
-                        {isViewer ? 'VIEWER' : 'CBTD'}
+                        {isViewer ? 'VIEWER' : isShared ? 'SHARED' : 'CBTD'}
                       </span>
                     </div>
                     <p className="text-[11px] font-medium text-[#6f523a] truncate">
@@ -790,6 +809,7 @@ export function GlassySidebar({
                       {primaryItems.map((item) => {
                         const isActive = activeRoute === item.route;
                         const badge = getBadgeCount(item.route);
+                        const ownerLocked = isItemOwnerLocked(item.route);
                         return (
                           <button
                             key={item.route}
@@ -797,7 +817,7 @@ export function GlassySidebar({
                             onClick={() => handleSelectRoute(item.route)}
                             className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 text-left ${
                               isActive ? 'glassy-sidebar-row-active' : 'glassy-sidebar-row'
-                            }`}
+                            } ${ownerLocked ? 'opacity-65' : ''}`}
                           >
                             <div
                               className="glassy-sidebar-icon-sm w-7 h-7 shrink-0 flex items-center justify-center"
@@ -814,6 +834,9 @@ export function GlassySidebar({
                             >
                               {item.label}
                             </span>
+                            {ownerLocked && (
+                              <Lock className="w-3.5 h-3.5 text-[#7a5b42] shrink-0" />
+                            )}
                             {badge > 0 && (
                               <span className="px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black leading-none tabular-nums shadow-sm">
                                 {badge > 99 ? '99+' : badge}
@@ -909,14 +932,16 @@ export function GlassySidebar({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-[#7a5b42] truncate">
-                      {scopeLabel}
+                      {isShared ? 'Dữ liệu riêng trên máy' : scopeLabel}
                     </div>
                     <div className="text-[14px] font-extrabold text-[#362417] tabular-nums truncate">
-                      {hasData
-                        ? formatMillionOrBillion(kpi.totalBalance, privacyMode)
-                        : 'Chưa nạp dữ liệu'}
+                      {isShared
+                        ? `${sharedNotesCount} note • ${sharedCasesCount} hồ sơ`
+                        : hasData
+                          ? formatMillionOrBillion(kpi.totalBalance, privacyMode)
+                          : 'Chưa nạp dữ liệu'}
                     </div>
-                    {hasData && (
+                    {!isShared && hasData && (
                       <div className="text-[10px] font-semibold text-[#6f523a] tabular-nums">
                         {kpi.totalCustomers} KH
                         {overdueCount > 0 ? ` • ${overdueCount} quá hạn` : ' • Ổn định'}
@@ -937,7 +962,7 @@ export function GlassySidebar({
                     <Sparkles className="w-3.5 h-3.5" />
                     Hỏi AI
                   </button>
-                  {hasGasConfigured && (
+                  {!isShared && hasGasConfigured && (
                     <button
                       type="button"
                       disabled={syncing}
@@ -1005,10 +1030,14 @@ export function GlassySidebar({
                   </div>
                   <div className="min-w-0">
                     <div className="text-[12px] font-extrabold text-[#362417] truncate">
-                      {scopeLabel}
+                      {isShared ? 'Người dùng' : scopeLabel}
                     </div>
                     <div className="text-[10px] text-[#7a5b42] truncate">
-                      {isViewer ? 'Chế độ Chỉ xem' : 'Cán bộ tín dụng'}
+                      {isViewer
+                        ? 'Chế độ Chỉ xem'
+                        : isShared
+                          ? 'Lưu riêng trên thiết bị'
+                          : 'Cán bộ tín dụng'}
                     </div>
                   </div>
                 </div>
@@ -1075,7 +1104,14 @@ export function GlassySidebar({
             ))
           ) : (
             <div className="glassy-sidebar-tooltip flex items-center gap-2">
-              <span>{hoveredItem.label}</span>
+              <span>
+                {isItemOwnerLocked(hoveredItem.route)
+                  ? `${hoveredItem.label} (Chủ sở hữu)`
+                  : hoveredItem.label}
+              </span>
+              {isItemOwnerLocked(hoveredItem.route) && (
+                <Lock className="w-3 h-3 text-[#7a5b42]" />
+              )}
               {getBadgeCount(hoveredItem.route) > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black leading-none tabular-nums">
                   {getBadgeCount(hoveredItem.route)}

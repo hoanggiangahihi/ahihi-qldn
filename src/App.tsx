@@ -11,19 +11,13 @@ import {
   type SyncMeta,
 } from './types/loan';
 import {
-  hasMigratedGasBankScreensV2,
-  hasMigratedGasFtpV2,
-  hasMigratedGasPolicyV3,
-  hasMigratedGasPromosV4,
+  exportAllPersonalBackup,
   loadAllLocalState,
   loadLoanNotesLocal,
   loadPostLoanLocal,
   loadSavedPlansLocal,
   loadWorkspaceLocal,
-  markMigratedGasBankScreensV2,
-  markMigratedGasFtpV2,
-  markMigratedGasPolicyV3,
-  markMigratedGasPromosV4,
+  restorePersonalBackup,
   saveCollateralsLocal,
   saveLoanNotesLocal,
   saveLoansLocal,
@@ -33,6 +27,21 @@ import {
   saveSettingsLocal,
   saveWorkspaceLocal,
 } from './utils/storage';
+import {
+  VIEWER_ALLOWED_ROUTES,
+  isOwnerLockedRoute,
+  normalizeAccessRole,
+} from './utils/accessControl';
+import {
+  getLastBackupAt,
+  parsePersonalBackupJson,
+  requestPersistentStorage,
+} from './utils/localVault';
+import {
+  applyAppUpdate,
+  checkForAppUpdate,
+  getCurrentAppVersion,
+} from './utils/appUpdater';
 import {
   createDefaultFinancialPlan,
   type FinancialPlanInput,
@@ -55,7 +64,6 @@ import type {
 import {
   createDefaultDepositRateConfig,
   createDefaultFtpConfig,
-  migrateFtpConfig,
 } from './utils/ratesEngine';
 import { calculateFinancialPlan } from './utils/loanCalculator';
 import { normalizeFinancialPlan } from './utils/loanPurpose';
@@ -70,10 +78,7 @@ import {
   createCaseFromQuickNote,
   createDefaultBankScreens,
   createDefaultPromoPackages,
-  hasLegacySamplePromos,
   migrateBankScreens,
-  migratePromoPackages,
-  needsPromoV4Migration,
 } from './utils/workflowEngine';
 import {
   buildNotesAiContext,
@@ -86,7 +91,6 @@ import {
 import {
   createDefaultCollateralLtvRules,
   createDefaultPolicyRules,
-  migratePolicyRules,
 } from './utils/policyEngine';
 import { LoanPlannerView } from './components/LoanPlannerView';
 import { PostLoanView } from './components/PostLoanView';
@@ -106,13 +110,7 @@ import {
   filterByScope,
 } from './utils/loanEngine';
 import { getDeviceTodayISO } from './utils/vn';
-import {
-  saveLoanNoteToGas,
-  savePostLoanToGas,
-  saveReminderToGas,
-  saveWorkspaceToGas,
-  scanDriveAndSync,
-} from './utils/gasClient';
+import { scanDriveAndSync } from './utils/gasClient';
 import { PinLock } from './components/PinLock';
 import { HomeDashboard, type ActiveRoute } from './components/HomeDashboard';
 import { LoanManagementView } from './components/LoanManagementView';
@@ -120,8 +118,6 @@ import { AiAssistantDrawer } from './components/AiAssistantDrawer';
 import { SettingsModal } from './components/SettingsModal';
 import { GlassySidebar } from './components/GlassySidebar';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
-
-const VIEWER_ALLOWED_ROUTES: ActiveRoute[] = ['HOME', 'BTN1', 'BTN4', 'BTN6', 'BTN7', 'BTN8'];
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -140,6 +136,14 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [lockedFeatureModal, setLockedFeatureModal] = useState<'BTN4' | 'BTN5' | null>(null);
+  const [recoveryBanner, setRecoveryBanner] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState<{
+    remoteVersion?: string;
+    builtAt?: string;
+  } | null>(null);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => getLastBackupAt());
+  const appVersion = getCurrentAppVersion();
   const [loanJumpTarget, setLoanJumpTarget] = useState<{
     tab?: 'NEED' | 'ALL' | 'NOTES';
     search?: string;
@@ -213,13 +217,14 @@ export function App() {
       loadPostLoanLocal(),
       loadWorkspaceLocal(todayISO),
       loadLoanNotesLocal(),
-    ]).then(([state, plans, postLoan, ws, notesLocal]) => {
+    ]).then(([state, plansRes, postLoan, ws, notesRes]) => {
+      const role = normalizeAccessRole(state.settings.accessRole);
       setLoans(state.loans);
       setLnmaRecords(state.lnmaRecords);
       setReminders(state.reminders);
-      setSettings(state.settings);
+      setSettings({ ...state.settings, accessRole: role });
       setSyncMeta(state.syncMeta);
-      setSavedPlans(plans.map(normalizeFinancialPlan));
+      setSavedPlans(plansRes.plans.map(normalizeFinancialPlan));
       setCollaterals(postLoan.collaterals);
       setPostLoanState(postLoan.postLoanState);
       setPromoPackages(ws.promoPackages);
@@ -231,18 +236,54 @@ export function App() {
       if (ws.bankScreens) setBankScreens(ws.bankScreens);
       if (ws.policyRules) setPolicyRules(ws.policyRules);
       setCustomDocTypes(ws.customDocTypes || []);
-      setLoanNotes(state.settings.accessRole === 'VIEWER' ? [] : notesLocal);
-      if (state.settings.accessRole === 'VIEWER') {
+      setLoanNotes(role === 'VIEWER' ? [] : notesRes.notes);
+      if (role === 'VIEWER') {
         setScope('ALL');
+      }
+      if (
+        state.recoveredFromMirror ||
+        plansRes.recoveredFromMirror ||
+        postLoan.recoveredFromMirror ||
+        ws.recoveredFromMirror ||
+        notesRes.recoveredFromMirror
+      ) {
+        setRecoveryBanner(true);
       }
       if (state.settings.pinEnabled && /^\d{6}$/.test(state.settings.pinCode)) {
         setLocked(true);
       }
       setReady(true);
+      void requestPersistentStorage();
     });
   }, [todayISO]);
 
-  const isViewer = settings.accessRole === 'VIEWER';
+  // Kiểm tra bản cập nhật mới từ GitHub Pages khi mở app & khi quay lại tab
+  useEffect(() => {
+    let lastChecked = 0;
+    const runCheck = () => {
+      const now = Date.now();
+      if (now - lastChecked < 5 * 60 * 1000) return;
+      lastChecked = now;
+      checkForAppUpdate()
+        .then((info) => {
+          if (info.hasUpdate) {
+            setUpdateAvailable({ remoteVersion: info.remoteVersion, builtAt: info.builtAt });
+          }
+        })
+        .catch(() => {});
+    };
+    runCheck();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') runCheck();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  const accessRole: AccessRole = normalizeAccessRole(settings.accessRole);
+  const isOwner = accessRole === 'OWNER';
+  const isViewer = accessRole === 'VIEWER';
+  const isShared = accessRole === 'SHARED';
 
   const plannerResult = useMemo(() => calculateFinancialPlan(currentPlan), [currentPlan]);
 
@@ -296,6 +337,10 @@ export function App() {
   };
 
   const handleNavigate = (nextRoute: ActiveRoute) => {
+    if (isOwnerLockedRoute(accessRole, nextRoute)) {
+      setLockedFeatureModal(nextRoute as 'BTN4' | 'BTN5');
+      return;
+    }
     if (isViewer && !VIEWER_ALLOWED_ROUTES.includes(nextRoute)) {
       setRoute('HOME');
       return;
@@ -347,18 +392,22 @@ export function App() {
     [check30List, revalList, postLoanState, todayISO]
   );
 
+  // Cô lập 100% dữ liệu thao tác cá nhân theo từng thiết bị: CHỈ lưu local, KHÔNG đẩy lên Google Drive
   const persistWorkspace = async (nextWs: WorkspaceData) => {
     if (isViewer) return;
-    const full: WorkspaceData = { bankScreens, customDocTypes, ftpScenarios, ...nextWs };
+    const full: WorkspaceData = {
+      bankScreens,
+      customDocTypes,
+      ftpScenarios,
+      policyRules,
+      ...nextWs,
+    };
     await saveWorkspaceLocal(full);
-    if (settings.gasUrl) {
-      saveWorkspaceToGas(settings.gasUrl, settings.gasApiKey, full).catch(() => {});
-    }
   };
 
   const handleImportLocalFiles = async (fileList: FileList): Promise<string> => {
-    if (isViewer) {
-      throw new Error('Chế độ Chỉ xem (Trưởng/Phó phòng) không hỗ trợ nạp file thủ công.');
+    if (!isOwner) {
+      throw new Error('Chỉ Chủ sở hữu mới có quyền nạp file Sao kê .XLS.');
     }
     let nextLoans = loans;
     let nextLnma = lnmaRecords;
@@ -441,6 +490,7 @@ export function App() {
           ftpConfig: res.workspace?.ftpConfig || ftpConfig,
           ftpScenarios: [],
           bankScreens: syncedBankScreens,
+          policyRules,
           customDocTypes: [],
         };
         const meta: SyncMeta = res.syncMeta || {
@@ -487,103 +537,10 @@ export function App() {
         );
       }
 
+      // Chế độ OWNER: CHỈ đồng bộ 4 file Sao kê Excel từ Drive (loans, lnmaRecords, collaterals, syncMeta).
+      // Tuyệt đối giữ nguyên dữ liệu riêng trên thiết bị (Việc sau cho vay Nút 5, Ghi chú Nút 4,
+      // Note chốt KH Nút 2, Hồ sơ Nút 3, Phương án Nút 1 và tùy chỉnh Nút 6/7/8).
       const nextCollaterals = res.collaterals || collaterals;
-      const nextReminders = { ...(res.reminders || {}), ...reminders };
-      const nextPostLoan = res.postLoanState
-        ? {
-            ...DEFAULT_POST_LOAN_STATE,
-            ...res.postLoanState,
-            check30Records: {
-              ...res.postLoanState.check30Records,
-              ...postLoanState.check30Records,
-            },
-            revalOverrides: {
-              ...res.postLoanState.revalOverrides,
-              ...postLoanState.revalOverrides,
-            },
-          }
-        : postLoanState;
-
-      const remotePromos = res.workspace?.promoPackages;
-      let syncedPromos =
-        remotePromos && remotePromos.length > 0 ? remotePromos : promoPackages;
-      let migratedRemotePromos = false;
-      if (remotePromos && remotePromos.length > 0) {
-        const gasV4Done = await hasMigratedGasPromosV4();
-        const needsV4 = !gasV4Done && needsPromoV4Migration(remotePromos);
-        if (hasLegacySamplePromos(remotePromos) || needsV4) {
-          const migrated = migratePromoPackages(remotePromos);
-          syncedPromos = migrated.packages;
-          migratedRemotePromos = migrated.changed;
-        }
-        if (!gasV4Done) {
-          await markMigratedGasPromosV4();
-        }
-      }
-
-      const remoteBankScreens = res.workspace?.bankScreens;
-      let syncedBankScreens =
-        remoteBankScreens && remoteBankScreens.length > 0 ? remoteBankScreens : bankScreens;
-      let migratedRemoteBankScreens = false;
-      if (remoteBankScreens && remoteBankScreens.length > 0) {
-        const gasBankScreensV2Done = await hasMigratedGasBankScreensV2();
-        if (!gasBankScreensV2Done) {
-          const migrated = migrateBankScreens(remoteBankScreens, todayISO);
-          syncedBankScreens = migrated.screens;
-          migratedRemoteBankScreens = migrated.changed;
-          await markMigratedGasBankScreensV2();
-        }
-      }
-
-      const remoteFtpConfig = res.workspace?.ftpConfig;
-      let syncedFtpConfig = remoteFtpConfig || ftpConfig;
-      let migratedRemoteFtp = false;
-      if (remoteFtpConfig) {
-        const gasFtpV2Done = await hasMigratedGasFtpV2();
-        if (!gasFtpV2Done) {
-          const migrated = migrateFtpConfig(remoteFtpConfig);
-          syncedFtpConfig = migrated.config;
-          migratedRemoteFtp = migrated.changed;
-          await markMigratedGasFtpV2();
-        }
-      }
-
-      const remotePolicyRules = res.workspace?.policyRules;
-      let syncedPolicyRules =
-        remotePolicyRules && remotePolicyRules.length > 0 ? remotePolicyRules : policyRules;
-      let migratedRemotePolicy = false;
-      if (remotePolicyRules && remotePolicyRules.length > 0) {
-        const gasPolicyV3Done = await hasMigratedGasPolicyV3();
-        if (!gasPolicyV3Done) {
-          const migrated = migratePolicyRules(remotePolicyRules, todayISO);
-          syncedPolicyRules = migrated.rules;
-          migratedRemotePolicy = migrated.changed;
-          await markMigratedGasPolicyV3();
-        }
-      }
-
-      const nextWs: WorkspaceData = {
-        promoPackages: syncedPromos,
-        quickNotes:
-          res.workspace?.quickNotes && res.workspace.quickNotes.length > 0
-            ? res.workspace.quickNotes
-            : quickNotes,
-        loanCases:
-          res.workspace?.loanCases && res.workspace.loanCases.length > 0
-            ? res.workspace.loanCases
-            : loanCases,
-        depositRates: res.workspace?.depositRates || depositRates,
-        ftpConfig: syncedFtpConfig,
-        ftpScenarios:
-          res.workspace?.ftpScenarios && res.workspace.ftpScenarios.length > 0
-            ? res.workspace.ftpScenarios
-            : ftpScenarios,
-        bankScreens: syncedBankScreens,
-        customDocTypes: res.workspace?.customDocTypes || customDocTypes,
-        policyRules: syncedPolicyRules,
-      };
-      const nextNotes = mergeLoanNotes(loanNotes, res.loanNotes || []);
-
       const meta: SyncMeta = res.syncMeta || {
         lastSyncedAt: new Date().toISOString(),
         source: 'GOOGLE_DRIVE',
@@ -594,41 +551,16 @@ export function App() {
       setLoans(nextLoans);
       setLnmaRecords(nextLnma);
       setCollaterals(nextCollaterals);
-      setReminders(nextReminders);
-      setPostLoanState(nextPostLoan);
-      setPromoPackages(nextWs.promoPackages);
-      setQuickNotes(nextWs.quickNotes);
-      setLoanCases(nextWs.loanCases);
-      setLoanNotes(nextNotes);
-      setBankScreens(nextWs.bankScreens || bankScreens);
-      setPolicyRules(nextWs.policyRules || policyRules);
-      setCustomDocTypes(nextWs.customDocTypes || []);
-      if (nextWs.depositRates) setDepositRates(nextWs.depositRates);
-      if (nextWs.ftpConfig) setFtpConfig(nextWs.ftpConfig);
-      setFtpScenarios(nextWs.ftpScenarios || []);
       setSyncMeta(meta);
 
       await Promise.all([
         saveLoansLocal(nextLoans, nextLnma, meta),
         saveCollateralsLocal(nextCollaterals),
-        saveRemindersLocal(nextReminders),
-        savePostLoanStateLocal(nextPostLoan),
-        saveWorkspaceLocal(nextWs),
-        saveLoanNotesLocal(nextNotes),
       ]);
-
-      if (
-        migratedRemotePromos ||
-        migratedRemoteBankScreens ||
-        migratedRemoteFtp ||
-        migratedRemotePolicy
-      ) {
-        saveWorkspaceToGas(activeSettings.gasUrl, activeSettings.gasApiKey, nextWs).catch(() => {});
-      }
 
       return (
         res.message ||
-        `Đã đồng bộ từ Drive (${nextLoans.length} LDS, ${nextCollaterals.length} TSBD).`
+        `Đã đồng bộ 4 file Sao kê từ Drive (${nextLoans.length} LDS, ${nextCollaterals.length} TSBD). Dữ liệu ghi chú/Nút 5 riêng trên máy được giữ nguyên.`
       );
     } finally {
       setSyncing(false);
@@ -636,23 +568,17 @@ export function App() {
   };
 
   const handleSaveReminder = async (rem: ReminderStatus) => {
-    if (isViewer) return;
+    if (!isOwner) return;
     const next = { ...reminders, [rem.ldsNo]: rem };
     setReminders(next);
     await saveRemindersLocal(next);
-    if (settings.gasUrl) {
-      saveReminderToGas(settings.gasUrl, settings.gasApiKey, rem).catch(() => {});
-    }
   };
 
   const handleSaveLoanNote = async (note: LoanNote) => {
-    if (isViewer) return;
+    if (!isOwner) return;
     const next = mergeLoanNotes(loanNotes, [note]);
     setLoanNotes(next);
     await saveLoanNotesLocal(next);
-    if (settings.gasUrl) {
-      saveLoanNoteToGas(settings.gasUrl, settings.gasApiKey, note).catch(() => {});
-    }
   };
 
   const handleAddCustomDocType = async (label: string) => {
@@ -731,12 +657,73 @@ export function App() {
   };
 
   const handleUpdatePostLoanState = async (next: PostLoanState) => {
-    if (isViewer) return;
+    if (!isOwner) return;
     setPostLoanState(next);
     await savePostLoanStateLocal(next);
-    if (settings.gasUrl) {
-      savePostLoanToGas(settings.gasUrl, settings.gasApiKey, next).catch(() => {});
+  };
+
+  const handleSwitchToSharedMode = async () => {
+    const next: AppSettings = {
+      ...settings,
+      accessRole: 'SHARED',
+      gasUrl: '',
+      gasApiKey: '',
+    };
+    setSettings(next);
+    await saveSettingsLocal(next);
+    if (route === 'BTN4' || route === 'BTN5') {
+      setRoute('HOME');
     }
+  };
+
+  const handleExportBackup = async () => {
+    const { json, fileName } = await exportAllPersonalBackup(accessRole, todayISO);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    setLastBackupAt(getLastBackupAt());
+  };
+
+  const handleImportBackup = async (
+    file: File,
+    mode: 'MERGE' | 'OVERWRITE'
+  ): Promise<string> => {
+    const text = await file.text();
+    const incoming = parsePersonalBackupJson(text);
+    const next = await restorePersonalBackup(incoming, mode, accessRole, todayISO);
+    setSavedPlans((next.savedPlans || []).map(normalizeFinancialPlan));
+    setQuickNotes(next.quickNotes || []);
+    setLoanCases(next.loanCases || []);
+    if (next.promoPackages) setPromoPackages(next.promoPackages);
+    if (next.depositRates) setDepositRates(next.depositRates);
+    if (next.ftpConfig) setFtpConfig(next.ftpConfig);
+    if (next.ftpScenarios) setFtpScenarios(next.ftpScenarios);
+    if (next.bankScreens) setBankScreens(next.bankScreens);
+    if (next.policyRules) setPolicyRules(next.policyRules);
+    if (next.customDocTypes) setCustomDocTypes(next.customDocTypes);
+    if (isOwner) {
+      if (next.postLoanState) setPostLoanState(next.postLoanState);
+      if (next.loanNotes) setLoanNotes(next.loanNotes);
+      if (next.reminders) setReminders(next.reminders);
+    }
+    return mode === 'MERGE'
+      ? `Đã gộp an toàn dữ liệu (${next.savedPlans.length} phương án, ${next.quickNotes.length} note KH, ${next.loanCases.length} hồ sơ).`
+      : `Đã khôi phục toàn bộ dữ liệu (${next.savedPlans.length} phương án, ${next.quickNotes.length} note KH, ${next.loanCases.length} hồ sơ).`;
+  };
+
+  const handleCheckUpdate = async (): Promise<string> => {
+    const info = await checkForAppUpdate();
+    if (info.hasUpdate) {
+      setUpdateAvailable({ remoteVersion: info.remoteVersion, builtAt: info.builtAt });
+      return `Đã phát hiện bản cập nhật mới (${info.remoteVersion}). Bấm "Cập nhật ngay" trên thanh thông báo.`;
+    }
+    return `Bạn đang dùng phiên bản mới nhất (${info.currentVersion}).`;
   };
 
   const handleSaveCase = async (updated: LoanCase) => {
@@ -849,12 +836,64 @@ export function App() {
   };
 
   const activeCasesCount = loanCases.filter((c) => c.status === 'ACTIVE').length;
+  const postLoanItemsCount =
+    Object.keys(postLoanState.check30Records || {}).length +
+    Object.keys(postLoanState.revalOverrides || {}).length +
+    (postLoanState.insuranceTasks || []).length +
+    (postLoanState.periodicTasks || []).length +
+    (postLoanState.pendingDocs || []).length;
 
   return (
     <div className={showHomeTiles ? '' : 'md:pl-[112px]'}>
+      {/* Thanh thông báo khi có bản cập nhật mới từ GitHub Pages */}
+      {updateAvailable && (
+        <div className="sticky top-0 z-[55] bg-gradient-to-r from-[#8B1D3B] to-[#6E142D] text-white px-4 py-2.5 shadow-md">
+          <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold">
+              ✨ Đã có bản cập nhật mới — dữ liệu riêng trên máy được giữ nguyên 100%.
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void applyAppUpdate()}
+                className="px-3 py-1 rounded-lg bg-amber-400 text-slate-950 font-extrabold hover:bg-amber-300"
+              >
+                Cập nhật ngay
+              </button>
+              <button
+                type="button"
+                onClick={() => setUpdateAvailable(null)}
+                className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 font-semibold"
+              >
+                Để sau
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Thông báo đã tự phục hồi từ bản gương localStorage */}
+      {recoveryBanner && (
+        <div className="sticky top-0 z-[54] bg-emerald-700 text-white px-4 py-2 text-xs">
+          <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
+            <span className="font-semibold">
+              🛡️ Đã tự động khôi phục dữ liệu cá nhân từ bản sao lưu dự phòng trên thiết bị này.
+            </span>
+            <button
+              type="button"
+              onClick={() => setRecoveryBanner(false)}
+              className="px-2.5 py-0.5 rounded-lg bg-white/20 font-bold"
+            >
+              Đóng
+            </button>
+          </div>
+        </div>
+      )}
+
       {route === 'HOME' && (
         <HomeDashboard
           isViewer={isViewer}
+          isShared={isShared}
           scope={effectiveScope}
           onChangeScope={handleChangeScope}
           officers={officers}
@@ -873,12 +912,12 @@ export function App() {
           onSyncDrive={async () => {
             await handleSyncDrive();
           }}
-          hasGasConfigured={Boolean(settings.gasUrl)}
+          hasGasConfigured={isOwner || isViewer ? Boolean(settings.gasUrl) : false}
           syncing={syncing}
           kpi={kpi}
           syncMeta={syncMeta}
           todayISO={todayISO}
-          hasData={loans.length > 0}
+          hasData={isShared ? false : loans.length > 0}
           savedPlansCount={savedPlans.length}
           postLoanSummary={postLoanSummary}
           notesCount={quickNotes.length}
@@ -951,7 +990,9 @@ export function App() {
           onSaveCase={handleSaveCase}
           onDeleteCase={handleDeleteCase}
           onOpenNotes={() => setRoute('BTN2')}
+          allowPushToPostLoan={isOwner}
           onPushToPostLoan={async (c) => {
+            if (!isOwner) return;
             const nextDocs = [
               {
                 id: `doc_${Date.now()}`,
@@ -972,7 +1013,7 @@ export function App() {
         />
       )}
 
-      {route === 'BTN4' && (
+      {!isShared && route === 'BTN4' && (
         <LoanManagementView
           readOnly={isViewer}
           scope={effectiveScope}
@@ -1010,7 +1051,7 @@ export function App() {
         />
       )}
 
-      {!isViewer && route === 'BTN5' && (
+      {isOwner && route === 'BTN5' && (
         <PostLoanView
           scope={effectiveScope}
           onChangeScope={handleChangeScope}
@@ -1129,6 +1170,9 @@ export function App() {
 
       <GlassySidebar
         isViewer={isViewer}
+        isShared={isShared}
+        sharedNotesCount={quickNotes.length}
+        sharedCasesCount={activeCasesCount}
         activeRoute={route}
         onNavigate={handleNavigate}
         onOpenPromoTab={(tab) => {
@@ -1141,14 +1185,14 @@ export function App() {
         }}
         scopeLabel={scopeLabel}
         kpi={kpi}
-        hasData={loans.length > 0}
-        overdueCount={kpi.overdueLdss}
-        postLoanUrgentCount={isViewer ? 0 : postLoanSummary.totalUrgent}
+        hasData={isShared ? false : loans.length > 0}
+        overdueCount={isShared ? 0 : kpi.overdueLdss}
+        postLoanUrgentCount={isOwner ? postLoanSummary.totalUrgent : 0}
         privacyMode={privacyMode}
         onTogglePrivacy={() => setPrivacyMode((v) => !v)}
         onOpenAi={() => setAiOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
-        hasGasConfigured={Boolean(settings.gasUrl)}
+        hasGasConfigured={!isShared && Boolean(settings.gasUrl)}
         syncing={syncing}
         onSyncDrive={async () => {
           await handleSyncDrive();
@@ -1166,16 +1210,19 @@ export function App() {
         open={globalSearchOpen}
         onClose={() => setGlobalSearchOpen(false)}
         isViewer={isViewer}
+        isShared={isShared}
         privacyMode={privacyMode}
-        loans={scoped.loans}
-        overdueLdsSet={new Set(table1Rows.filter((r) => r.isOverdue).map((r) => r.ldsNo))}
+        loans={isShared ? [] : scoped.loans}
+        overdueLdsSet={
+          isShared ? new Set() : new Set(table1Rows.filter((r) => r.isOverdue).map((r) => r.ldsNo))
+        }
         policyRules={policyRules}
         ltvRules={createDefaultCollateralLtvRules()}
         promoPackages={promoPackages}
         quickNotes={quickNotes}
         loanCases={loanCases}
         bankScreens={bankScreens}
-        hasGasConfigured={Boolean(settings.gasUrl)}
+        hasGasConfigured={!isShared && Boolean(settings.gasUrl)}
         onSelectCustomer={({ cif, customerName }) => {
           setLoanJumpTarget({
             tab: 'ALL',
@@ -1232,13 +1279,24 @@ export function App() {
           setSettingsOpen(true);
         }}
         customContextBuilder={
-          route === 'BTN1'
+          isShared && route === 'HOME'
+            ? () =>
+                [
+                  `Ngữ cảnh: Trang chủ AHihi QLDN (Chế độ Người dùng — dữ liệu lưu riêng trên thiết bị).`,
+                  `- Phương án vay đã lưu (Mục 1): ${savedPlans.length}`,
+                  `- Ghi chú khách hàng (Mục 2): ${quickNotes.length}`,
+                  `- Hồ sơ đang chạy (Mục 3): ${activeCasesCount}`,
+                  `- Gói vay ưu đãi (Mục 6): ${promoPackages.length}`,
+                  `- Văn bản quy chế / TSBĐ (Mục 8): ${policyRules.length}`,
+                  `Lưu ý: Mục 4 và Mục 5 bị khóa cho Chủ sở hữu nên không có dữ liệu sao kê dư nợ.`,
+                ].join('\n')
+            : route === 'BTN1'
             ? (anon) => buildPlannerAiContext(currentPlan, plannerResult, anon)
             : !isViewer && route === 'BTN2'
               ? (anon) => buildNotesAiContext(quickNotes, loanCases, anon)
               : !isViewer && route === 'BTN3'
                 ? (anon) => buildPipelineAiContext(loanCases, anon)
-                : !isViewer && route === 'BTN5'
+                : isOwner && route === 'BTN5'
                   ? (anon) =>
                       buildPostLoanAiContext(
                         postLoanSummary,
@@ -1267,7 +1325,13 @@ export function App() {
                       : undefined
         }
         customPrompts={
-          route === 'BTN1'
+          isShared && route === 'HOME'
+            ? [
+                'Gợi ý cách chọn gói vay ưu đãi và tính phương án trả nợ hợp lý cho khách mua nhà.',
+                'Soạn mẫu tin nhắn Zalo chuyên nghiệp gửi khách hàng chốt các điều kiện làm hồ sơ vay.',
+                'Tóm tắt những giấy tờ cơ bản cần chuẩn bị trước khi trình duyệt một hồ sơ thế chấp BĐS.',
+              ]
+            : route === 'BTN1'
             ? [
                 'Đánh giá rủi ro và điểm mạnh/yếu của phương án vay này.',
                 'Nếu khách thấy áp lực trả nợ cao sau ưu đãi, tôi nên tư vấn điều chỉnh kỳ hạn hay số tiền vay thế nào?',
@@ -1311,15 +1375,78 @@ export function App() {
         }
       />
 
+      {/* Modal chặn Nút 4 & Nút 5 cho chế độ dùng chung */}
+      {lockedFeatureModal && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setLockedFeatureModal(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 bg-[#8B1D3B] text-white font-bold text-base">
+              🔒 Chức năng dành riêng cho Chủ sở hữu
+            </div>
+            <div className="p-5 space-y-3 text-sm text-slate-700 leading-relaxed">
+              <p>
+                <b>
+                  {lockedFeatureModal === 'BTN4'
+                    ? '4. Quản lý toàn bộ khoản vay'
+                    : '5. Theo dõi công việc sau cho vay'}
+                </b>{' '}
+                sử dụng dữ liệu sao kê riêng của Chủ sở hữu nên tạm khóa trên chế độ dùng chung.
+              </p>
+              <p className="text-xs text-slate-600">
+                Bạn vẫn có thể sử dụng hoàn toàn tự do các <b>Mục 1, 2, 3, 6, 7, 8</b> — mọi ghi chú, phương án và hồ sơ đều được lưu riêng trên thiết bị này, không đồng bộ sang thiết bị khác.
+              </p>
+            </div>
+            <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setLockedFeatureModal(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700"
+              >
+                Đóng
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLockedFeatureModal(null);
+                  setSettingsOpen(true);
+                }}
+                className="px-4 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold"
+              >
+                Tôi là Chủ sở hữu (Cài đặt)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {settingsOpen && (
         <SettingsModal
           open={settingsOpen}
           onClose={() => setSettingsOpen(false)}
           settings={settings}
+          accessRole={accessRole}
           isViewer={isViewer}
+          backupStats={{
+            savedPlans: savedPlans.length,
+            quickNotes: quickNotes.length,
+            loanCases: loanCases.length,
+            postLoanItems: postLoanItemsCount,
+            loanNotes: loanNotes.filter((n) => !n.deleted).length,
+            lastBackupAt,
+          }}
+          appVersion={appVersion}
           onSaveSettings={handleSaveSettings}
           onImportLocalFiles={handleImportLocalFiles}
           onSyncDrive={handleSyncDrive}
+          onExportBackup={handleExportBackup}
+          onImportBackup={handleImportBackup}
+          onSwitchToShared={handleSwitchToSharedMode}
+          onCheckUpdate={handleCheckUpdate}
         />
       )}
     </div>
