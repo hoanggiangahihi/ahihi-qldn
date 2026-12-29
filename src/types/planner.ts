@@ -1,6 +1,18 @@
 export type RepaymentMethod = 'REDUCING_AGRI' | 'ANNUITY' | 'INTEREST_ONLY';
 
-export type LoanPurpose = 'MUA_BDS' | 'XAY_SUA_NHA' | 'SXKD' | 'TIEU_DUNG_OTO' | 'THAU_CHI';
+export type LegacyLoanPurpose = 'MUA_BDS' | 'XAY_SUA_NHA' | 'SXKD' | 'TIEU_DUNG_OTO' | 'THAU_CHI';
+
+export type LoanPurpose =
+  | 'MUA_NHA_DAT'
+  | 'NOXH'
+  | 'DO_DUNG_SINH_HOAT'
+  | 'PT_DOI_SONG'
+  | 'TIN_CHAP_LUONG'
+  | 'PT_KINH_DOANH'
+  | 'DAU_TU_XD_KD'
+  | 'BS_VLD'
+  | 'THAU_CHI_TSBD'
+  | 'THAU_CHI_TIN_CHAP';
 
 /** 1: hàng tháng, 3: hàng quý (3T), 6: 6 tháng/lần, 0: cuối kỳ (1 lần khi đáo hạn) */
 export type RepaymentFrequency = 0 | 1 | 3 | 6;
@@ -21,6 +33,7 @@ export interface FinancialPlanInput {
   phone?: string;
   updatedAt: string;
   purpose: LoanPurpose;
+  hasPromo?: boolean;
   repaymentMethod: RepaymentMethod;
   loanAmount: number;
   totalCapitalNeed: number;
@@ -131,14 +144,15 @@ export function createDefaultFinancialPlan(): FinancialPlanInput {
     customerName: '',
     phone: '',
     updatedAt: new Date().toISOString(),
-    purpose: 'MUA_BDS',
+    purpose: 'MUA_NHA_DAT',
+    hasPromo: false,
     repaymentMethod: 'REDUCING_AGRI',
     loanAmount: 3_500_000_000,
     totalCapitalNeed: 5_100_000_000,
     collateralValue: 0,
-    promoRate: 7.5,
-    promoMonths: 18,
-    regularRate: 9.5,
+    promoRate: 8.8,
+    promoMonths: 0,
+    regularRate: 8.8,
     termMonths: 240,
     targetMonthlyPayment: 35_000_000,
     incomeSources: [

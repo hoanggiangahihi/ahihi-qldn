@@ -1,3 +1,4 @@
+import { getPurposeLabel } from './loanPurpose';
 import type { PortfolioBreakdown, PortfolioKpi, Table1Row, Table2Row } from '../types/loan';
 import type { FinancialPlanInput, FinancialPlanResult } from '../types/planner';
 import type { PostLoanState } from '../types/postLoan';
@@ -118,7 +119,7 @@ export function buildPlannerAiContext(
   const who = anonymize ? 'KH dự kiến (đã ẩn danh)' : input.customerName || 'KH dự kiến';
   return [
     `Ngữ cảnh màn hình: 1. Dự kiến khoản vay & Tài chính trả nợ`,
-    `Khách hàng: ${who} | Mục đích: ${input.purpose} | Lịch trả nợ: ${result.forward.scheduleSummaryLabel}`,
+    `Khách hàng: ${who} | Mục đích: ${getPurposeLabel(input.purpose)} | Lịch trả nợ: ${result.forward.scheduleSummaryLabel}`,
     `PHƯƠNG ÁN VAY:`,
     `- Tổng nhu cầu vốn: ${formatVND(input.totalCapitalNeed)} | Số tiền vay: ${formatVND(input.loanAmount)} (${(result.loanRatio * 100).toFixed(1)}%)`,
     `- Vốn đối ứng: ${formatVND(result.equityAmount)} (${(result.equityRatio * 100).toFixed(1)}%)${result.equityWarning ? ' [CẢNH BÁO < 25%]' : ''}`,

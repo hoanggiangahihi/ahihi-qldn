@@ -8,7 +8,14 @@ import type {
   ReverseCalcResult,
   ScheduleRow,
 } from '../types/planner';
-import { formatVND } from './vn';
+import { formatRateVi, formatVND } from './vn';
+import {
+  getPurposeLabel,
+  isOverdraftPurpose,
+  isShortTermLocked,
+  normalizeLoanPurpose,
+  PURPOSE_CONFIG,
+} from './loanPurpose';
 
 export function roundDown10k(val: number): number {
   if (!Number.isFinite(val) || val <= 0) return 0;
@@ -42,16 +49,17 @@ interface ResolvedRepaymentConfig {
 }
 
 export function resolveRepaymentConfig(input: FinancialPlanInput): ResolvedRepaymentConfig {
-  const term = Math.max(1, Math.round(input.termMonths || 1));
-  const rawPromo = Math.max(0, Math.round(input.promoMonths || 0));
+  const locked = isShortTermLocked(input.purpose);
+  const term = Math.min(locked ? 12 : Infinity, Math.max(1, Math.round(input.termMonths || 1)));
+  const rawPromo = input.hasPromo === false ? 0 : Math.max(0, Math.round(input.promoMonths || 0));
   const effectivePromoMonths = Math.min(term, rawPromo);
   const hasAfterPromo = effectivePromoMonths > 0 && effectivePromoMonths < term;
-  const isOverdraft = input.purpose === 'THAU_CHI';
+  const isOverdraft = isOverdraftPurpose(input.purpose);
 
   let principalFrequency: RepaymentFrequency;
   let interestFrequency: RepaymentFrequency;
 
-  if (isOverdraft) {
+  if (isOverdraft || locked) {
     principalFrequency = 0;
     interestFrequency = 1;
   } else if (input.repaymentMethod === 'ANNUITY') {
@@ -501,21 +509,21 @@ function buildContractClauses(
   const mustStateInContract: string[] = [];
   if (!forward.hasAfterPromo && cfg.effectivePromoMonths > 0) {
     mustStateInContract.push(
-      `Gói ưu đãi toàn kỳ (${cfg.effectivePromoMonths}/${cfg.term} tháng) ở mức ${input.promoRate}%/năm; cần ghi rõ trong HĐTD: hết thời hạn vay nếu phát sinh quá hạn sẽ chuyển sang LS cho vay thông thường (${regularRate}%/năm) và áp dụng lãi quá hạn.`
+      `Gói ưu đãi toàn kỳ (${cfg.effectivePromoMonths}/${cfg.term} tháng) ở mức ${formatRateVi(input.promoRate)} %/năm; cần ghi rõ trong HĐTD: hết thời hạn vay nếu phát sinh quá hạn sẽ chuyển sang LS cho vay thông thường (${formatRateVi(regularRate)} %/năm) và áp dụng lãi quá hạn.`
     );
   } else if (forward.hasAfterPromo) {
     mustStateInContract.push(
-      `Hết thời gian ưu đãi (${cfg.effectivePromoMonths}T đầu), điều chỉnh sang LS cho vay thông thường dự kiến ${regularRate}%/năm theo thông báo của Agribank từng thời kỳ.`
+      `Hết thời gian ưu đãi (${cfg.effectivePromoMonths}T đầu), điều chỉnh sang LS cho vay thông thường dự kiến ${formatRateVi(regularRate)} %/năm theo thông báo của Agribank từng thời kỳ.`
     );
   } else {
     mustStateInContract.push(
-      `Áp dụng LS cho vay thông thường ${regularRate}%/năm (điều chỉnh định kỳ theo quy định Agribank).`
+      `Áp dụng LS cho vay thông thường ${formatRateVi(regularRate)} %/năm (điều chỉnh định kỳ theo quy định Agribank).`
     );
   }
 
   mustStateInContract.push(
     cfg.isOverdraft
-      ? `Lãi suất quá hạn thấu chi = ${cfg.overduePrincipalMultiplier}% lãi suất thấu chi trong hạn (${overdueBaseRate}%/năm) = ${overduePrincipalRate}%/năm (ước tính ${formatVND(estimatedMonthlyOverdueInterest)}/tháng nếu quá hạn số gốc ${formatVND(overdueBase)}).`
+      ? `Lãi suất quá hạn thấu chi = ${cfg.overduePrincipalMultiplier}% lãi suất thấu chi trong hạn (${formatRateVi(overdueBaseRate)} %/năm) = ${overduePrincipalRate}%/năm (ước tính ${formatVND(estimatedMonthlyOverdueInterest)}/tháng nếu quá hạn số gốc ${formatVND(overdueBase)}).`
       : `Lãi suất nợ gốc quá hạn = ${cfg.overduePrincipalMultiplier}% LS cho vay thông thường = ${overduePrincipalRate}%/năm (ước tính ${formatVND(estimatedMonthlyOverdueInterest)}/tháng nếu quá hạn số gốc ${formatVND(overdueBase)}).`
   );
 
@@ -612,35 +620,19 @@ function computeReverse(input: FinancialPlanInput): ReverseCalcResult {
 }
 
 export function generateDocumentChecklist(input: FinancialPlanInput): DocumentGroup[] {
-  const tsbd: string[] = [
+  const tsbdSecured: string[] = [
     'Giấy CN QSD đất / Tài sản bảo đảm (Sổ đỏ)',
     'Giấy tờ pháp lý chủ sở hữu tài sản (CCCD/VNeID, Đăng ký kết hôn / Xác nhận độc thân)',
     'Giấy tờ pháp lý bên vay & người đồng trả nợ',
   ];
+  const tsbd: string[] = PURPOSE_CONFIG[normalizeLoanPurpose(input.purpose, input.termMonths)].unsecured
+    ? [
+        'Không yêu cầu TSBĐ (cho vay tín chấp) — kiểm tra điều kiện đối tượng theo quy định',
+        'Giấy tờ pháp lý bên vay (CCCD/VNeID, đăng ký kết hôn / xác nhận độc thân)',
+      ]
+    : tsbdSecured;
 
-  const purposeDocsMap: Record<FinancialPlanInput['purpose'], string[]> = {
-    MUA_BDS: [
-      'Hợp đồng đặt cọc / Hợp đồng mua bán công chứng',
-      'Hóa đơn, chứng từ chuyển tiền thanh toán vốn tự có',
-    ],
-    XAY_SUA_NHA: [
-      'Giấy phép xây dựng (nếu thuộc diện phải xin phép) / Dự toán chi phí',
-      'Hợp đồng thi công, biên nhận đặt cọc, biên bản nghiệm thu, hóa đơn VLXD',
-    ],
-    SXKD: [
-      'Giấy chứng nhận ĐKKD / Hộ kinh doanh',
-      'Phương án sản xuất kinh doanh, hợp đồng đầu vào/đầu ra, hóa đơn chứng từ',
-    ],
-    TIEU_DUNG_OTO: [
-      'Hợp đồng mua bán / Báo giá / Hóa đơn mua sắm tài sản hoặc xe ô tô',
-      'Chứng từ thanh toán phần vốn đối ứng',
-    ],
-    THAU_CHI: [
-      'Giấy đề nghị cấp hạn mức thấu chi & Phương án sử dụng vốn phục vụ đời sống',
-      'Sao kê tài khoản thanh toán / tài khoản nhận lương tại Agribank',
-      'Chứng từ chứng minh mục đích tiêu dùng / đời sống (nếu áp dụng theo quy định)',
-    ],
-  };
+  const purposeDocs = PURPOSE_CONFIG[normalizeLoanPurpose(input.purpose, input.termMonths)].docs;
 
   const incomeDocs: string[] = [];
   const seen = new Set<string>();
@@ -660,7 +652,7 @@ export function generateDocumentChecklist(input: FinancialPlanInput): DocumentGr
 
   return [
     { title: '1. Tài sản bảo đảm', items: tsbd },
-    { title: '2. Hồ sơ sử dụng vốn', items: purposeDocsMap[input.purpose] },
+    { title: '2. Hồ sơ sử dụng vốn', items: purposeDocs },
     { title: '3. Hồ sơ chứng minh thu nhập', items: incomeDocs },
   ];
 }
@@ -673,7 +665,8 @@ export function calculateFinancialPlan(input: FinancialPlanInput): FinancialPlan
   const loanRatio = totalCapital > 0 ? loan / totalCapital : 0;
   const equityAmount = Math.max(0, totalCapital - loan);
   const equityRatio = totalCapital > 0 ? equityAmount / totalCapital : 0;
-  const equityWarning = totalCapital > 0 && equityRatio < 0.25;
+  const equityWarning =
+    !isOverdraftPurpose(input.purpose) && totalCapital > 0 && equityRatio < 0.25;
   const ltvRatio = collateral > 0 ? loan / collateral : null;
 
   const cfg = resolveRepaymentConfig(input);
@@ -778,14 +771,19 @@ export function buildPlannerZaloText(
 
   const lines: string[] = [
     `Em chào ${nameLine}, em gửi mình dự kiến phương án vay vốn tại Agribank để mình tham khảo nhé:`,
-    `- Tổng nhu cầu vốn: ${formatVND(input.totalCapitalNeed)}`,
-    `- Số tiền dự kiến vay: ${formatVND(input.loanAmount)} (${(result.loanRatio * 100).toFixed(0)}%)`,
-    `- Vốn đối ứng: ${formatVND(result.equityAmount)} (${(result.equityRatio * 100).toFixed(0)}%)`,
+    `- Mục đích sử dụng vốn: ${getPurposeLabel(input.purpose)}`,
+    ...(isOverdraftPurpose(input.purpose)
+      ? [`- Hạn mức thấu chi đề nghị: ${formatVND(input.loanAmount)}`]
+      : [
+          `- Tổng nhu cầu vốn: ${formatVND(input.totalCapitalNeed)}`,
+          `- Số tiền dự kiến vay: ${formatVND(input.loanAmount)} (${(result.loanRatio * 100).toFixed(0)}%)`,
+          `- Vốn đối ứng: ${formatVND(result.equityAmount)} (${(result.equityRatio * 100).toFixed(0)}%)`,
+        ]),
     `- Thời gian vay: ${input.termMonths} tháng (${(input.termMonths / 12).toFixed(1)} năm)`,
     `- Hình thức trả nợ: ${f.scheduleSummaryLabel}`,
   ];
 
-  if (input.purpose === 'THAU_CHI') {
+  if (isOverdraftPurpose(input.purpose)) {
     lines.push(
       `  (Lưu ý: Lãi thấu chi thực tế tính theo số dư sử dụng từng ngày; bảng dưới tính theo tối đa 100% hạn mức)`
     );
@@ -795,9 +793,9 @@ export function buildPlannerZaloText(
     const promoScope = f.hasAfterPromo
       ? `trong ${f.effectivePromoMonths} tháng đầu`
       : `suốt ${input.termMonths} tháng`;
-    lines.push(`- Lãi suất ưu đãi: ${input.promoRate}%/năm (${promoScope}):`);
+    lines.push(`- Lãi suất ưu đãi: ${formatRateVi(input.promoRate)} %/năm (${promoScope}):`);
   } else {
-    lines.push(`- Lãi suất áp dụng: ${input.regularRate}%/năm:`);
+    lines.push(`- Lãi suất áp dụng: ${formatRateVi(input.regularRate)} %/năm:`);
   }
 
   if (f.principalFrequency === 0) {
@@ -820,7 +818,7 @@ export function buildPlannerZaloText(
   }
 
   if (f.hasAfterPromo) {
-    lines.push(`- Sau ưu đãi (dự kiến ${input.regularRate}%/năm):`);
+    lines.push(`- Sau ưu đãi (dự kiến ${formatRateVi(input.regularRate)} %/năm):`);
     lines.push(`  + Gốc còn lại sau ƯĐ: ${formatVND(f.remainingAfterPromo)}`);
     if (f.principalFrequency === 0) {
       lines.push(`  + Lãi dự kiến/tháng sau ƯĐ: ${formatVND(f.monthlyInterestAfter)}`);
@@ -833,13 +831,13 @@ export function buildPlannerZaloText(
 
   if (includeContractClause) {
     const cc = result.contractClauses;
-    if (input.purpose === 'THAU_CHI') {
+    if (isOverdraftPurpose(input.purpose)) {
       lines.push(
-        `- Lưu ý theo HĐ thấu chi: Lãi suất quá hạn = ${cc.overduePrincipalMultiplier}% lãi suất thấu chi trong hạn (${cc.overduePrincipalRate}%/năm) và LS chậm trả lãi ${cc.lateInterestRate}%/năm.`
+        `- Lưu ý theo HĐ thấu chi: Lãi suất quá hạn = ${cc.overduePrincipalMultiplier}% lãi suất thấu chi trong hạn (${formatRateVi(cc.overduePrincipalRate)} %/năm) và LS chậm trả lãi ${cc.lateInterestRate}%/năm.`
       );
     } else {
       lines.push(
-        `- Lưu ý theo HĐTD: Sau thời hạn ưu đãi/khi đến hạn nếu phát sinh quá hạn sẽ áp dụng LS thông thường (${cc.regularRate}%/năm), LS nợ gốc quá hạn ${cc.overduePrincipalMultiplier}% (${cc.overduePrincipalRate}%/năm) và LS chậm trả lãi ${cc.lateInterestRate}%/năm.`
+        `- Lưu ý theo HĐTD: Sau thời hạn ưu đãi/khi đến hạn nếu phát sinh quá hạn sẽ áp dụng LS thông thường (${formatRateVi(cc.regularRate)} %/năm), LS nợ gốc quá hạn ${cc.overduePrincipalMultiplier}% (${formatRateVi(cc.overduePrincipalRate)} %/năm) và LS chậm trả lãi ${cc.lateInterestRate}%/năm.`
       );
     }
   }

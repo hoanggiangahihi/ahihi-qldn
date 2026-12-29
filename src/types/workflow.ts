@@ -1,4 +1,4 @@
-import type { LoanPurpose } from './planner';
+import type { LoanPurpose, LegacyLoanPurpose } from './planner';
 import type { PolicyRuleItem } from './policy';
 import type { DepositRateConfig, FtpConfig, FtpPricingScenario } from './rates';
 
@@ -81,7 +81,7 @@ export interface LoanCase {
   promoRate: number;
   promoMonths: number;
   regularRate: number;
-  purpose: LoanPurpose;
+  purpose: LoanPurpose | LegacyLoanPurpose;
   agreedTerms: AgreedTerms;
   steps: PipelineStep[];
   status: LoanCaseStatus;

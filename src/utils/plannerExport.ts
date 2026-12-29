@@ -1,7 +1,8 @@
 import ExcelJS from 'exceljs';
 import type { FinancialPlanInput, FinancialPlanResult } from '../types/planner';
 import { buildRepaymentSchedule } from './loanCalculator';
-import { removeDiacritics } from './vn';
+import { formatRateVi, removeDiacritics } from './vn';
+import { getPurposeLabel, isOverdraftPurpose } from './loanPurpose';
 
 const BORDER_THIN: Partial<ExcelJS.Borders> = {
   top: { style: 'thin', color: { argb: 'FFD1D5DB' } },
@@ -64,21 +65,26 @@ export async function buildPlannerExcelBuffer(
   };
 
   addSectionHeader('I. PHƯƠNG ÁN VAY VỐN');
-  addPairRow('Tổng nhu cầu vốn', input.totalCapitalNeed, '', true);
-  addPairRow('Số tiền vay dự kiến', input.loanAmount, `Tỷ lệ vay: ${(result.loanRatio * 100).toFixed(1)}%`, true);
-  addPairRow(
-    'Vốn đối ứng',
-    result.equityAmount,
-    `Tỷ lệ VĐƯ: ${(result.equityRatio * 100).toFixed(1)}%${result.equityWarning ? ' (Cảnh báo < 25%)' : ''}`,
-    true
-  );
+  addPairRow('Mục đích sử dụng vốn', getPurposeLabel(input.purpose), '');
+  if (isOverdraftPurpose(input.purpose)) {
+    addPairRow('Hạn mức thấu chi đề nghị', input.loanAmount, '', true);
+  } else {
+    addPairRow('Tổng nhu cầu vốn', input.totalCapitalNeed, '', true);
+    addPairRow('Số tiền vay dự kiến', input.loanAmount, `Tỷ lệ vay: ${(result.loanRatio * 100).toFixed(1)}%`, true);
+    addPairRow(
+      'Vốn đối ứng',
+      result.equityAmount,
+      `Tỷ lệ VĐƯ: ${(result.equityRatio * 100).toFixed(1)}%${result.equityWarning ? ' (Cảnh báo < 25%)' : ''}`,
+      true
+    );
+  }
   addPairRow('Thời gian vay', `${input.termMonths} tháng`, `${(input.termMonths / 12).toFixed(1)} năm`);
   addPairRow('Hình thức & lịch trả nợ', result.forward.scheduleSummaryLabel, '');
 
   if (result.forward.effectivePromoMonths > 0) {
     addPairRow(
       'Lãi suất ưu đãi',
-      `${input.promoRate}%/năm`,
+      `${formatRateVi(input.promoRate)} %/năm`,
       result.forward.hasAfterPromo
         ? `Trong ${result.forward.effectivePromoMonths} tháng đầu`
         : `Suốt ${input.termMonths} tháng`
@@ -86,7 +92,7 @@ export async function buildPlannerExcelBuffer(
   }
   addPairRow(
     'Lãi suất thông thường',
-    `${input.regularRate}%/năm`,
+    `${formatRateVi(input.regularRate)} %/năm`,
     result.forward.hasAfterPromo
       ? 'Áp dụng sau thời gian ưu đãi'
       : 'Căn cứ tính quá hạn / điều chỉnh theo HĐTD'
@@ -169,10 +175,10 @@ export async function buildPlannerExcelBuffer(
 
   ws1.addRow([]);
   addSectionHeader('IV. LƯU Ý ĐƯA VÀO HỢP ĐỒNG TÍN DỤNG (HĐTD)');
-  addPairRow('LS cho vay thông thường', `${result.contractClauses.regularRate}%/năm`, 'Áp dụng sau ƯĐ / khi hết hạn');
+  addPairRow('LS cho vay thông thường', `${formatRateVi(result.contractClauses.regularRate)} %/năm`, 'Áp dụng sau ƯĐ / khi hết hạn');
   addPairRow(
     `LS nợ gốc quá hạn (${result.contractClauses.overduePrincipalMultiplier}%)`,
-    `${result.contractClauses.overduePrincipalRate}%/năm`,
+    `${formatRateVi(result.contractClauses.overduePrincipalRate)} %/năm`,
     `Ước tính ${result.contractClauses.estimatedMonthlyOverdueInterest.toLocaleString('vi-VN')} đ/tháng nếu quá hạn gốc cuối kỳ`,
   );
   addPairRow(

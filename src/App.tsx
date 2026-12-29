@@ -58,6 +58,7 @@ import {
   migrateFtpConfig,
 } from './utils/ratesEngine';
 import { calculateFinancialPlan } from './utils/loanCalculator';
+import { normalizeFinancialPlan } from './utils/loanPurpose';
 import {
   addDaysISO,
   computeCheck30List,
@@ -188,7 +189,7 @@ export function App() {
       setReminders(state.reminders);
       setSettings(state.settings);
       setSyncMeta(state.syncMeta);
-      setSavedPlans(plans);
+      setSavedPlans(plans.map(normalizeFinancialPlan));
       setCollaterals(postLoan.collaterals);
       setPostLoanState(postLoan.postLoanState);
       setPromoPackages(ws.promoPackages);
@@ -866,7 +867,7 @@ export function App() {
           result={plannerResult}
           savedPlans={savedPlans}
           onSaveCurrentPlan={handleSaveCurrentPlan}
-          onLoadPlan={(p) => setCurrentPlan(p)}
+          onLoadPlan={(p) => setCurrentPlan(normalizeFinancialPlan(p))}
           onDeletePlan={handleDeletePlan}
           onCreateCaseFromPlan={async () => {
             if (isViewer) return;
@@ -1035,6 +1036,7 @@ export function App() {
                 repaymentMethod: extra?.repaymentMethod ?? prev.repaymentMethod,
                 promoRate,
                 promoMonths,
+                hasPromo: promoMonths > 0,
                 regularRate,
                 termMonths: nextTerm,
                 updatedAt: new Date().toISOString(),

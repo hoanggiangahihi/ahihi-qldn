@@ -110,10 +110,32 @@ export function getMonthBounds(todayISO: string): {
   };
 }
 
+/** Chèn dấu chấm phân cách hàng nghìn (1200000000 → 1.200.000.000), không phụ thuộc Intl/locale. */
+export function formatThousandsDot(amount: number): string {
+  const rounded = Math.round(amount || 0);
+  const sign = rounded < 0 ? '-' : '';
+  return sign + String(Math.abs(rounded)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/** Lãi suất kiểu Việt Nam: dấu phẩy thập phân, tối thiểu 1 và tối đa 2 chữ số (8,8 • 9,0 • 8,25). */
+export function formatRateVi(rate: number): string {
+  const n = Number.isFinite(rate) ? rate : 0;
+  let s = n.toFixed(2);
+  if (s.endsWith('0')) s = s.slice(0, -1);
+  return s.replace('.', ',');
+}
+
+/** Đọc lãi suất người dùng nhập ("8,8" hoặc "8.8"). Trả null nếu không hợp lệ. */
+export function parseRateVi(input: string): number | null {
+  const cleaned = String(input || '').trim().replace(',', '.');
+  if (!cleaned || !/^\d*\.?\d*$/.test(cleaned) || cleaned === '.') return null;
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : null;
+}
+
 export function formatVND(amount: number, masked = false): string {
   if (masked) return '•••.•••.••• đ';
-  const rounded = Math.round(amount || 0);
-  return `${rounded.toLocaleString('vi-VN')} đ`;
+  return `${formatThousandsDot(amount)} đ`;
 }
 
 export function formatMillionOrBillion(amount: number, masked = false): string {

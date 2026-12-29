@@ -503,7 +503,7 @@ export function createCaseFromQuickNote(note: QuickNote): LoanCase {
     promoRate: 7.0,
     promoMonths: 12,
     regularRate: 9.5,
-    purpose: 'MUA_BDS',
+    purpose: 'MUA_NHA_DAT',
     agreedTerms: {
       collateralDesc: '',
       packageName: '',
