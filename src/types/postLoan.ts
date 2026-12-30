@@ -1,10 +1,19 @@
+export interface CollateralPledgeDetail {
+  borrowerCif: string;
+  loanBorrowerCif?: string; // custnoln (cột AF trong lncl05)
+  borrowerName?: string; // custnm (cột I trong lncl05)
+  pledgeNo?: string; // plgno (cột N)
+  pledgeAmount?: number; // plgamt (cột P)
+  guaranteeScope?: number; // prioavbldtl (cột AJ)
+}
+
 export interface CollateralRecord {
-  clno: string; // Mã TSBD: 1401LCL...
-  collateralType: string; // cltpcdnm: [Bất động sản], [Động sản], [Chứng chỉ tiền gửi]...
+  clno: string; // Mã TSBD: 1401LCL... (cột C ở lncl05 / cột A ở file cũ)
+  collateralType: string; // cltpcd / cltpcdnm: [Bất động sản], [Động sản], [Chứng chỉ tiền gửi]...
   ownerCif: string; // custseqownrno (13 số)
-  ownerName: string; // ownr
+  ownerName: string; // ownr (cột G ở lncl05 / cột D ở file cũ)
   borrowerCif: string; // custseqclcustno (13 số)
-  borrowerName: string; // custnm
+  borrowerName: string; // custnm (cột I ở lncl05)
   extraBorrowerCifs?: string[]; // Trường hợp 1 TSBD dùng chung cho nhiều CIF vay
   appraisedValue: number; // apprvlu
   appraisedDate: string; // aprdt: YYYY-MM-DD
@@ -14,9 +23,12 @@ export interface CollateralRecord {
   location: string; // clloc
   statusName: string; // clstscdnm
   pledgeNo: string; // plgno
-  serialNo?: string; // seriano (cột BH)
-  area?: number; // qtysz (cột Y)
-  unit?: string; // unit (cột BF)
+  serialNo?: string; // seriano (cột BR ở lncl05 / cột BH ở file cũ)
+  area?: number; // qtysz (cột BI ở lncl05 / cột Y ở file cũ)
+  unit?: string; // unit (cột BP ở lncl05 / cột BF ở file cũ)
+  pledgeAmount?: number; // plgamt (cột P trong lncl05)
+  guaranteeScope?: number; // prioavbldtl (cột AJ trong lncl05)
+  pledgeDetails?: CollateralPledgeDetail[]; // Chi tiết theo từng dòng thế chấp khi 1 clno dùng chung
 }
 
 export interface Check30Record {

@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import type { CustomerType, LnmaRecord, LoanRecord } from '../types/loan';
-import type { CollateralRecord } from '../types/postLoan';
+import type { CollateralPledgeDetail, CollateralRecord } from '../types/postLoan';
 import { excelSerialToISO } from './vn';
 
 export type DetectedReportType = 'SK_DN' | 'GOC_DEN_HAN' | 'LAI_DEN_HAN' | 'SK_TSBD' | 'UNKNOWN';
@@ -52,7 +52,10 @@ export function detectReportType(headers: string[]): DetectedReportType {
   if (set.has('matadmtpcd') && set.has('aplno') && set.has('matdt')) {
     return 'GOC_DEN_HAN'; // Sẽ phân biệt Gốc vs Lãi ở nội dung cột matadmtpcd
   }
-  if (set.has('clno') && set.has('aprdt') && set.has('cltpcdnm')) {
+  if (
+    (set.has('clno') && set.has('aprdt') && set.has('cltpcdnm')) ||
+    (set.has('clno') && set.has('cltpcd') && set.has('plgamt'))
+  ) {
     return 'SK_TSBD';
   }
   return 'UNKNOWN';
@@ -249,23 +252,53 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
   }
 
   if (reportType === 'SK_TSBD') {
-    const iClno = col('clno');
-    const iCltpcdnm = col('cltpcdnm');
-    const iOwnerCif = col('custseqownrno');
-    const iOwnerName = col('ownr');
-    const iApprVlu = col('apprvlu');
-    const iAprdt = col('aprdt');
-    const iExprdt = col('exprdt');
-    const iInsramt = col('insramt');
-    const iInsrdt = col('insrdt');
-    const iPlgno = col('plgno');
-    const iClloc = col('clloc');
-    const iBorrowerName = col('custnm');
-    const iBorrowerCif = col('custseqclcustno');
-    const iStatusName = col('clstscdnm');
-    const iSeriano = colAny('seriano') >= 0 ? colAny('seriano') : headers.length > 59 ? 59 : -1;
-    const iQtysz = colAny('qtysz') >= 0 ? colAny('qtysz') : headers.length > 24 ? 24 : -1;
-    const iUnit = colAny('unit') >= 0 ? colAny('unit') : headers.length > 57 ? 57 : -1;
+    const isLncl05 =
+      colAny('prioavbldtl') >= 0 ||
+      (colAny('cltpcd') >= 0 && colAny('plgamt') >= 0 && colAny('custnoln') >= 0);
+
+    const iClno = colAny('clno') >= 0 ? colAny('clno') : isLncl05 ? 2 : 0;
+    const iCltpcdnm = isLncl05
+      ? colAny('cltpcd', 'cltpcdnm')
+      : colAny('cltpcdnm', 'cltpcd');
+    const iOwnerCif = colAny('custseqownrno');
+    const iOwnerName = colAny('ownr');
+    const iApprVlu = colAny('apprvlu');
+    const iAprdt = colAny('aprdt');
+    const iExprdt = colAny('exprdt');
+    const iInsramt = colAny('insramt');
+    const iInsrdt = colAny('insrdt');
+    const iPlgno = colAny('plgno');
+    const iClloc = colAny('clloc');
+    const iBorrowerName = colAny('custnm');
+    const iBorrowerCif = colAny('custseqclcustno');
+    const iLoanBorrowerCif = colAny('custnoln');
+    const iPlgAmt = colAny('plgamt');
+    const iGuaranteeScope = colAny('prioavbldtl');
+    const iStatusName = colAny('clstscdnm');
+    const iSeriano =
+      colAny('seriano') >= 0
+        ? colAny('seriano')
+        : isLncl05
+          ? 69
+          : headers.length > 59
+            ? 59
+            : -1;
+    const iQtysz =
+      colAny('qtysz') >= 0
+        ? colAny('qtysz')
+        : isLncl05
+          ? 60
+          : headers.length > 24
+            ? 24
+            : -1;
+    const iUnit =
+      colAny('unit') >= 0
+        ? colAny('unit')
+        : isLncl05
+          ? 67
+          : headers.length > 57
+            ? 57
+            : -1;
 
     const byClno = new Map<string, CollateralRecord>();
     for (let r = 1; r < rows.length; r++) {
@@ -274,20 +307,53 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
       const clno = toStr(row[iClno]);
       if (!clno) continue;
 
-      const borrowerCif = toStr(row[iBorrowerCif]);
+      const borrowerCif = iBorrowerCif >= 0 ? toStr(row[iBorrowerCif]) : '';
+      const loanBorrowerCif = iLoanBorrowerCif >= 0 ? toStr(row[iLoanBorrowerCif]) : '';
+      const borrowerName = iBorrowerName >= 0 ? toStr(row[iBorrowerName]) : '';
+      const ownerName = iOwnerName >= 0 ? toStr(row[iOwnerName]) : '';
+      const pledgeNo = iPlgno >= 0 ? toStr(row[iPlgno]) : '';
+      const rawPlgAmt = iPlgAmt >= 0 ? toNum(row[iPlgAmt]) : 0;
+      const pledgeAmount = rawPlgAmt > 0 ? rawPlgAmt : undefined;
+      const rawScope = iGuaranteeScope >= 0 ? toNum(row[iGuaranteeScope]) : 0;
+      const guaranteeScope = rawScope > 0 ? rawScope : undefined;
       const serialNo = iSeriano >= 0 ? toStr(row[iSeriano]) : '';
       const rawArea = iQtysz >= 0 ? toNum(row[iQtysz]) : 0;
       const area = rawArea > 0 ? rawArea : undefined;
       const unit = iUnit >= 0 ? toStr(row[iUnit]) : '';
 
+      const detail: CollateralPledgeDetail | null =
+        borrowerCif || loanBorrowerCif || pledgeAmount !== undefined || guaranteeScope !== undefined
+          ? {
+              borrowerCif,
+              loanBorrowerCif: loanBorrowerCif || undefined,
+              borrowerName: borrowerName || undefined,
+              pledgeNo: pledgeNo || undefined,
+              pledgeAmount,
+              guaranteeScope,
+            }
+          : null;
+
       const existing = byClno.get(clno);
       if (existing) {
-        if (
-          borrowerCif &&
-          borrowerCif !== existing.borrowerCif &&
-          !(existing.extraBorrowerCifs || []).includes(borrowerCif)
-        ) {
-          existing.extraBorrowerCifs = [...(existing.extraBorrowerCifs || []), borrowerCif];
+        const extraSet = new Set(existing.extraBorrowerCifs || []);
+        for (const candidate of [borrowerCif, loanBorrowerCif]) {
+          if (candidate && candidate !== existing.borrowerCif) {
+            extraSet.add(candidate);
+          }
+        }
+        if (extraSet.size > 0) {
+          existing.extraBorrowerCifs = Array.from(extraSet);
+        }
+        if (detail) {
+          existing.pledgeDetails = [...(existing.pledgeDetails || []), detail];
+        }
+        if (!existing.ownerName && ownerName) existing.ownerName = ownerName;
+        if (!existing.pledgeNo && pledgeNo) existing.pledgeNo = pledgeNo;
+        if (!existing.pledgeAmount && pledgeAmount !== undefined) {
+          existing.pledgeAmount = pledgeAmount;
+        }
+        if (!existing.guaranteeScope && guaranteeScope !== undefined) {
+          existing.guaranteeScope = guaranteeScope;
         }
         if (!existing.serialNo && serialNo) existing.serialNo = serialNo;
         if (!existing.area && area !== undefined) existing.area = area;
@@ -295,24 +361,31 @@ export function parseXlsBuffer(buffer: ArrayBuffer, fileName: string): ParsedWor
         continue;
       }
 
+      const extraBorrowerCifs =
+        loanBorrowerCif && loanBorrowerCif !== borrowerCif ? [loanBorrowerCif] : undefined;
+
       byClno.set(clno, {
         clno,
-        collateralType: toStr(row[iCltpcdnm]),
-        ownerCif: toStr(row[iOwnerCif]),
-        ownerName: toStr(row[iOwnerName]),
+        collateralType: iCltpcdnm >= 0 ? toStr(row[iCltpcdnm]) : '',
+        ownerCif: iOwnerCif >= 0 ? toStr(row[iOwnerCif]) : '',
+        ownerName,
         borrowerCif,
-        borrowerName: toStr(row[iBorrowerName]),
-        appraisedValue: toNum(row[iApprVlu]),
-        appraisedDate: excelSerialToISO(row[iAprdt]),
-        expiryDate: excelSerialToISO(row[iExprdt]),
-        insuranceAmount: toNum(row[iInsramt]),
-        insuranceDate: excelSerialToISO(row[iInsrdt]),
-        location: toStr(row[iClloc]),
-        statusName: toStr(row[iStatusName]),
-        pledgeNo: toStr(row[iPlgno]),
+        borrowerName,
+        extraBorrowerCifs,
+        appraisedValue: iApprVlu >= 0 ? toNum(row[iApprVlu]) : 0,
+        appraisedDate: iAprdt >= 0 ? excelSerialToISO(row[iAprdt]) : '',
+        expiryDate: iExprdt >= 0 ? excelSerialToISO(row[iExprdt]) : '',
+        insuranceAmount: iInsramt >= 0 ? toNum(row[iInsramt]) : 0,
+        insuranceDate: iInsrdt >= 0 ? excelSerialToISO(row[iInsrdt]) : '',
+        location: iClloc >= 0 ? toStr(row[iClloc]) : '',
+        statusName: iStatusName >= 0 ? toStr(row[iStatusName]) : '',
+        pledgeNo,
         serialNo: serialNo || undefined,
         area,
         unit: unit || undefined,
+        pledgeAmount,
+        guaranteeScope,
+        pledgeDetails: detail ? [detail] : undefined,
       });
     }
 

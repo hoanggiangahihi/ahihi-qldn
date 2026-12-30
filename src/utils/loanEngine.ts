@@ -656,6 +656,52 @@ export function computeOfficerSummaries(loans: LoanRecord[], todayISO: string): 
 }
 
 /**
+ * Phân giải Giá trị tài sản, Phạm vi BĐ và Chủ TS cho một khách hàng vay cụ thể.
+ * Khi 1 clno dùng chung cho nhiều HĐTC/khách hàng, ưu tiên cộng dồn các dòng `pledgeDetails`
+ * khớp CIF có số tiền > 0; nếu dòng phụ để trống P/AJ thì fallback về giá trị chung của clno.
+ */
+export function resolveCollateralForCustomer(
+  col: CollateralRecord,
+  cif: string
+): { displayValue: number; guaranteeScope?: number; ownerName: string } {
+  const target = (cif || '').trim();
+  const details = col.pledgeDetails || [];
+
+  let pledgeAmount: number | undefined;
+  let guaranteeScope: number | undefined;
+
+  if (target && details.length > 0) {
+    const matched = details.filter(
+      (d) =>
+        (d.borrowerCif || '').trim() === target ||
+        (d.loanBorrowerCif || '').trim() === target
+    );
+    const withMoney = matched.filter(
+      (d) => (d.pledgeAmount ?? 0) > 0 || (d.guaranteeScope ?? 0) > 0
+    );
+    if (withMoney.length > 0) {
+      const sumPlg = withMoney.reduce((s, d) => s + (d.pledgeAmount || 0), 0);
+      const sumScope = withMoney.reduce((s, d) => s + (d.guaranteeScope || 0), 0);
+      pledgeAmount = sumPlg > 0 ? sumPlg : undefined;
+      guaranteeScope = sumScope > 0 ? sumScope : undefined;
+    }
+  }
+
+  if (pledgeAmount === undefined && (col.pledgeAmount ?? 0) > 0) {
+    pledgeAmount = col.pledgeAmount;
+  }
+  if (guaranteeScope === undefined && (col.guaranteeScope ?? 0) > 0) {
+    guaranteeScope = col.guaranteeScope;
+  }
+
+  return {
+    displayValue: pledgeAmount ?? (col.appraisedValue || 0),
+    guaranteeScope,
+    ownerName: (col.ownerName || col.borrowerName || '').trim(),
+  };
+}
+
+/**
  * Lấy danh sách TSBĐ gắn với một khách hàng vay (CIF):
  * Khớp theo `borrowerCif` và `extraBorrowerCifs`; chỉ fallback sang `ownerCif` khi `borrowerCif` rỗng.
  */
@@ -676,7 +722,9 @@ export function getCustomerCollaterals(
     })
     .slice()
     .sort((a, b) => {
-      const valDiff = (b.appraisedValue || 0) - (a.appraisedValue || 0);
+      const valDiff =
+        resolveCollateralForCustomer(b, target).displayValue -
+        resolveCollateralForCustomer(a, target).displayValue;
       if (valDiff !== 0) return valDiff;
       return a.clno.localeCompare(b.clno);
     });

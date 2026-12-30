@@ -16,6 +16,7 @@ import {
   getCustomerCollaterals,
   getLoanTermKey,
   normalizeOfficerKey,
+  resolveCollateralForCustomer,
 } from '../utils/loanEngine';
 import { mergeLoansWithLnma, parseXlsBuffer } from '../utils/xlsParser';
 import { buildExcelBuffer } from '../utils/excelExport';
@@ -791,5 +792,81 @@ describe('Nghiệp vụ Nút 4 (loanEngine + xlsParser + excelExport)', () => {
     expect(dataRow[11]).toBe(7_000_000);
     expect(dataRow[12]).toBe(1_500_000);
     expect(dataRow[13]).toBe(8_500_000);
+  });
+
+  it('Đọc thật SK TSBD _ PHAM VI _lncl05 & resolveCollateralForCustomer (không lộ dữ liệu KH)', () => {
+    // 1. Unit test mock: 1 clno dùng chung nhiều HĐTC và dòng phụ để trống P/AJ
+    const sharedCol: CollateralRecord = {
+      clno: 'LCL_SHARED',
+      collateralType: '[Bất động sản]',
+      ownerCif: '1401000000900',
+      ownerName: 'Chủ TS Gốc',
+      borrowerCif: '1401000000100',
+      borrowerName: 'Người vay 1',
+      extraBorrowerCifs: ['1401000000200', '1401000000300'],
+      appraisedValue: 6_000_000_000,
+      pledgeAmount: 5_200_000_000,
+      guaranteeScope: 2_600_000_000,
+      appraisedDate: '2025-01-01',
+      expiryDate: '',
+      insuranceAmount: 0,
+      insuranceDate: '',
+      location: '',
+      statusName: 'Pledge',
+      pledgeNo: 'LCP_1',
+      serialNo: 'SR-SHARED',
+      area: 80,
+      pledgeDetails: [
+        {
+          borrowerCif: '1401000000100',
+          pledgeAmount: 5_200_000_000,
+          guaranteeScope: 2_600_000_000,
+        },
+        {
+          borrowerCif: '1401000000200',
+          pledgeAmount: 430_000_000,
+          guaranteeScope: 200_000_000,
+        },
+        {
+          borrowerCif: '1401000000100',
+          loanBorrowerCif: '1401000000300',
+          pledgeAmount: undefined,
+          guaranteeScope: undefined,
+        },
+      ],
+    };
+
+    // Người vay 2 có dòng riêng với P/AJ riêng
+    expect(resolveCollateralForCustomer(sharedCol, '1401000000200')).toEqual({
+      displayValue: 430_000_000,
+      guaranteeScope: 200_000_000,
+      ownerName: 'Chủ TS Gốc',
+    });
+    // Người vay 3 ở cột AF (dòng phụ trống P/AJ) -> kế thừa đúng P/AJ chung của clno
+    expect(resolveCollateralForCustomer(sharedCol, '1401000000300')).toEqual({
+      displayValue: 5_200_000_000,
+      guaranteeScope: 2_600_000_000,
+      ownerName: 'Chủ TS Gốc',
+    });
+
+    // 2. Test đọc file lncl05 thật ở thư mục cha (nếu có)
+    const lncl05Path = path.resolve(
+      __dirname,
+      '../../../SK TSBD _ PHAM VI _lncl05 _ TXN 30 12 2026.XLS'
+    );
+    if (!fs.existsSync(lncl05Path)) return;
+
+    const buf = fs.readFileSync(lncl05Path);
+    const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    const parsed = parseXlsBuffer(ab, 'SK TSBD _ PHAM VI _lncl05 _ TXN 30 12 2026.XLS');
+
+    expect(parsed.reportType).toBe('SK_TSBD');
+    expect(parsed.collaterals.length).toBe(443);
+    expect(parsed.collaterals.every((c) => Boolean(c.clno && c.collateralType))).toBe(true);
+    expect(parsed.collaterals.every((c) => Boolean(c.ownerName))).toBe(true);
+    expect(parsed.collaterals.every((c) => (c.pledgeAmount ?? 0) > 0)).toBe(true);
+    expect(parsed.collaterals.every((c) => (c.guaranteeScope ?? 0) > 0)).toBe(true);
+    expect(parsed.collaterals.every((c) => (c.area ?? 0) > 0)).toBe(true);
+    expect(parsed.collaterals.every((c) => Boolean(c.serialNo))).toBe(true);
   });
 });

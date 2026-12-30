@@ -48,7 +48,11 @@ import {
   maskPhone,
   removeDiacritics,
 } from '../utils/vn';
-import { formatCollateralAreaM2, getCustomerCollaterals } from '../utils/loanEngine';
+import {
+  formatCollateralAreaM2,
+  getCustomerCollaterals,
+  resolveCollateralForCustomer,
+} from '../utils/loanEngine';
 import { exportLoanReportExcel } from '../utils/excelExport';
 import { LoanNoteModal, type LoanNoteTarget } from './LoanNoteModal';
 import {
@@ -169,7 +173,9 @@ export function LoanManagementView({
   );
 
   const hasExtendedCollateralFields = useMemo(
-    () => collaterals.some((c) => Boolean(c.serialNo || (c.area ?? 0) > 0)),
+    () =>
+      collaterals.some((c) => Boolean(c.serialNo || (c.area ?? 0) > 0)) &&
+      collaterals.some((c) => (c.guaranteeScope ?? 0) > 0),
     [collaterals]
   );
 
@@ -1913,9 +1919,9 @@ export function LoanManagementView({
               <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                 <span>
-                  Dữ liệu TSBĐ đang lưu được nạp trước bản cập nhật — hãy nạp lại file{' '}
-                  <b>SK TSBD .XLS</b> hoặc Đồng bộ Drive để hiển thị thêm <b>Số seri (cột BH)</b>{' '}
-                  và <b>Diện tích (cột Y)</b>.
+                  Dữ liệu TSBĐ đang lưu được nạp từ file cũ — hãy nạp lại file{' '}
+                  <b>SK TSBD _ PHAM VI (lncl05) .XLS</b> hoặc Đồng bộ Drive để hiển thị đầy đủ{' '}
+                  <b>Phạm vi BĐ (cột AJ)</b>, <b>Số seri (cột BR)</b> và <b>Diện tích (cột BI)</b>.
                 </span>
               </div>
             )}
@@ -2099,6 +2105,7 @@ export function LoanManagementView({
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                                 {custCollaterals.map((col) => {
                                   const areaText = formatCollateralAreaM2(col.area);
+                                  const resolved = resolveCollateralForCustomer(col, g.cif);
                                   return (
                                     <div
                                       key={col.clno}
@@ -2108,11 +2115,19 @@ export function LoanManagementView({
                                         <span className="font-bold text-teal-950">
                                           {col.collateralType || '—'}
                                         </span>
-                                        <span className="font-extrabold text-[#8B1D3B] tabular-nums shrink-0">
-                                          {col.appraisedValue > 0
-                                            ? formatVND(col.appraisedValue, privacyMode)
-                                            : '—'}
-                                        </span>
+                                        <div className="text-right shrink-0">
+                                          <div className="font-extrabold text-[#8B1D3B] tabular-nums">
+                                            {resolved.displayValue > 0
+                                              ? formatVND(resolved.displayValue, privacyMode)
+                                              : '—'}
+                                          </div>
+                                          <div className="text-[10px] font-semibold text-teal-800 tabular-nums">
+                                            Phạm vi BĐ:{' '}
+                                            {resolved.guaranteeScope && resolved.guaranteeScope > 0
+                                              ? formatVND(resolved.guaranteeScope, privacyMode)
+                                              : '—'}
+                                          </div>
+                                        </div>
                                       </div>
                                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] text-slate-700">
                                         <div>
@@ -2130,8 +2145,8 @@ export function LoanManagementView({
                                         <div>
                                           <span className="text-slate-500">Chủ TS: </span>
                                           <span className="font-semibold text-slate-900">
-                                            {col.ownerName
-                                              ? maskCustomerName(col.ownerName, privacyMode)
+                                            {resolved.ownerName
+                                              ? maskCustomerName(resolved.ownerName, privacyMode)
                                               : '—'}
                                           </span>
                                         </div>
