@@ -1909,9 +1909,10 @@ export function LoanManagementView({
               <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200 text-xs text-sky-900 flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" />
                 <span>
-                  Dữ liệu đang lưu được nạp trước bản cập nhật — hãy nạp lại file{' '}
-                  <b>SK DN .XLS</b> để hiển thị thêm <b>Địa chỉ KH (cột BA)</b> và{' '}
-                  <b>Mã UDP (cột CG/CH)</b>.
+                  Chưa có <b>Địa chỉ KH (cột BA)</b> / <b>Mã UDP (cột CG/CH)</b>. Nếu dùng{' '}
+                  <b>Đồng bộ Drive</b>, hãy cập nhật <code>apps-script/Code.gs</code> rồi{' '}
+                  <b>Triển khai → Quản lý các bản triển khai → Chỉnh sửa → Phiên bản mới</b> và bấm{' '}
+                  <b>Đồng bộ Drive</b> lại; hoặc bấm <b>Nạp .XLS</b> trực tiếp từ máy.
                 </span>
               </div>
             )}
@@ -1919,9 +1920,12 @@ export function LoanManagementView({
               <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                 <span>
-                  Dữ liệu TSBĐ đang lưu được nạp từ file cũ — hãy nạp lại file{' '}
-                  <b>SK TSBD _ PHAM VI (lncl05) .XLS</b> hoặc Đồng bộ Drive để hiển thị đầy đủ{' '}
-                  <b>Phạm vi BĐ (cột AJ)</b>, <b>Số seri (cột BR)</b> và <b>Diện tích (cột BI)</b>.
+                  Dữ liệu TSBĐ chưa có <b>Phạm vi BĐ (cột AJ)</b>, <b>Số seri (cột BR)</b> hoặc{' '}
+                  <b>Diện tích (cột BI)</b>. Nếu dùng <b>Đồng bộ Drive</b>, hãy cập nhật{' '}
+                  <code>apps-script/Code.gs</code> rồi{' '}
+                  <b>Triển khai → Quản lý các bản triển khai → Chỉnh sửa → Phiên bản mới</b> và bấm{' '}
+                  <b>Đồng bộ Drive</b> lại (không cần thả lại file vào Drive); hoặc bấm{' '}
+                  <b>Nạp .XLS</b> file <b>SK TSBD _ PHAM VI (lncl05)</b> trực tiếp từ máy.
                 </span>
               </div>
             )}
