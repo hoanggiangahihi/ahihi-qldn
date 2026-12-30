@@ -82,7 +82,7 @@ interface LoanManagementViewProps {
   onBack: () => void;
   onOpenAi: () => void;
   onImportLocalFiles: (files: FileList) => Promise<void>;
-  onSyncDrive: () => Promise<void>;
+  onSyncDrive: () => Promise<string | void>;
   hasGasConfigured: boolean;
   syncing: boolean;
   todayISO: string;
@@ -297,9 +297,9 @@ export function LoanManagementView({
     });
   }, [activeNotes, notesFilter, qNorm, allScopedLoans, todayISO]);
 
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, ms = 6000) => {
     setToastMsg(msg);
-    setTimeout(() => setToastMsg(''), 3000);
+    setTimeout(() => setToastMsg(''), ms);
   };
 
 
@@ -624,7 +624,17 @@ export function LoanManagementView({
               <button
                 type="button"
                 disabled={syncing}
-                onClick={onSyncDrive}
+                onClick={async () => {
+                  try {
+                    const msg = await onSyncDrive();
+                    showToast(msg || 'Đã đồng bộ Drive.', 6500);
+                  } catch (err) {
+                    showToast(
+                      `Lỗi đồng bộ Drive: ${err instanceof Error ? err.message : 'Không xác định'}`,
+                      7000
+                    );
+                  }
+                }}
                 className="p-2 glass-header-btn"
                 title="Đồng bộ Drive"
               >

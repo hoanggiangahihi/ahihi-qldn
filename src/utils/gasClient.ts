@@ -12,6 +12,7 @@ import type { WorkspaceData } from '../types/workflow';
 export interface GasSyncResponse {
   ok: boolean;
   role?: AccessRole;
+  backendVersion?: string;
   message?: string;
   loans?: LoanRecord[];
   lnmaRecords?: LnmaRecord[];
@@ -58,7 +59,7 @@ async function postToGas<T>(
 export async function pingGas(
   gasUrl: string,
   apiKey: string
-): Promise<{ ok: boolean; message: string; role?: AccessRole }> {
+): Promise<{ ok: boolean; message: string; role?: AccessRole; backendVersion?: string }> {
   return postToGas(gasUrl, apiKey, 'ping');
 }
 

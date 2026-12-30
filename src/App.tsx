@@ -558,10 +558,13 @@ export function App() {
         saveCollateralsLocal(nextCollaterals),
       ]);
 
-      return (
-        res.message ||
-        `Đã đồng bộ 4 file Sao kê từ Drive (${nextLoans.length} LDS, ${nextCollaterals.length} TSBD). Dữ liệu ghi chú/Nút 5 riêng trên máy được giữ nguyên.`
-      );
+      const scopedCount = nextCollaterals.filter((c) => (c.guaranteeScope ?? 0) > 0).length;
+      const versionNote = res.backendVersion
+        ? ` [GAS ${res.backendVersion}]`
+        : ' ⚠️ Apps Script trên Google Sheet vẫn là bản cũ — hãy dán lại apps-script/Code.gs và Triển khai Phiên bản mới.';
+      const summary = `${res.message || 'Đã đồng bộ từ Drive.'} (${nextLoans.length} LDS, ${nextCollaterals.length} TSBD, ${scopedCount} có Phạm vi BĐ)${versionNote}`;
+
+      return summary;
     } finally {
       setSyncing(false);
     }
@@ -1036,9 +1039,7 @@ export function App() {
           onImportLocalFiles={async (files) => {
             await handleImportLocalFiles(files);
           }}
-          onSyncDrive={async () => {
-            await handleSyncDrive();
-          }}
+          onSyncDrive={() => handleSyncDrive()}
           hasGasConfigured={Boolean(settings.gasUrl)}
           syncing={syncing}
           todayISO={todayISO}
