@@ -40,7 +40,7 @@ export function PinLock({ expectedPin, onUnlock }: PinLockProps) {
       <div className="w-16 h-16 rounded-2xl bg-white/15 flex items-center justify-center mb-4 border border-white/25">
         <Lock className="w-8 h-8 text-amber-300" />
       </div>
-      <h1 className="text-xl font-bold tracking-tight">AHihi QLDN Cá Nhân</h1>
+      <h1 className="text-2xl font-bold tracking-tight">AHi_Giang</h1>
       <p className="text-sm text-rose-100 mt-1 mb-6">Nhập mã PIN 6 số để mở dữ liệu</p>
 
       <div className="flex items-center gap-3 mb-3">

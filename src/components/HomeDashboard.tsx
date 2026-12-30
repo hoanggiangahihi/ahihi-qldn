@@ -361,15 +361,15 @@ export function HomeDashboard({
       {/* Top Bar kính chảy 3D */}
       <header className="glass-header-3d text-white px-4 pt-3 pb-4 safe-top rounded-b-[28px]">
         <div className="max-w-5xl mx-auto space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg md:text-xl font-extrabold tracking-tight drop-shadow-sm">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <h1 className="text-xl md:text-2xl font-extrabold tracking-tight drop-shadow-sm whitespace-nowrap">
                   {isViewer
                     ? 'AHihi QLDN — Lãnh đạo PGD'
                     : isShared
                       ? 'AHihi QLDN'
-                      : 'AHihi QLDN Cá Nhân'}
+                      : 'AHi_Giang'}
                 </h1>
                 {isViewer && (
                   <span className="px-2 py-0.5 rounded-full bg-white/20 border border-white/30 text-[11px] font-bold">
@@ -382,93 +382,104 @@ export function HomeDashboard({
                   </span>
                 )}
               </div>
-              <p className="text-xs text-rose-100/95">
-                Hôm nay: {formatDateVN(todayISO)}
-                {isShared
-                  ? ' • Mở khóa Nút 4 & 5 dành cho Chủ sở hữu'
-                  : syncMeta
-                    ? ` • Nạp ${syncMeta.fileNames[0] || 'dữ liệu'}`
-                    : ' • Chưa nạp dữ liệu'}
-              </p>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={onToggleHomeTiles}
+                  title={
+                    showHomeTiles
+                      ? 'Hiện Sidebar dọc & ẩn 8 nút to'
+                      : 'Hiện 8 nút to & ẩn Sidebar dọc'
+                  }
+                  className="px-2.5 py-2 glass-header-btn font-bold text-xs flex items-center gap-1.5"
+                >
+                  {showHomeTiles ? (
+                    <>
+                      <PanelLeft className="w-4 h-4" />
+                      <span className="hidden sm:inline">Hiện Sidebar</span>
+                    </>
+                  ) : (
+                    <>
+                      <LayoutGrid className="w-4 h-4" />
+                      <span className="hidden sm:inline">Hiện 8 nút</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={onTogglePrivacy}
+                  title={privacyMode ? 'Hiện số liệu' : 'Ẩn số liệu nhạy cảm'}
+                  className="p-2.5 glass-header-btn"
+                >
+                  {privacyMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenAi}
+                  title="Hỏi AI"
+                  className="px-2.5 py-2 glass-header-btn-gold font-extrabold text-xs flex items-center gap-1"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span className="hidden sm:inline">Hỏi AI</span>
+                </button>
+                {!isShared && hasGasConfigured && (
+                  <button
+                    type="button"
+                    disabled={syncing}
+                    onClick={onSyncDrive}
+                    title="Đồng bộ Google Drive"
+                    className="p-2.5 glass-header-btn"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  title="Cài đặt & Nạp file"
+                  className="p-2.5 glass-header-btn"
+                >
+                  <Settings className="w-4 h-4" />
+                </button>
+                {pinEnabled && (
+                  <button
+                    type="button"
+                    onClick={onLockNow}
+                    title="Khóa nhanh"
+                    className="p-2.5 glass-header-btn"
+                  >
+                    <Lock className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={onToggleHomeTiles}
-                title={
-                  showHomeTiles
-                    ? 'Hiện Sidebar dọc & ẩn 8 nút to'
-                    : 'Hiện 8 nút to & ẩn Sidebar dọc'
-                }
-                className="px-2.5 py-2 glass-header-btn font-bold text-xs flex items-center gap-1.5"
-              >
-                {showHomeTiles ? (
-                  <>
-                    <PanelLeft className="w-4 h-4" />
-                    <span className="hidden sm:inline">Hiện Sidebar</span>
-                  </>
-                ) : (
-                  <>
-                    <LayoutGrid className="w-4 h-4" />
-                    <span className="hidden sm:inline">Hiện 8 nút</span>
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={onTogglePrivacy}
-                title={privacyMode ? 'Hiện số liệu' : 'Ẩn số liệu nhạy cảm'}
-                className="p-2.5 glass-header-btn"
-              >
-                {privacyMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-              <button
-                type="button"
-                onClick={onOpenAi}
-                title="Hỏi AI"
-                className="px-2.5 py-2 glass-header-btn-gold font-extrabold text-xs flex items-center gap-1"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span className="hidden sm:inline">Hỏi AI</span>
-              </button>
-              {!isShared && hasGasConfigured && (
-                <button
-                  type="button"
-                  disabled={syncing}
-                  onClick={onSyncDrive}
-                  title="Đồng bộ Google Drive"
-                  className="p-2.5 glass-header-btn"
+            {(() => {
+              const statusText = isShared
+                ? '• Mở khóa Nút 4 & 5 dành cho Chủ sở hữu'
+                : syncMeta
+                  ? `• Nạp ${syncMeta.fileNames[0] || 'dữ liệu'}`
+                  : '• Chưa nạp dữ liệu';
+              return (
+                <p
+                  className="w-full flex items-center gap-1.5 min-w-0 text-[11px] leading-snug text-rose-100/95"
+                  title={`Hôm nay: ${formatDateVN(todayISO)} ${statusText}`}
                 >
-                  <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                title="Cài đặt & Nạp file"
-                className="p-2.5 glass-header-btn"
-              >
-                <Settings className="w-4 h-4" />
-              </button>
-              {pinEnabled && (
-                <button
-                  type="button"
-                  onClick={onLockNow}
-                  title="Khóa nhanh"
-                  className="p-2.5 glass-header-btn"
-                >
-                  <Lock className="w-4 h-4" />
-                </button>
-              )}
-            </div>
+                  <span className="shrink-0 font-medium">
+                    Hôm nay: {formatDateVN(todayISO)}
+                  </span>
+                  <span className="truncate">{statusText}</span>
+                </p>
+              );
+            })()}
           </div>
 
           {/* Scope Toggle + Lọc CBTD + Quick Status */}
           {!isShared && (
             <div
               className={`flex flex-wrap items-center justify-between gap-2 ${
-                !showHomeTiles ? 'pl-[80px] md:pl-0' : ''
+                !showHomeTiles ? 'pl-[108px] md:pl-0' : ''
               }`}
             >
             <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
@@ -534,7 +545,7 @@ export function HomeDashboard({
       {/* Main Content */}
       <main
         className={`flex-1 max-w-5xl w-full mx-auto py-5 space-y-5 ${
-          showHomeTiles ? 'px-4' : 'pl-[86px] pr-3 md:px-4'
+          showHomeTiles ? 'px-4' : 'pl-[120px] pr-3 md:px-4'
         }`}
       >
         {/* Nhắc nhở Safari iOS lưu ra màn hình chính để tránh mất dữ liệu sau 7 ngày */}

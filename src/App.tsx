@@ -847,7 +847,7 @@ export function App() {
     (postLoanState.pendingDocs || []).length;
 
   return (
-    <div className={showHomeTiles ? '' : 'md:pl-[112px]'}>
+    <div className={showHomeTiles ? '' : 'md:pl-[158px]'}>
       {/* Thanh thông báo khi có bản cập nhật mới từ GitHub Pages */}
       {updateAvailable && (
         <div className="sticky top-0 z-[55] bg-gradient-to-r from-[#8B1D3B] to-[#6E142D] text-white px-4 py-2.5 shadow-md">

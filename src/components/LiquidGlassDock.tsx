@@ -76,8 +76,8 @@ function renderDockIcon(route: ActiveRoute) {
   switch (route) {
     case 'HOME':
       return (
-        <span className="text-[15px] sm:text-[17px] font-black tracking-tight text-white drop-shadow-sm">
-          AH
+        <span className="text-[14px] sm:text-[16px] font-black tracking-tight text-white drop-shadow-sm">
+          AHi
         </span>
       );
     case 'BTN1':
