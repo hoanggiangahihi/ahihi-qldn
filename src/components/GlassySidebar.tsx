@@ -1053,7 +1053,7 @@ export function GlassySidebar({
                   className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-[12px] font-bold btn-3d-secondary shrink-0"
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
-                  <span>Hiện 8 nút &amp; Ẩn Sidebar</span>
+                  <span>HIỆN NÚT TO (Ẩn Sidebar)</span>
                 </button>
               )}
 

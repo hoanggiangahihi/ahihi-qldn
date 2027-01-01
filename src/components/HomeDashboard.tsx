@@ -288,10 +288,10 @@ export function HomeDashboard({
       case 'BTN4':
         return hasData ? (
           <div className="flex flex-wrap gap-1 mt-1.5 text-[11px] font-bold tabular-nums">
-            <span className="px-2 py-0.5 rounded-full bg-red-600 text-white border border-white/40 shadow-sm">
+            <span className="px-2 py-0.5 rounded-full bg-red-600 text-white border border-red-700/30 shadow-sm">
               Quá hạn {kpi.overdueLdss}
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 border border-white/50 shadow-sm">
+            <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 border border-amber-500/40 shadow-sm">
               Tháng này {kpi.thisMonthLdss}
             </span>
             <span className="px-2 py-0.5 rounded-full glass-tile-pill-muted">
@@ -401,8 +401,8 @@ export function HomeDashboard({
                   onClick={onToggleHomeTiles}
                   title={
                     showHomeTiles
-                      ? 'Hiện Sidebar dọc & ẩn 8 nút to'
-                      : 'Hiện 8 nút to & ẩn Sidebar dọc'
+                      ? 'Hiện Sidebar dọc & ẩn nút to'
+                      : 'HIỆN NÚT TO (Ẩn Sidebar)'
                   }
                   className="px-2.5 py-2 glass-header-btn font-bold text-xs flex items-center gap-1.5"
                 >
@@ -414,7 +414,7 @@ export function HomeDashboard({
                   ) : (
                     <>
                       <LayoutGrid className="w-4 h-4" />
-                      <span className="hidden sm:inline">Hiện 8 nút</span>
+                      <span className="hidden sm:inline">Hiện nút to</span>
                     </>
                   )}
                 </button>
@@ -647,7 +647,7 @@ export function HomeDashboard({
           </div>
         )}
 
-        {/* Nội dung Trang chủ: Ẩn 8 nút khi đang ở chế độ Sidebar dọc */}
+        {/* Nội dung Trang chủ: Ẩn các nút to khi đang ở chế độ Sidebar dọc */}
         {!showHomeTiles ? (
           <div className="glass-surface-card rounded-[28px] p-4 sm:p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -667,7 +667,7 @@ export function HomeDashboard({
                 className="shrink-0 w-full sm:w-auto px-4 py-2.5 glass-pill-active text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2"
               >
                 <LayoutGrid className="w-4 h-4" />
-                <span>Hiện 8 nút to (Ẩn Sidebar)</span>
+                <span>HIỆN NÚT TO (Ẩn Sidebar)</span>
               </button>
             </div>
 
@@ -800,8 +800,6 @@ export function HomeDashboard({
                   onClick={() => handleTileSelect(tile.route)}
                   style={tileStyle}
                   className={`min-h-[150px] md:min-h-[172px] glass-tile-3d ${tile.themeClass} ${
-                    tile.route === 'BTN4' ? 'glass-tile-featured' : ''
-                  } ${
                     isLaunching ? 'is-launching' : ''
                   } ${isTileLocked ? 'opacity-75' : ''} p-4 text-left flex flex-col justify-between focus:outline-none`}
                 >
