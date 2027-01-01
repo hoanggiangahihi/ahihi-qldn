@@ -156,7 +156,7 @@ export function LoanFeeScheduleTab({ onToast }: LoanFeeScheduleTabProps) {
     <div className="space-y-4">
       <section className="glass-surface-card rounded-3xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
-          <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase text-[#8B1D3B]">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase text-[#AE1C3F]">
             <FileText className="w-4 h-4 shrink-0" />
             <span>Biểu phí dịch vụ cho vay Khách hàng Cá nhân</span>
           </div>
@@ -168,7 +168,7 @@ export function LoanFeeScheduleTab({ onToast }: LoanFeeScheduleTabProps) {
         <button
           type="button"
           onClick={handleCopyZalo}
-          className="shrink-0 px-3.5 py-2.5 rounded-xl bg-[#8B1D3B] text-white text-xs font-extrabold flex items-center justify-center gap-1.5"
+          className="shrink-0 px-3.5 py-2.5 rounded-xl bg-[#AE1C3F] text-white text-xs font-extrabold flex items-center justify-center gap-1.5"
         >
           {copied ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
           Copy Zalo biểu phí trả trước hạn
@@ -196,7 +196,7 @@ export function LoanFeeScheduleTab({ onToast }: LoanFeeScheduleTabProps) {
                     {row.code}
                   </td>
                   <td className="py-2.5 pr-3 font-semibold text-slate-900">{row.label}</td>
-                  <td className="py-2.5 pr-3 font-extrabold text-[#8B1D3B] whitespace-nowrap tabular-nums">
+                  <td className="py-2.5 pr-3 font-extrabold text-[#AE1C3F] whitespace-nowrap tabular-nums">
                     {row.fee}
                   </td>
                   <td className="py-2.5 pr-3 whitespace-nowrap tabular-nums text-slate-700">
@@ -245,7 +245,7 @@ export function LoanFeeScheduleTab({ onToast }: LoanFeeScheduleTabProps) {
                     {row.code}
                   </td>
                   <td className="py-2.5 pr-3 font-semibold text-slate-900">{row.name}</td>
-                  <td className="py-2.5 pr-3 font-extrabold text-[#8B1D3B] whitespace-nowrap tabular-nums">
+                  <td className="py-2.5 pr-3 font-extrabold text-[#AE1C3F] whitespace-nowrap tabular-nums">
                     {row.fee}
                   </td>
                   <td className="py-2.5 pr-3 whitespace-nowrap tabular-nums text-slate-700">

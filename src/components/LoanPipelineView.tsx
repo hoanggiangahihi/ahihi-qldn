@@ -215,7 +215,7 @@ export function LoanPipelineView({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Tìm tên khách hàng, SĐT..."
-                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200/80 bg-white/80 text-base focus:outline-none focus:bg-white focus:border-[#8B1D3B]"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200/80 bg-white/80 text-base focus:outline-none focus:bg-white focus:border-[#AE1C3F]"
                 />
               </div>
               <div className="flex items-center gap-2 py-2 px-1">
@@ -248,7 +248,7 @@ export function LoanPipelineView({
                 <button
                   type="button"
                   onClick={() => setShowNewModal(true)}
-                  className="px-4 py-2.5 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold"
+                  className="px-4 py-2.5 rounded-xl bg-[#AE1C3F] text-white text-xs font-bold"
                 >
                   + Tạo hồ sơ cho vay mới
                 </button>
@@ -313,7 +313,7 @@ export function LoanPipelineView({
                       {/* Thanh tiến độ */}
                       <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
                         <div
-                          className="h-full bg-[#8B1D3B] transition-all"
+                          className="h-full bg-[#AE1C3F] transition-all"
                           style={{ width: `${prog.percent}%` }}
                         />
                       </div>
@@ -446,7 +446,7 @@ export function LoanPipelineView({
                       className="w-full px-4 py-3.5 flex items-center justify-between gap-2 text-left"
                     >
                       <div className="flex items-center gap-2.5">
-                        <span className="w-7 h-7 rounded-full bg-[#8B1D3B] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                        <span className="w-7 h-7 rounded-full bg-[#AE1C3F] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
                           {step.stepNumber}
                         </span>
                         <span className="font-bold text-sm text-slate-900">{step.title}</span>
@@ -499,7 +499,7 @@ export function LoanPipelineView({
                           <button
                             type="button"
                             onClick={() => addSubItem(step.stepNumber)}
-                            className="px-3 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold"
+                            className="px-3 py-2 rounded-xl bg-[#AE1C3F] text-white text-xs font-bold"
                           >
                             + Thêm
                           </button>
@@ -518,7 +518,7 @@ export function LoanPipelineView({
       {showNewModal && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-white rounded-3xl p-5 space-y-3 shadow-2xl">
-            <h3 className="font-extrabold text-base text-[#8B1D3B]">Tạo Hồ sơ cho vay mới</h3>
+            <h3 className="font-extrabold text-base text-[#AE1C3F]">Tạo Hồ sơ cho vay mới</h3>
             <input
               type="text"
               value={newName}
@@ -552,7 +552,7 @@ export function LoanPipelineView({
               <button
                 type="button"
                 onClick={handleCreateNewCase}
-                className="px-5 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold"
+                className="px-5 py-2 rounded-xl bg-[#AE1C3F] text-white text-xs font-bold"
               >
                 Tạo hồ sơ
               </button>

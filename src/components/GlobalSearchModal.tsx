@@ -307,7 +307,7 @@ export function GlobalSearchModal({
       >
         {/* Ô nhập tìm kiếm lớn */}
         <div className="p-3.5 sm:p-4 border-b border-[#8f6d52]/20 flex items-center gap-2.5 bg-white/40">
-          <Search className="w-5 h-5 text-[#8B1D3B] shrink-0" />
+          <Search className="w-5 h-5 text-[#AE1C3F] shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -373,7 +373,7 @@ export function GlobalSearchModal({
                         setQuery(chip);
                         inputRef.current?.focus();
                       }}
-                      className="px-3 py-1.5 rounded-full text-xs font-bold text-[#4b3524] bg-white/75 border border-white/95 shadow-sm hover:bg-white hover:text-[#8B1D3B] active:scale-95 transition-all"
+                      className="px-3 py-1.5 rounded-full text-xs font-bold text-[#4b3524] bg-white/75 border border-white/95 shadow-sm hover:bg-white hover:text-[#AE1C3F] active:scale-95 transition-all"
                     >
                       {chip}
                     </button>
@@ -410,7 +410,7 @@ export function GlobalSearchModal({
                           </div>
                         </div>
                         <div className="text-right shrink-0">
-                          <div className="text-xs font-extrabold text-[#8B1D3B] tabular-nums">
+                          <div className="text-xs font-extrabold text-[#AE1C3F] tabular-nums">
                             {formatMillionOrBillion(c.totalBalance, privacyMode)}
                           </div>
                           {c.overdueCount > 0 && (
@@ -480,7 +480,7 @@ export function GlobalSearchModal({
                               <div className="flex items-center gap-1.5 shrink-0">
                                 {item.kind === 'CUSTOMER' &&
                                   typeof item.totalBalance === 'number' && (
-                                    <span className="text-xs font-extrabold text-[#8B1D3B] tabular-nums">
+                                    <span className="text-xs font-extrabold text-[#AE1C3F] tabular-nums">
                                       {formatMillionOrBillion(item.totalBalance, privacyMode)}
                                     </span>
                                   )}

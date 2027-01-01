@@ -104,7 +104,7 @@ function MoneyInput({
           onChange(digits ? Number(digits) : 0);
         }}
         placeholder="0"
-        className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-base font-bold text-slate-900 tabular-nums focus:outline-none focus:border-[#8B1D3B]"
+        className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-base font-bold text-slate-900 tabular-nums focus:outline-none focus:border-[#AE1C3F]"
       />
       <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1 tabular-nums">
         <span>{value > 0 ? `= ${formatMillionOrBillion(value)}` : '0 đ'}</span>
@@ -135,7 +135,7 @@ function MoneySlider({
         value={Math.min(Math.max(0, value || 0), max)}
         onChange={(e) => onChange(Number(e.target.value))}
         className="w-full"
-        style={{ accentColor: '#8B1D3B' }}
+        style={{ accentColor: '#AE1C3F' }}
         aria-label="Thanh trượt số tiền (mỗi nấc 10 triệu)"
       />
       <div className="flex justify-between text-[10px] text-slate-400 tabular-nums">
@@ -173,7 +173,7 @@ function RateInput({
             if (n !== null) onChange(Math.min(50, Math.max(0, n)));
           }}
           onBlur={() => setDraft(null)}
-          className="w-full pl-3 pr-16 py-2.5 rounded-xl border border-slate-300 bg-white text-base font-bold text-slate-900 tabular-nums focus:outline-none focus:border-[#8B1D3B]"
+          className="w-full pl-3 pr-16 py-2.5 rounded-xl border border-slate-300 bg-white text-base font-bold text-slate-900 tabular-nums focus:outline-none focus:border-[#AE1C3F]"
         />
         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500">
           %/năm
@@ -508,7 +508,7 @@ export function LoanPlannerView({
                 <button
                   type="button"
                   onClick={handleResetSample}
-                  className="text-xs font-semibold text-slate-500 hover:text-[#8B1D3B] flex items-center gap-1"
+                  className="text-xs font-semibold text-slate-500 hover:text-[#AE1C3F] flex items-center gap-1"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Mẫu chuẩn
@@ -543,7 +543,7 @@ export function LoanPlannerView({
                         onClick={() => handleSelectPurpose(val)}
                         className={`py-2 px-2.5 rounded-xl text-xs font-bold border text-left leading-snug ${
                           active
-                            ? 'bg-[#8B1D3B] border-[#8B1D3B] text-white'
+                            ? 'bg-[#AE1C3F] border-[#AE1C3F] text-white'
                             : 'bg-slate-50 border-slate-200 text-slate-700'
                         }`}
                       >
@@ -715,7 +715,7 @@ export function LoanPlannerView({
                         })
                   }
                   className="w-4 h-4"
-                  style={{ accentColor: '#8B1D3B' }}
+                  style={{ accentColor: '#AE1C3F' }}
                 />
                 Đây là lãi suất ưu đãi
               </label>
@@ -746,7 +746,7 @@ export function LoanPlannerView({
                           onClick={() => updateField('promoMonths', m)}
                           className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-bold ${
                             plan.promoMonths === m
-                              ? 'bg-[#8B1D3B] text-white'
+                              ? 'bg-[#AE1C3F] text-white'
                               : 'bg-white border border-slate-200 text-slate-700'
                           }`}
                         >
@@ -783,7 +783,7 @@ export function LoanPlannerView({
                     <button
                       type="button"
                       onClick={() => setShowAdvancedRepayment((v) => !v)}
-                      className="text-[11px] font-bold text-[#8B1D3B] underline shrink-0"
+                      className="text-[11px] font-bold text-[#AE1C3F] underline shrink-0"
                     >
                       {showAdvancedRepayment ? 'Thu gọn tùy chỉnh' : 'Tùy chỉnh kỳ & ân hạn'}
                     </button>
@@ -810,7 +810,7 @@ export function LoanPlannerView({
                         result.forward.interestFrequency === 1 &&
                         result.forward.graceMonths === 0 &&
                         !(plan.customPeriodicPrincipal && plan.customPeriodicPrincipal > 0)
-                          ? 'bg-[#8B1D3B] border-[#8B1D3B] text-white'
+                          ? 'bg-[#AE1C3F] border-[#AE1C3F] text-white'
                           : 'bg-slate-50 border-slate-200 text-slate-700'
                       }`}
                     >
@@ -833,7 +833,7 @@ export function LoanPlannerView({
                       className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border ${
                         result.forward.principalFrequency === 3 &&
                         result.forward.interestFrequency === 1
-                          ? 'bg-[#8B1D3B] border-[#8B1D3B] text-white'
+                          ? 'bg-[#AE1C3F] border-[#AE1C3F] text-white'
                           : 'bg-slate-50 border-slate-200 text-slate-700'
                       }`}
                     >
@@ -856,7 +856,7 @@ export function LoanPlannerView({
                       className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border ${
                         result.forward.principalFrequency === 3 &&
                         result.forward.interestFrequency === 3
-                          ? 'bg-[#8B1D3B] border-[#8B1D3B] text-white'
+                          ? 'bg-[#AE1C3F] border-[#AE1C3F] text-white'
                           : 'bg-slate-50 border-slate-200 text-slate-700'
                       }`}
                     >
@@ -949,7 +949,7 @@ export function LoanPlannerView({
                                     onClick={() => updateField('graceMonths', g)}
                                     className={`px-2 py-1 rounded-lg text-[11px] font-bold ${
                                       (plan.graceMonths || 0) === g
-                                        ? 'bg-[#8B1D3B] text-white'
+                                        ? 'bg-[#AE1C3F] text-white'
                                         : 'bg-white border border-slate-200 text-slate-700'
                                     }`}
                                   >
@@ -1002,7 +1002,7 @@ export function LoanPlannerView({
                       <label className="text-xs font-bold text-slate-600">
                         Thời gian vay (tháng)
                       </label>
-                      <span className="text-xs font-bold text-[#8B1D3B] tabular-nums">
+                      <span className="text-xs font-bold text-[#AE1C3F] tabular-nums">
                         {(plan.termMonths / 12).toFixed(1)} năm
                       </span>
                     </div>
@@ -1027,7 +1027,7 @@ export function LoanPlannerView({
                           onClick={() => updateField('termMonths', m)}
                           className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold ${
                             plan.termMonths === m
-                              ? 'bg-[#8B1D3B] text-white'
+                              ? 'bg-[#AE1C3F] text-white'
                               : 'bg-slate-100 text-slate-700'
                           }`}
                         >
@@ -1073,7 +1073,7 @@ export function LoanPlannerView({
                                 'Đã chuyển sang: Lãi hàng tháng, gốc cuối kỳ.'
                               )
                             }
-                            className="px-2.5 py-1.5 rounded-xl bg-[#8B1D3B] text-white text-[11px] font-bold"
+                            className="px-2.5 py-1.5 rounded-xl bg-[#AE1C3F] text-white text-[11px] font-bold"
                           >
                             Lãi tháng, gốc cuối kỳ
                           </button>
@@ -1106,7 +1106,7 @@ export function LoanPlannerView({
                     } gap-3 pt-1`}
                   >
                     <div className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-1.5 tabular-nums">
-                      <div className="text-xs font-extrabold uppercase text-[#8B1D3B]">
+                      <div className="text-xs font-extrabold uppercase text-[#AE1C3F]">
                         {result.forward.hasAfterPromo
                           ? `Trong thời gian ưu đãi (${result.forward.effectivePromoMonths}T đầu — ${formatRateVi(plan.promoRate)} %/năm)`
                           : result.forward.effectivePromoMonths > 0
@@ -1133,7 +1133,7 @@ export function LoanPlannerView({
                               {formatVND(result.forward.monthlyInterestPromo)}
                             </span>
                           </div>
-                          <div className="flex justify-between text-sm font-extrabold text-[#8B1D3B] pt-1 border-t border-rose-200">
+                          <div className="flex justify-between text-sm font-extrabold text-[#AE1C3F] pt-1 border-t border-rose-200">
                             <span>Gốc tất toán kỳ cuối (T{plan.termMonths}):</span>
                             <span>{formatVND(result.forward.balloonPrincipal)}</span>
                           </div>
@@ -1168,7 +1168,7 @@ export function LoanPlannerView({
                               {formatVND(result.forward.monthlyInterestPromo)}
                             </span>
                           </div>
-                          <div className="flex justify-between text-sm font-extrabold text-[#8B1D3B] pt-1 border-t border-rose-200">
+                          <div className="flex justify-between text-sm font-extrabold text-[#AE1C3F] pt-1 border-t border-rose-200">
                             <span>
                               {result.forward.principalFrequency === 1 &&
                               result.forward.interestFrequency === 1
@@ -1186,7 +1186,7 @@ export function LoanPlannerView({
                           </div>
                           <div className="text-[11px] text-slate-600">
                             {result.forward.hasBalloonPrincipal ? (
-                              <span className="font-bold text-[#8B1D3B]">
+                              <span className="font-bold text-[#AE1C3F]">
                                 Gốc tất toán kỳ cuối (T{plan.termMonths}):{' '}
                                 {formatVND(result.forward.balloonPrincipal)}
                               </span>
@@ -1388,7 +1388,7 @@ export function LoanPlannerView({
                       </div>
                       <div>
                         Gợi ý mức vay tối đa với mức trả này (kỳ hạn {plan.termMonths} tháng):{' '}
-                        <b className="text-[#8B1D3B]">{formatVND(result.reverse.suggestedMaxLoan)}</b>
+                        <b className="text-[#AE1C3F]">{formatVND(result.reverse.suggestedMaxLoan)}</b>
                       </div>
                     </div>
                   ) : (
@@ -1544,7 +1544,7 @@ export function LoanPlannerView({
                             </td>
                             <td className="py-1.5 px-2">{formatThousandsDot(r.principal)}</td>
                             <td className="py-1.5 px-2">{formatThousandsDot(r.interest)}</td>
-                            <td className="py-1.5 px-2 font-bold text-[#8B1D3B]">
+                            <td className="py-1.5 px-2 font-bold text-[#AE1C3F]">
                               {formatThousandsDot(r.totalPayment)}
                             </td>
                             <td className="py-1.5 px-2 text-slate-500">
@@ -1559,7 +1559,7 @@ export function LoanPlannerView({
                     <button
                       type="button"
                       onClick={() => setScheduleLimit(scheduleRows.length)}
-                      className="w-full py-2 text-xs font-bold text-[#8B1D3B] underline"
+                      className="w-full py-2 text-xs font-bold text-[#AE1C3F] underline"
                     >
                       Xem đủ toàn bộ {scheduleRows.length} kỳ
                     </button>
@@ -1667,7 +1667,7 @@ export function LoanPlannerView({
                 <button
                   type="button"
                   onClick={addIncomeSource}
-                  className="px-2.5 py-1.5 rounded-xl bg-rose-50 text-[#8B1D3B] text-xs font-bold flex items-center gap-1"
+                  className="px-2.5 py-1.5 rounded-xl bg-rose-50 text-[#AE1C3F] text-xs font-bold flex items-center gap-1"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Thêm nguồn
@@ -1769,7 +1769,7 @@ export function LoanPlannerView({
                     <button
                       type="button"
                       onClick={onCreateCaseFromPlan}
-                      className="px-3.5 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold flex items-center gap-1.5"
+                      className="px-3.5 py-2 rounded-xl bg-[#AE1C3F] text-white text-xs font-bold flex items-center gap-1.5"
                     >
                       Chốt & Tạo Hồ sơ (Nút 2/3)
                     </button>
@@ -1780,7 +1780,7 @@ export function LoanPlannerView({
               <div className="space-y-3">
                 {result.documents.map((grp) => (
                   <div key={grp.title} className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-                    <div className="text-xs font-extrabold text-[#8B1D3B] mb-1.5">{grp.title}</div>
+                    <div className="text-xs font-extrabold text-[#AE1C3F] mb-1.5">{grp.title}</div>
                     <ul className="text-xs text-slate-700 space-y-1 list-disc pl-4">
                       {grp.items.map((it, idx) => (
                         <li key={idx}>{it}</li>
@@ -1820,7 +1820,7 @@ export function LoanPlannerView({
                           <div className="font-bold text-sm text-slate-900">
                             {p.customerName || 'Khách hàng chưa đặt tên'}
                           </div>
-                          <div className="text-[11px] font-semibold text-[#8B1D3B]">
+                          <div className="text-[11px] font-semibold text-[#AE1C3F]">
                             {getPurposeLabel(p.purpose)}
                           </div>
                           <div className="text-xs text-slate-600 tabular-nums">

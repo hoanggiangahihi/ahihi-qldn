@@ -140,7 +140,7 @@ export function BankScreensView({
       <main className="flex-1 max-w-5xl w-full mx-auto px-3 md:px-5 py-4 pb-28 space-y-4">
         {!readOnly && (
           <section className="glass-surface-card rounded-3xl p-4 space-y-2.5">
-            <div className="text-xs font-extrabold uppercase text-[#8B1D3B]">
+            <div className="text-xs font-extrabold uppercase text-[#AE1C3F]">
               {editId ? 'Sửa màn hình' : '+ Thêm màn hình phần mềm ngân hàng'}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -190,7 +190,7 @@ export function BankScreensView({
               <button
                 type="button"
                 onClick={handleSubmit}
-                className="px-4 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl bg-[#AE1C3F] text-white text-xs font-bold flex items-center gap-1.5"
               >
                 <Plus className="w-4 h-4" />
                 {editId ? 'Cập nhật' : 'Lưu màn hình'}
@@ -207,7 +207,7 @@ export function BankScreensView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm mã (DPCB20...), tên chức năng, ghi chú..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200/80 bg-white/80 text-base focus:outline-none focus:border-[#8B1D3B]"
+              className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200/80 bg-white/80 text-base focus:outline-none focus:border-[#AE1C3F]"
             />
           </div>
           <div className="flex items-center gap-2 overflow-x-auto py-1.5 px-1">
@@ -243,7 +243,7 @@ export function BankScreensView({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="font-mono font-extrabold text-lg text-[#8B1D3B] tracking-wide">
+                    <div className="font-mono font-extrabold text-lg text-[#AE1C3F] tracking-wide">
                       {s.code || '—'}
                     </div>
                     <div className="font-bold text-sm text-slate-900">{s.title}</div>

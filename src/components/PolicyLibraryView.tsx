@@ -189,26 +189,26 @@ export function PolicyLibraryView({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-28">
+    <div className="min-h-screen liquid-canvas-subtle flex flex-col safe-bottom pb-28">
       {/* Header */}
-      <header className="sticky top-0 z-30 bg-gradient-to-r from-[#0e7490] to-[#0891b2] text-white shadow-md">
+      <header className="sticky top-0 z-30 glass-header-3d text-white">
         <div className="max-w-5xl mx-auto px-3 sm:px-5 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
               onClick={onBack}
-              className="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition shrink-0"
+              className="p-2 glass-header-btn shrink-0"
               aria-label="Quay lại"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <BookOpen className="w-4 h-4 shrink-0 text-cyan-200" />
+                <BookOpen className="w-4 h-4 shrink-0 text-rose-100" />
                 <h1 className="text-sm sm:text-base font-extrabold truncate">
                   8. Quy chế - Quy định &amp; TSBĐ
                 </h1>
               </div>
-              <p className="text-[11px] text-cyan-100 truncate">
+              <p className="text-[11px] text-rose-100/90 truncate">
                 Kho điều khoản hợp nhất • Sàng lọc gói vay &amp; trần LTV
               </p>
             </div>
@@ -217,7 +217,7 @@ export function PolicyLibraryView({
             {!readOnly && (
               <button
                 onClick={() => setEditingRule(EMPTY_RULE(todayISO))}
-                className="px-2.5 py-1.5 rounded-xl bg-white text-cyan-800 text-xs font-extrabold flex items-center gap-1 shadow-sm hover:bg-cyan-50"
+                className="px-2.5 py-1.5 glass-header-btn text-xs font-extrabold flex items-center gap-1"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Thêm VB</span>
@@ -225,7 +225,7 @@ export function PolicyLibraryView({
             )}
             <button
               onClick={onOpenAi}
-              className="px-2.5 py-1.5 rounded-xl bg-amber-300 text-slate-900 text-xs font-extrabold flex items-center gap-1 shadow-sm hover:bg-amber-200"
+              className="px-2.5 py-1.5 glass-header-btn-gold text-xs font-extrabold flex items-center gap-1"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Hỏi AI</span>
@@ -237,10 +237,8 @@ export function PolicyLibraryView({
         <div className="max-w-5xl mx-auto px-3 sm:px-5 pb-2.5 flex gap-2">
           <button
             onClick={() => setActiveTab('LIBRARY')}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 ${
-              activeTab === 'LIBRARY'
-                ? 'bg-white text-cyan-900 shadow-sm'
-                : 'bg-white/15 text-white hover:bg-white/25'
+            className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 ${
+              activeTab === 'LIBRARY' ? 'glass-tab-active' : 'glass-header-btn text-white'
             }`}
           >
             <BookOpen className="w-4 h-4" />
@@ -248,10 +246,8 @@ export function PolicyLibraryView({
           </button>
           <button
             onClick={() => setActiveTab('MATCHER')}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 ${
-              activeTab === 'MATCHER'
-                ? 'bg-white text-cyan-900 shadow-sm'
-                : 'bg-white/15 text-white hover:bg-white/25'
+            className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 ${
+              activeTab === 'MATCHER' ? 'glass-tab-active' : 'glass-header-btn text-white'
             }`}
           >
             <Filter className="w-4 h-4" />
@@ -279,7 +275,7 @@ export function PolicyLibraryView({
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Tìm điều khoản, số hiệu (2338, 2339, 15266, 21043, LTV, NOXH)..."
-                    className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 text-base text-slate-900 focus:outline-none focus:border-cyan-600"
+                    className="w-full pl-9 pr-8 py-2 rounded-xl border-[1.5px] border-[#DECBD0] text-base text-[#231418] focus:outline-none focus:border-[#AE1C3F]"
                   />
                   {search && (
                     <button
@@ -651,7 +647,7 @@ export function PolicyLibraryView({
                           : undefined,
                     })
                   }
-                  className="px-3.5 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm hover:bg-[#72152f]"
+                  className="px-3.5 py-2 rounded-xl bg-[#AE1C3F] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm hover:bg-[#8A1432]"
                 >
                   <Calculator className="w-4 h-4" />
                   <span>Tính phương án ở Nút 1</span>

@@ -109,7 +109,7 @@ export function AiAssistantDrawer({
     <div className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end bg-black/50">
       <div className="w-full md:w-[460px] max-h-[88vh] md:max-h-screen bg-white rounded-t-3xl md:rounded-none shadow-2xl flex flex-col safe-bottom">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-[#8B1D3B] text-white rounded-t-3xl md:rounded-none">
+        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-[#AE1C3F] text-white rounded-t-3xl md:rounded-none">
           <div className="flex items-center gap-2.5">
             <Sparkles className="w-5 h-5 text-amber-300" />
             <div>
@@ -189,7 +189,7 @@ export function AiAssistantDrawer({
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="inline-flex items-center gap-1 font-semibold text-[#8B1D3B] underline"
+                className="inline-flex items-center gap-1 font-semibold text-[#AE1C3F] underline"
               >
                 Mở Cài đặt để nhập API Key
               </button>
@@ -210,7 +210,7 @@ export function AiAssistantDrawer({
 
           {answer && (
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-              <div className="text-xs font-bold text-[#8B1D3B] uppercase">Trả lời từ AI</div>
+              <div className="text-xs font-bold text-[#AE1C3F] uppercase">Trả lời từ AI</div>
               <div className="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">
                 {answer}
               </div>
@@ -229,13 +229,13 @@ export function AiAssistantDrawer({
                 if (e.key === 'Enter') handleAsk();
               }}
               placeholder="Nhập câu hỏi cho AI..."
-              className="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-[#8B1D3B]"
+              className="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-[#AE1C3F]"
             />
             <button
               type="button"
               onClick={() => handleAsk()}
               disabled={loading || !question.trim()}
-              className="px-4 py-2.5 rounded-xl bg-[#8B1D3B] text-white font-semibold disabled:opacity-40 flex items-center gap-1.5"
+              className="px-4 py-2.5 rounded-xl bg-[#AE1C3F] text-white font-semibold disabled:opacity-40 flex items-center gap-1.5"
             >
               <Send className="w-4 h-4" />
               Hỏi
@@ -263,7 +263,7 @@ export function AiAssistantDrawer({
               href="https://gemini.google.com/app"
               target="_blank"
               rel="noreferrer"
-              className="py-2 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-[#8B1D3B] flex items-center gap-1"
+              className="py-2 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-[#AE1C3F] flex items-center gap-1"
             >
               Mở Gemini
               <ExternalLink className="w-3.5 h-3.5" />

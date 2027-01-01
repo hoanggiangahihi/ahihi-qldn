@@ -596,7 +596,7 @@ export function PostLoanView({
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="px-4 py-2.5 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold"
+                  className="px-4 py-2.5 rounded-xl bg-[#AE1C3F] text-white text-xs font-bold"
                 >
                   Chọn file SK TSBD ngay
                 </button>
@@ -640,7 +640,7 @@ export function PostLoanView({
                         type="checkbox"
                         checked={includeFinAssets}
                         onChange={(e) => setIncludeFinAssets(e.target.checked)}
-                        className="accent-[#8B1D3B]"
+                        className="accent-[#AE1C3F]"
                       />
                       Hiện cả CCTG / Chứng khoán
                     </label>
@@ -681,7 +681,7 @@ export function PostLoanView({
 
                           <div className="text-right shrink-0 space-y-1">
                             <div className="text-xs text-slate-500">Giá trị ĐG</div>
-                            <div className="font-extrabold text-sm text-[#8B1D3B] tabular-nums">
+                            <div className="font-extrabold text-sm text-[#AE1C3F] tabular-nums">
                               {formatVND(item.appraisedValue, privacyMode)}
                             </div>
                             <button
@@ -730,7 +730,7 @@ export function PostLoanView({
                               <button
                                 type="button"
                                 onClick={() => saveRevalUpdate(item.clno)}
-                                className="px-3 py-2 rounded-lg bg-[#8B1D3B] text-white text-xs font-bold"
+                                className="px-3 py-2 rounded-lg bg-[#AE1C3F] text-white text-xs font-bold"
                               >
                                 Lưu
                               </button>
@@ -750,7 +750,7 @@ export function PostLoanView({
         {tab === 'INSURANCE' && (
           <div className="space-y-3">
             <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
-              <div className="text-xs font-extrabold uppercase text-[#8B1D3B]">
+              <div className="text-xs font-extrabold uppercase text-[#AE1C3F]">
                 + Thêm theo dõi Bảo hiểm TSBD
               </div>
               <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
@@ -786,7 +786,7 @@ export function PostLoanView({
                   <button
                     type="button"
                     onClick={addInsuranceTask}
-                    className="px-3.5 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold flex items-center gap-1"
+                    className="px-3.5 py-2 rounded-xl bg-[#AE1C3F] text-white text-xs font-bold flex items-center gap-1"
                   >
                     <Plus className="w-4 h-4" />
                     Thêm
@@ -859,7 +859,7 @@ export function PostLoanView({
         {tab === 'PERIODIC' && (
           <div className="space-y-3">
             <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
-              <div className="text-xs font-extrabold uppercase text-[#8B1D3B]">
+              <div className="text-xs font-extrabold uppercase text-[#AE1C3F]">
                 + Thêm lịch Kiểm tra định kỳ (6 tháng / 12 tháng)
               </div>
               <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
@@ -893,7 +893,7 @@ export function PostLoanView({
                 <button
                   type="button"
                   onClick={addPeriodicTask}
-                  className="px-3.5 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold flex items-center justify-center gap-1"
+                  className="px-3.5 py-2 rounded-xl bg-[#AE1C3F] text-white text-xs font-bold flex items-center justify-center gap-1"
                 >
                   <Plus className="w-4 h-4" />
                   Thêm lịch
@@ -964,7 +964,7 @@ export function PostLoanView({
         {tab === 'DOCS' && (
           <div className="space-y-3">
             <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
-              <div className="text-xs font-extrabold uppercase text-[#8B1D3B]">
+              <div className="text-xs font-extrabold uppercase text-[#AE1C3F]">
                 + Thêm chứng từ / hồ sơ còn nợ sau giải ngân
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
@@ -993,7 +993,7 @@ export function PostLoanView({
                   <button
                     type="button"
                     onClick={addPendingDoc}
-                    className="px-3.5 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold flex items-center gap-1"
+                    className="px-3.5 py-2 rounded-xl bg-[#AE1C3F] text-white text-xs font-bold flex items-center gap-1"
                   >
                     <Plus className="w-4 h-4" />
                     Thêm

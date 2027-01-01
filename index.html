@@ -7,15 +7,29 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <title>AHihi QLDN - Trợ lý Tín dụng Cá nhân</title>
-    <meta name="theme-color" content="#8B1D3B" />
+    <meta name="theme-color" content="#AE1C3F" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="AHihi QLDN" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+    <script>
+      (function () {
+        try {
+          var t = window.localStorage.getItem('ahihi_ui_theme') || 'agribank-mono';
+          if (t === 'classic-glass') t = 'liquid-mono';
+          if (t !== 'agribank-mono' && t !== 'liquid-mono') t = 'agribank-mono';
+          document.documentElement.setAttribute('data-theme', t);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', '#AE1C3F');
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'agribank-mono');
+        }
+      })();
+    </script>
   </head>
-  <body class="bg-[#F6F7F9] text-slate-900 antialiased selection:bg-rose-100">
+  <body class="bg-[#F6F2F3] text-[#231418] antialiased selection:bg-[#F8EAEE] selection:text-[#6E0F27]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

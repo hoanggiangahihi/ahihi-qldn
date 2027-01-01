@@ -244,7 +244,7 @@ export function LoanNoteModal({
       <div className="bg-white w-full sm:max-w-2xl max-h-[94vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl shadow-2xl">
         <div className="sticky top-0 z-10 bg-white/95 backdrop-blur px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-xs font-extrabold uppercase text-[#8B1D3B]">
+            <div className="text-xs font-extrabold uppercase text-[#AE1C3F]">
               Ghi chú / Giấy tờ đôn đốc
             </div>
             <div className="font-bold text-sm text-slate-900 truncate">
@@ -314,7 +314,7 @@ export function LoanNoteModal({
               )}
 
               <div className="rounded-2xl border border-rose-200 bg-rose-50/40 p-3 space-y-2.5">
-                <div className="text-xs font-extrabold uppercase text-[#8B1D3B]">
+                <div className="text-xs font-extrabold uppercase text-[#AE1C3F]">
                   {editing ? 'Sửa ghi chú' : '+ Thêm ghi chú mới'}
                 </div>
 
@@ -501,7 +501,7 @@ export function LoanNoteModal({
                       (level === 'LAV' && !lavNo)
                     }
                     onClick={handleSave}
-                    className="px-4 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+                    className="px-4 py-2 rounded-xl bg-[#AE1C3F] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
                   >
                     <Plus className="w-4 h-4" />
                     {editing ? 'Cập nhật' : 'Lưu ghi chú'}

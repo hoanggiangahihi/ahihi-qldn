@@ -114,7 +114,7 @@ export function DepositRatesTab({
                 <button
                   type="button"
                   onClick={handleSave}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#AE1C3F] text-white text-xs font-bold"
                 >
                   <Save className="w-3.5 h-3.5" />
                   Lưu
@@ -152,7 +152,7 @@ export function DepositRatesTab({
 
         {/* Mốc TK 12T cuối kỳ tham chiếu cho lãi suất vay thả nổi */}
         <div className="bg-rose-50/80 border border-rose-200/80 rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
-          <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#8B1D3B]">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#AE1C3F]">
             <Star className="w-4 h-4 fill-amber-400 text-amber-500 shrink-0" />
             <span>Mốc TK 12T cuối kỳ (Cá nhân): {formatRateVN(bench12M)}%/năm</span>
           </div>
@@ -180,7 +180,7 @@ export function DepositRatesTab({
                   <td className="px-3 py-2.5 text-slate-800">
                     {row.termLabel}
                     {row.isBenchmark12M && (
-                      <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-[#8B1D3B] text-[10px] font-extrabold">
+                      <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-[#AE1C3F] text-[10px] font-extrabold">
                         Mốc 12T
                       </span>
                     )}

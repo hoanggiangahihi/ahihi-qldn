@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   Calculator,
   FileText,
@@ -24,6 +24,7 @@ interface DockItemDef {
   route: ActiveRoute;
   label: string;
   bgStyle: string;
+  monoBgStyle: string;
   isHome?: boolean;
 }
 
@@ -31,43 +32,51 @@ const DOCK_ITEMS: DockItemDef[] = [
   {
     route: 'HOME',
     label: 'Trang chủ AHihi',
-    bgStyle: 'linear-gradient(155deg, #9F1F42 0%, #631129 100%)',
+    bgStyle: 'linear-gradient(155deg, #C4254B 0%, #8A1432 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #C4254B 0%, #8A1432 100%)',
     isHome: true,
   },
   {
     route: 'BTN1',
     label: '1. Dự kiến vay',
-    bgStyle: 'linear-gradient(155deg, #0EA5E9 0%, #0369A1 100%)',
+    bgStyle: 'linear-gradient(155deg, #AE1C3F 0%, #76112A 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #AE1C3F 0%, #76112A 100%)',
   },
   {
     route: 'BTN2',
     label: '2. Note khách hàng',
-    bgStyle: 'linear-gradient(155deg, #F59E0B 0%, #C2410C 100%)',
+    bgStyle: 'linear-gradient(155deg, #AE1C3F 0%, #76112A 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #AE1C3F 0%, #76112A 100%)',
   },
   {
     route: 'BTN3',
     label: '3. Tiến độ 9 bước',
-    bgStyle: 'linear-gradient(155deg, #6366F1 0%, #1E40AF 100%)',
+    bgStyle: 'linear-gradient(155deg, #AE1C3F 0%, #76112A 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #AE1C3F 0%, #76112A 100%)',
   },
   {
     route: 'BTN4',
     label: '4. Quản lý khoản vay',
-    bgStyle: 'linear-gradient(155deg, #A8244A 0%, #661029 100%)',
+    bgStyle: 'linear-gradient(155deg, #C4254B 0%, #8A1432 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #C4254B 0%, #8A1432 100%)',
   },
   {
     route: 'BTN5',
     label: '5. Việc sau cho vay',
-    bgStyle: 'linear-gradient(155deg, #10B981 0%, #0F766E 100%)',
+    bgStyle: 'linear-gradient(155deg, #8A1432 0%, #580B1F 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #8A1432 0%, #580B1F 100%)',
   },
   {
     route: 'BTN6',
     label: '6. Gói vay ưu đãi',
-    bgStyle: 'linear-gradient(155deg, #A855F7 0%, #7E22CE 100%)',
+    bgStyle: 'linear-gradient(155deg, #8A1432 0%, #580B1F 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #8A1432 0%, #580B1F 100%)',
   },
   {
     route: 'BTN8',
     label: '8. Quy chế & TSBĐ',
-    bgStyle: 'linear-gradient(155deg, #06B6D4 0%, #0E7490 100%)',
+    bgStyle: 'linear-gradient(155deg, #8A1432 0%, #580B1F 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #8A1432 0%, #580B1F 100%)',
   },
 ];
 
@@ -327,16 +336,19 @@ export function LiquidGlassDock({
                 )}
 
                 <span
-                  className="liquid-dock-icon w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center"
-                  style={{
-                    background: item.bgStyle,
-                    transform: `translate3d(0, ${liftY}px, 0) scale(${scale})`,
-                    transformOrigin: 'bottom center',
-                    transition:
-                      pointerX === null
-                        ? 'transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1)'
-                        : 'transform 60ms linear',
-                  }}
+                  className="liquid-dock-icon nav-item-bg w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center"
+                  style={
+                    {
+                      '--item-bg-mono': item.monoBgStyle,
+                      '--item-bg-classic': item.bgStyle,
+                      transform: `translate3d(0, ${liftY}px, 0) scale(${scale})`,
+                      transformOrigin: 'bottom center',
+                      transition:
+                        pointerX === null
+                          ? 'transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1)'
+                          : 'transform 60ms linear',
+                    } as CSSProperties
+                  }
                 >
                   {renderDockIcon(item.route)}
                 </span>

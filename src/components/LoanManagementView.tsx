@@ -465,7 +465,7 @@ export function LoanManagementView({
           </div>
         )}
         {hasTotal && (
-          <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-200 text-[#8B1D3B]">
+          <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-200 text-[#AE1C3F]">
             <span className="font-extrabold">Tổng (Gốc + Lãi):</span>
             <span className="font-extrabold">
               {formatVND(row.displayTotalDueAmt || 0, privacyMode)}
@@ -525,7 +525,7 @@ export function LoanManagementView({
   const termColorMap: Record<LoanTermKey, { dot: string; bar: string }> = {
     THAU_CHI: { dot: 'bg-indigo-500', bar: 'bg-indigo-500' },
     NGAN_HAN: { dot: 'bg-sky-500', bar: 'bg-sky-500' },
-    TRUNG_DAI_HAN: { dot: 'bg-[#8B1D3B]', bar: 'bg-[#8B1D3B]' },
+    TRUNG_DAI_HAN: { dot: 'bg-[#AE1C3F]', bar: 'bg-[#AE1C3F]' },
   };
 
   const visibleSectors = sectorExpanded ? breakdown.sectors : breakdown.sectors.slice(0, 2);
@@ -686,7 +686,7 @@ export function LoanManagementView({
         {(readOnly || scope === 'ALL') && officers.length > 0 && (
           <section className="glass-surface-card rounded-3xl p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase text-[#8B1D3B]">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase text-[#AE1C3F]">
                 <Users className="w-4 h-4" />
                 <span>Lọc theo Cán bộ tín dụng (CBTD)</span>
               </div>
@@ -695,7 +695,7 @@ export function LoanManagementView({
                   <button
                     type="button"
                     onClick={() => onChangeOfficer('')}
-                    className="px-2.5 py-1 rounded-full bg-rose-100 text-[#8B1D3B] text-[11px] font-bold"
+                    className="px-2.5 py-1 rounded-full bg-rose-100 text-[#AE1C3F] text-[11px] font-bold"
                   >
                     Xem toàn PGD
                   </button>
@@ -721,7 +721,7 @@ export function LoanManagementView({
               aria-label="Chọn Cán bộ tín dụng"
               value={selectedOfficer}
               onChange={(e) => onChangeOfficer(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-2xl border border-slate-300 bg-white text-base font-bold text-slate-900 focus:outline-none focus:border-[#8B1D3B]"
+              className="w-full px-3 py-2.5 rounded-2xl border border-slate-300 bg-white text-base font-bold text-slate-900 focus:outline-none focus:border-[#AE1C3F]"
             >
               <option value="">
                 Toàn PGD — Tất cả CBTD ({officers.length} CBTD •{' '}
@@ -767,7 +767,7 @@ export function LoanManagementView({
                       {o.overdueLdss > 0 && (
                         <span
                           className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${
-                            active ? 'bg-white text-[#8B1D3B]' : 'bg-red-600 text-white'
+                            active ? 'bg-white text-[#AE1C3F]' : 'bg-red-600 text-white'
                           }`}
                         >
                           {o.overdueLdss}
@@ -793,7 +793,7 @@ export function LoanManagementView({
                         onClick={() => onChangeOfficer(active ? '' : o.officerCode)}
                         className={`w-full text-left rounded-2xl border p-3 transition-colors ${
                           active
-                            ? 'bg-rose-50 border-[#8B1D3B]'
+                            ? 'bg-rose-50 border-[#AE1C3F]'
                             : 'bg-white/90 border-slate-200 hover:bg-rose-50/40'
                         }`}
                       >
@@ -806,7 +806,7 @@ export function LoanManagementView({
                               </span>
                             )}
                           </div>
-                          <div className="font-extrabold text-xs text-[#8B1D3B] tabular-nums">
+                          <div className="font-extrabold text-xs text-[#AE1C3F] tabular-nums">
                             {formatBillionVN(o.totalBalance, privacyMode)} ({formatPercentVN(share, privacyMode)})
                           </div>
                         </div>
@@ -867,7 +867,7 @@ export function LoanManagementView({
                             </td>
                             <td className="py-2 px-2.5 text-right tabular-nums">{o.customerCount}</td>
                             <td className="py-2 px-2.5 text-right tabular-nums">{o.ldsCount}</td>
-                            <td className="py-2 px-3 text-right tabular-nums font-extrabold text-[#8B1D3B]">
+                            <td className="py-2 px-3 text-right tabular-nums font-extrabold text-[#AE1C3F]">
                               {formatBillionVN(o.totalBalance, privacyMode)}
                             </td>
                             <td className="py-2 px-2.5 text-right tabular-nums font-semibold">
@@ -929,7 +929,7 @@ export function LoanManagementView({
             <div className="text-[11px] font-bold uppercase text-slate-500">
               Tổng Dư nợ & Nợ xấu (N3–5)
             </div>
-            <div className="text-xl md:text-2xl font-extrabold text-[#8B1D3B] tabular-nums mt-0.5">
+            <div className="text-xl md:text-2xl font-extrabold text-[#AE1C3F] tabular-nums mt-0.5">
               {formatMillionOrBillion(kpi.totalBalance, privacyMode)}
             </div>
             <div className="text-xs mt-1 tabular-nums">
@@ -1020,7 +1020,7 @@ export function LoanManagementView({
               <div className="text-[11px] font-bold uppercase text-slate-500 tracking-wide">
                 Dư nợ theo thời hạn
               </div>
-              <span className="text-xs font-extrabold text-[#8B1D3B] tabular-nums">
+              <span className="text-xs font-extrabold text-[#AE1C3F] tabular-nums">
                 {formatBillionVN(breakdown.totalBalance, privacyMode)}
               </span>
             </div>
@@ -1088,7 +1088,7 @@ export function LoanManagementView({
               </div>
               <div className="text-xs text-slate-600 mt-0.5 tabular-nums">
                 {breakdown.sectors.length} ngành •{' '}
-                <b className="text-[#8B1D3B]">{formatBillionVN(breakdown.totalBalance, privacyMode)}</b> •
+                <b className="text-[#AE1C3F]">{formatBillionVN(breakdown.totalBalance, privacyMode)}</b> •
                 LS BQ: <b>{formatRateVN(breakdown.weightedAvgRate)}</b>
                 {!sectorExpanded && canExpandSectors && (
                   <span className="text-slate-400"> • Đang hiện Top 2</span>
@@ -1100,7 +1100,7 @@ export function LoanManagementView({
               <button
                 type="button"
                 onClick={() => setSectorExpanded((v) => !v)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/90 border border-slate-200 text-xs font-bold text-[#8B1D3B] shadow-sm hover:bg-rose-50 transition-colors"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/90 border border-slate-200 text-xs font-bold text-[#AE1C3F] shadow-sm hover:bg-rose-50 transition-colors"
               >
                 {sectorExpanded ? (
                   <>
@@ -1149,13 +1149,13 @@ export function LoanManagementView({
                           <span className="text-xs font-bold text-slate-900 leading-snug">
                             {sec.label}
                           </span>
-                          <span className="text-xs font-extrabold text-[#8B1D3B] tabular-nums shrink-0">
+                          <span className="text-xs font-extrabold text-[#AE1C3F] tabular-nums shrink-0">
                             {formatBillionVN(sec.balance, privacyMode)}
                           </span>
                         </div>
                         <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
                           <div
-                            className="h-full rounded-full bg-[#8B1D3B]"
+                            className="h-full rounded-full bg-[#AE1C3F]"
                             style={{ width: `${Math.min(barW, 100)}%` }}
                           />
                         </div>
@@ -1247,7 +1247,7 @@ export function LoanManagementView({
                         <td className="py-2.5 px-2.5 text-right tabular-nums">
                           {breakdown.totalLdss}
                         </td>
-                        <td className="py-2.5 px-3 text-right tabular-nums text-[#8B1D3B]">
+                        <td className="py-2.5 px-3 text-right tabular-nums text-[#AE1C3F]">
                           {formatBillionVN(breakdown.totalBalance, privacyMode)}
                         </td>
                         <td className="py-2.5 px-2.5 text-right tabular-nums">
@@ -1276,7 +1276,7 @@ export function LoanManagementView({
                 <button
                   type="button"
                   onClick={() => setSectorExpanded(true)}
-                  className="w-full py-2 rounded-xl bg-white/80 hover:bg-rose-50 border border-slate-200 text-xs font-bold text-[#8B1D3B] transition-colors"
+                  className="w-full py-2 rounded-xl bg-white/80 hover:bg-rose-50 border border-slate-200 text-xs font-bold text-[#AE1C3F] transition-colors"
                 >
                   Xem đầy đủ {breakdown.sectors.length} ngành (còn {breakdown.sectors.length - 2}{' '}
                   ngành khác)
@@ -1322,7 +1322,7 @@ export function LoanManagementView({
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="Tìm tên khách hàng (không dấu), CIF, số LAV, số LDS..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200/80 bg-white/80 text-base focus:outline-none focus:bg-white focus:border-[#8B1D3B]"
+              className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200/80 bg-white/80 text-base focus:outline-none focus:bg-white focus:border-[#AE1C3F]"
             />
           </div>
 
@@ -1428,7 +1428,7 @@ export function LoanManagementView({
                         </div>
 
                         <div className="text-right shrink-0">
-                          <div className="font-extrabold text-sm text-[#8B1D3B] tabular-nums">
+                          <div className="font-extrabold text-sm text-[#AE1C3F] tabular-nums">
                             {formatVND(row.balance, privacyMode)}
                           </div>
                           <div className="mt-1 flex items-center justify-end gap-1">
@@ -1567,7 +1567,7 @@ export function LoanManagementView({
                             <button
                               type="button"
                               onClick={() => saveNoteEditor(row.ldsNo)}
-                              className="px-3 py-1.5 rounded-lg bg-[#8B1D3B] text-white text-xs font-bold"
+                              className="px-3 py-1.5 rounded-lg bg-[#AE1C3F] text-white text-xs font-bold"
                             >
                               Lưu
                             </button>
@@ -1665,7 +1665,7 @@ export function LoanManagementView({
                                   <button
                                     type="button"
                                     onClick={() => saveNoteEditor(row.ldsNo)}
-                                    className="px-3 py-1 rounded bg-[#8B1D3B] text-white text-xs font-bold"
+                                    className="px-3 py-1 rounded bg-[#AE1C3F] text-white text-xs font-bold"
                                   >
                                     Lưu
                                   </button>
@@ -1849,7 +1849,7 @@ export function LoanManagementView({
                       </div>
 
                       <div className="flex items-center justify-between md:flex-col md:items-end gap-2">
-                        <div className="text-base md:text-lg font-extrabold text-[#8B1D3B] tabular-nums">
+                        <div className="text-base md:text-lg font-extrabold text-[#AE1C3F] tabular-nums">
                           {formatVND(lav.totalBalance, privacyMode)}
                         </div>
                         {!readOnly && (
@@ -1996,7 +1996,7 @@ export function LoanManagementView({
                           )}
                         </button>
                         <div className="text-right shrink-0">
-                          <div className="font-extrabold text-sm text-[#8B1D3B] tabular-nums">
+                          <div className="font-extrabold text-sm text-[#AE1C3F] tabular-nums">
                             {formatVND(total, privacyMode)}
                           </div>
                           {!readOnly && (
@@ -2040,7 +2040,7 @@ export function LoanManagementView({
                                     </span>
                                   </div>
                                   <div className="text-right shrink-0">
-                                    <div className="font-extrabold text-[#8B1D3B] tabular-nums">
+                                    <div className="font-extrabold text-[#AE1C3F] tabular-nums">
                                       {formatVND(l.balance, privacyMode)}
                                     </div>
                                     {!readOnly && (
@@ -2130,7 +2130,7 @@ export function LoanManagementView({
                                           {col.collateralType || '—'}
                                         </span>
                                         <div className="text-right shrink-0">
-                                          <div className="font-extrabold text-[#8B1D3B] tabular-nums">
+                                          <div className="font-extrabold text-[#AE1C3F] tabular-nums">
                                             {resolved.displayValue > 0
                                               ? formatVND(resolved.displayValue, privacyMode)
                                               : '—'}
@@ -2209,7 +2209,7 @@ export function LoanManagementView({
               <button
                 type="button"
                 onClick={() => openNotes(null)}
-                className="px-3 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold flex items-center gap-1.5"
+                className="px-3 py-2 rounded-xl bg-[#AE1C3F] text-white text-xs font-bold flex items-center gap-1.5"
               >
                 <Plus className="w-4 h-4" />
                 Thêm ghi chú mới
@@ -2373,7 +2373,7 @@ function FragmentRow({
         </td>
         <td className="py-2.5 px-2.5 text-right tabular-nums text-slate-700">{sec.customerCount}</td>
         <td className="py-2.5 px-2.5 text-right tabular-nums text-slate-700">{sec.ldsCount}</td>
-        <td className="py-2.5 px-3 text-right tabular-nums font-extrabold text-[#8B1D3B]">
+        <td className="py-2.5 px-3 text-right tabular-nums font-extrabold text-[#AE1C3F]">
           {formatBillionVN(sec.balance, privacyMode)}
         </td>
         <td className="py-2.5 px-2.5 text-right tabular-nums font-bold text-slate-800">

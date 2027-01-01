@@ -220,14 +220,12 @@ export function PromoPackagesView({
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-3 md:px-5 py-4 pb-28 space-y-4">
         {/* Thanh chuyển 4 tab con */}
-        <nav className="glass-surface-card rounded-2xl p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+        <nav className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('PROMOS')}
-            className={`py-2 px-2 rounded-xl text-xs font-extrabold transition ${
-              activeTab === 'PROMOS'
-                ? 'bg-[#8B1D3B] text-white shadow-sm'
-                : 'text-slate-700 hover:bg-white/60'
+            className={`py-2.5 px-2 text-xs font-extrabold ${
+              activeTab === 'PROMOS' ? 'glass-tab-active' : 'glass-tab'
             }`}
           >
             Gói vay ưu đãi
@@ -235,10 +233,8 @@ export function PromoPackagesView({
           <button
             type="button"
             onClick={() => setActiveTab('FEES')}
-            className={`py-2 px-2 rounded-xl text-xs font-extrabold transition ${
-              activeTab === 'FEES'
-                ? 'bg-[#8B1D3B] text-white shadow-sm'
-                : 'text-slate-700 hover:bg-white/60'
+            className={`py-2.5 px-2 text-xs font-extrabold ${
+              activeTab === 'FEES' ? 'glass-tab-active' : 'glass-tab'
             }`}
           >
             Biểu phí cho vay
@@ -246,10 +242,8 @@ export function PromoPackagesView({
           <button
             type="button"
             onClick={() => setActiveTab('DEPOSIT')}
-            className={`py-2 px-2 rounded-xl text-xs font-extrabold transition ${
-              activeTab === 'DEPOSIT'
-                ? 'bg-[#8B1D3B] text-white shadow-sm'
-                : 'text-slate-700 hover:bg-white/60'
+            className={`py-2.5 px-2 text-xs font-extrabold ${
+              activeTab === 'DEPOSIT' ? 'glass-tab-active' : 'glass-tab'
             }`}
           >
             LS Huy động
@@ -257,10 +251,8 @@ export function PromoPackagesView({
           <button
             type="button"
             onClick={() => setActiveTab('FTP')}
-            className={`py-2 px-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 transition ${
-              activeTab === 'FTP'
-                ? 'bg-[#8B1D3B] text-white shadow-sm'
-                : 'text-slate-700 hover:bg-white/60'
+            className={`py-2.5 px-2 text-xs font-extrabold flex items-center justify-center gap-1 ${
+              activeTab === 'FTP' ? 'glass-tab-active' : 'glass-tab'
             }`}
           >
             <Lock className="w-3.5 h-3.5 shrink-0" />
@@ -303,7 +295,7 @@ export function PromoPackagesView({
             onClick={() => setSummaryOpen((v) => !v)}
             className="w-full flex items-center justify-between gap-2 text-left"
           >
-            <span className="text-xs font-extrabold uppercase text-[#8B1D3B]">
+            <span className="text-xs font-extrabold uppercase text-[#AE1C3F]">
               Danh mục văn bản còn hiệu lực &amp; đã hết hiệu lực (12/2026)
             </span>
             {summaryOpen ? (
@@ -344,7 +336,7 @@ export function PromoPackagesView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm tên gói, công văn, điều kiện, phí trả trước..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200/80 bg-white/80 text-base focus:outline-none focus:bg-white focus:border-[#8B1D3B]"
+              className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200/80 bg-white/80 text-base focus:outline-none focus:bg-white focus:border-[#AE1C3F]"
             />
           </div>
           <div className="flex items-center gap-2 overflow-x-auto py-2 px-1">
@@ -387,7 +379,7 @@ export function PromoPackagesView({
                   await onSavePackages(createDefaultPromoPackages(todayISO));
                   showToast('Đã nạp các gói chuẩn CN Hà Nội I.');
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#8B1D3B] text-white text-xs font-extrabold"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#AE1C3F] text-white text-xs font-extrabold"
               >
                 <RotateCcw className="w-4 h-4" />
                 Nạp lại các gói chuẩn (CN Hà Nội I)
@@ -535,7 +527,7 @@ export function PromoPackagesView({
                           );
                         }
                       }}
-                      className="flex-1 py-2.5 px-3 rounded-xl bg-[#8B1D3B] text-white text-xs font-extrabold flex items-center justify-center gap-1.5"
+                      className="flex-1 py-2.5 px-3 rounded-xl bg-[#AE1C3F] text-white text-xs font-extrabold flex items-center justify-center gap-1.5"
                     >
                       <Calculator className="w-4 h-4" />
                       Tính ở Nút 1
@@ -566,7 +558,7 @@ export function PromoPackagesView({
       {!readOnly && editingPkg && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3">
           <div className="w-full max-w-lg max-h-[90vh] bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden">
-            <div className="px-5 py-4 bg-[#8B1D3B] text-white flex items-center justify-between">
+            <div className="px-5 py-4 bg-[#AE1C3F] text-white flex items-center justify-between">
               <h3 className="font-bold text-base">Thông tin Gói vay ưu đãi</h3>
               <button
                 type="button"
@@ -632,7 +624,7 @@ export function PromoPackagesView({
                       };
                       setEditingPkg({ ...editingPkg, tiers: [...editingPkg.tiers, nextTier] });
                     }}
-                    className="text-xs font-bold text-[#8B1D3B]"
+                    className="text-xs font-bold text-[#AE1C3F]"
                   >
                     + Thêm mức
                   </button>
@@ -810,7 +802,7 @@ export function PromoPackagesView({
               <button
                 type="button"
                 onClick={handleSaveForm}
-                className="px-5 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold"
+                className="px-5 py-2 rounded-xl bg-[#AE1C3F] text-white text-xs font-bold"
               >
                 Lưu gói
               </button>

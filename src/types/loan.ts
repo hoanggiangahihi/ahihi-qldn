@@ -4,6 +4,8 @@ export type ScopeMode = 'MINE' | 'ALL';
 
 export type AccessRole = 'SHARED' | 'OWNER' | 'VIEWER';
 
+export type UiTheme = 'agribank-mono' | 'liquid-mono';
+
 export interface OfficerSummary {
   officerCode: string; // Khóa chuẩn hóa để lọc (in hoa mã CBTD hoặc 'NAME:...')
   officerName: string; // Tên hiển thị CBTD
@@ -202,6 +204,7 @@ export interface AppSettings {
   pinEnabled: boolean;
   pinCode: string;
   autoLockMinutes: number;
+  uiTheme?: UiTheme;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -216,6 +219,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pinEnabled: false,
   pinCode: '',
   autoLockMinutes: 5,
+  uiTheme: 'agribank-mono',
 };
 
 export type LoanNoteCategory = 'DON_DOC' | 'KHOI_KIEN' | 'CHUNG';

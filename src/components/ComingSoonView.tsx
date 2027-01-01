@@ -16,8 +16,8 @@ export function ComingSoonView({
   onOpenAi,
 }: ComingSoonViewProps) {
   return (
-    <div className="min-h-screen bg-[#F6F7F9] flex flex-col safe-bottom">
-      <header className="bg-[#8B1D3B] text-white px-4 py-3 safe-top flex items-center justify-between shadow-sm">
+    <div className="min-h-screen liquid-canvas-subtle flex flex-col safe-bottom">
+      <header className="glass-header-3d text-white px-4 py-3 safe-top flex items-center justify-between">
         <button
           type="button"
           onClick={onBack}

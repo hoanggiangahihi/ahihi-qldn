@@ -204,7 +204,7 @@ export function CustomerNotesView({
                         <button
                           type="button"
                           onClick={() => onOpenPipelineForCase(c.id)}
-                          className="px-3 py-1.5 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold flex items-center gap-1"
+                          className="px-3 py-1.5 rounded-xl bg-[#AE1C3F] text-white text-xs font-bold flex items-center gap-1"
                         >
                           Tiến độ 9 bước
                           <ArrowRight className="w-3.5 h-3.5" />
@@ -299,7 +299,7 @@ export function CustomerNotesView({
         {subTab === 'QUICK' && (
           <div className="space-y-4">
             <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
-              <div className="text-xs font-extrabold uppercase text-[#8B1D3B]">
+              <div className="text-xs font-extrabold uppercase text-[#AE1C3F]">
                 + Tạo ghi chú nhanh khi trao đổi với khách
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -328,7 +328,7 @@ export function CustomerNotesView({
               <button
                 type="button"
                 onClick={handleAddQuickNote}
-                className="w-full md:w-auto px-4 py-2.5 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                className="w-full md:w-auto px-4 py-2.5 rounded-xl bg-[#AE1C3F] text-white text-xs font-bold flex items-center justify-center gap-1.5"
               >
                 <Plus className="w-4 h-4" />
                 Lưu ghi chú nhanh

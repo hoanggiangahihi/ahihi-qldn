@@ -324,7 +324,7 @@ export function FtpNimTab({
           onClick={() => setSubView('PRICING')}
           className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 ${
             subView === 'PRICING'
-              ? 'bg-[#8B1D3B] text-white shadow-sm'
+              ? 'bg-[#AE1C3F] text-white shadow-sm'
               : 'bg-white border border-slate-200 text-slate-700'
           }`}
         >
@@ -336,7 +336,7 @@ export function FtpNimTab({
           onClick={() => setSubView('QUICK_NIM')}
           className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 ${
             subView === 'QUICK_NIM'
-              ? 'bg-[#8B1D3B] text-white shadow-sm'
+              ? 'bg-[#AE1C3F] text-white shadow-sm'
               : 'bg-white border border-slate-200 text-slate-700'
           }`}
         >
@@ -348,7 +348,7 @@ export function FtpNimTab({
           onClick={() => setSubView('TABLE')}
           className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 ${
             subView === 'TABLE'
-              ? 'bg-[#8B1D3B] text-white shadow-sm'
+              ? 'bg-[#AE1C3F] text-white shadow-sm'
               : 'bg-white border border-slate-200 text-slate-700'
           }`}
         >
@@ -363,7 +363,7 @@ export function FtpNimTab({
           <section className="bg-white rounded-3xl border border-slate-200 p-4 shadow-sm space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-extrabold text-base text-slate-900 flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-[#8B1D3B]" />
+                <Sparkles className="w-4 h-4 text-[#AE1C3F]" />
                 Thông số khoản vay & Gói tham chiếu
               </h2>
             </div>
@@ -416,7 +416,7 @@ export function FtpNimTab({
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
                           pricingInput.promoMonths === tier.months &&
                           pricingInput.promoRate === tier.rate
-                            ? 'bg-[#8B1D3B] text-white border-[#8B1D3B]'
+                            ? 'bg-[#AE1C3F] text-white border-[#AE1C3F]'
                             : 'bg-slate-50 text-slate-700 border-slate-200'
                         }`}
                       >
@@ -833,7 +833,7 @@ export function FtpNimTab({
                   {formatRateVN(pricingResult.breakEvenAfterFee)}%
                 </div>
               </div>
-              <div className="rounded-2xl bg-[#8B1D3B] text-white p-2.5 shadow-sm">
+              <div className="rounded-2xl bg-[#AE1C3F] text-white p-2.5 shadow-sm">
                 <div className="text-[10px] font-bold text-rose-100 uppercase">
                   LS Tối ưu đề xuất
                 </div>
@@ -843,7 +843,7 @@ export function FtpNimTab({
 
             <div className="rounded-2xl bg-rose-50/70 border border-rose-200 px-3 py-2 text-xs text-rose-950 flex flex-wrap items-center justify-between gap-2 tabular-nums">
               <span className="font-bold">Khoảng đàm phán an toàn:</span>
-              <span className="font-extrabold text-[#8B1D3B]">
+              <span className="font-extrabold text-[#AE1C3F]">
                 {formatRateVN(pricingResult.negotiationMin)}% –{' '}
                 {formatRateVN(pricingResult.negotiationMax)}%/năm
               </span>
@@ -1069,7 +1069,7 @@ export function FtpNimTab({
                       }
                     )
                   }
-                  className="py-2.5 px-3 rounded-2xl bg-[#8B1D3B] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm"
+                  className="py-2.5 px-3 rounded-2xl bg-[#AE1C3F] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm"
                 >
                   <Calculator className="w-3.5 h-3.5" />
                   Áp LS Tối ưu ({formatRateVN(pricingResult.optimalRate)}%) sang Nút 1
@@ -1118,7 +1118,7 @@ export function FtpNimTab({
                 <button
                   type="button"
                   onClick={handleSaveScenario}
-                  className="shrink-0 px-3 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-extrabold flex items-center gap-1"
+                  className="shrink-0 px-3 py-2 rounded-xl bg-[#AE1C3F] text-white text-xs font-extrabold flex items-center gap-1"
                 >
                   <BookmarkPlus className="w-4 h-4" />
                   Lưu
@@ -1183,7 +1183,7 @@ export function FtpNimTab({
         <section className="bg-white rounded-3xl border border-slate-200 p-4 shadow-sm space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-extrabold text-base text-slate-900 flex items-center gap-1.5">
-              <Calculator className="w-4 h-4 text-[#8B1D3B]" />
+              <Calculator className="w-4 h-4 text-[#AE1C3F]" />
               Tính nhanh NIM
             </h2>
             <div className="inline-flex rounded-xl bg-slate-100 p-1">
@@ -1191,7 +1191,7 @@ export function FtpNimTab({
                 type="button"
                 onClick={() => handleSwitchNimMode('CHO_VAY')}
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
-                  nimMode === 'CHO_VAY' ? 'bg-[#8B1D3B] text-white shadow-sm' : 'text-slate-600'
+                  nimMode === 'CHO_VAY' ? 'bg-[#AE1C3F] text-white shadow-sm' : 'text-slate-600'
                 }`}
               >
                 Cho vay (NIM.DN)
@@ -1200,7 +1200,7 @@ export function FtpNimTab({
                 type="button"
                 onClick={() => handleSwitchNimMode('HUY_DONG')}
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
-                  nimMode === 'HUY_DONG' ? 'bg-[#8B1D3B] text-white shadow-sm' : 'text-slate-600'
+                  nimMode === 'HUY_DONG' ? 'bg-[#AE1C3F] text-white shadow-sm' : 'text-slate-600'
                 }`}
               >
                 Huy động (NIM.NV)
@@ -1334,7 +1334,7 @@ export function FtpNimTab({
                 type="button"
                 onClick={() => setTableMode('SELL')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                  tableMode === 'SELL' ? 'bg-[#8B1D3B] text-white shadow-sm' : 'text-slate-600'
+                  tableMode === 'SELL' ? 'bg-[#AE1C3F] text-white shadow-sm' : 'text-slate-600'
                 }`}
               >
                 FTP Bán vốn (Cho vay)
@@ -1343,7 +1343,7 @@ export function FtpNimTab({
                 type="button"
                 onClick={() => setTableMode('BUY')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                  tableMode === 'BUY' ? 'bg-[#8B1D3B] text-white shadow-sm' : 'text-slate-600'
+                  tableMode === 'BUY' ? 'bg-[#AE1C3F] text-white shadow-sm' : 'text-slate-600'
                 }`}
               >
                 FTP Mua vốn (Huy động)
@@ -1373,7 +1373,7 @@ export function FtpNimTab({
                   <button
                     type="button"
                     onClick={handleSave}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#AE1C3F] text-white text-xs font-bold"
                   >
                     <Save className="w-3.5 h-3.5" />
                     Lưu
@@ -1444,7 +1444,7 @@ export function FtpNimTab({
                 <tbody className="divide-y divide-slate-100 tabular-nums">
                   {filteredSellRows.map((row) => (
                     <tr key={row.id}>
-                      <td className="px-2.5 py-2 font-extrabold text-[#8B1D3B]">{row.code}</td>
+                      <td className="px-2.5 py-2 font-extrabold text-[#AE1C3F]">{row.code}</td>
                       <td className="px-2.5 py-2 text-slate-800">
                         <span className="font-semibold">{row.termLabel}</span>
                         <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-bold">

@@ -240,14 +240,18 @@ export function SettingsModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 md:p-6">
       <div className="w-full max-w-xl max-h-[90vh] bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 bg-[#8B1D3B] text-white flex items-center justify-between">
+        <div className="px-5 py-4 bg-gradient-to-r from-[#BA2045] to-[#8A1432] text-white flex items-center justify-between border-b border-[#6E0F27]">
           <h2 className="font-bold text-base">
             {isShared ? 'Cài đặt & Sao lưu dữ liệu' : 'Cài đặt & Nạp dữ liệu'}
           </h2>
           <button
             type="button"
-            onClick={onClose}
-            className="p-2 rounded-full bg-white/15 hover:bg-white/25"
+            onClick={() => {
+              const saved = settings.uiTheme === 'liquid-mono' ? 'liquid-mono' : 'agribank-mono';
+              document.documentElement.setAttribute('data-theme', saved);
+              onClose();
+            }}
+            className="p-2 rounded-full glass-header-btn"
             aria-label="Đóng"
           >
             <X className="w-5 h-5" />
@@ -263,7 +267,7 @@ export function SettingsModal({
                 ? 'bg-sky-50 border-sky-200 text-sky-900'
                 : isShared
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                  : 'bg-rose-50 border-rose-200 text-[#8B1D3B]'
+                  : 'bg-rose-50 border-rose-200 text-[#AE1C3F]'
             }`}
           >
             <span>
@@ -291,6 +295,97 @@ export function SettingsModal({
               <span>{statusMsg.text}</span>
             </div>
           )}
+
+          {/* 0. Giao diện & Màu sắc (Theme) */}
+          <section className="p-4 rounded-2xl border-[1.5px] border-[#DECBD0] bg-[#FDF7F8] space-y-2.5">
+            <div className="font-bold text-sm text-[#520A1C]">
+              Giao diện &amp; Màu sắc (Theme)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  const nextDraft = { ...draft, uiTheme: 'agribank-mono' as const };
+                  setDraft(nextDraft);
+                  document.documentElement.setAttribute('data-theme', 'agribank-mono');
+                  try {
+                    window.localStorage.setItem('ahihi_ui_theme', 'agribank-mono');
+                  } catch {
+                    // ignore
+                  }
+                  await onSaveSettings({ ...nextDraft, accessRole });
+                  setStatusMsg({ type: 'ok', text: 'Đã chuyển sang giao diện Agribank Đơn Sắc 3D.' });
+                }}
+                className={`p-3 rounded-2xl text-left flex items-center gap-3 ${
+                  (draft.uiTheme || 'agribank-mono') === 'agribank-mono'
+                    ? 'glass-tab-active'
+                    : 'glass-tab'
+                }`}
+              >
+                <span className="flex items-center -space-x-1.5 shrink-0">
+                  <span className="w-5 h-5 rounded-full bg-[#AE1C3F] border-2 border-white shadow-sm" />
+                  <span className="w-5 h-5 rounded-full bg-[#FFFFFF] border-2 border-[#D8B8C1] shadow-sm" />
+                  <span className="w-5 h-5 rounded-full bg-[#6E0F27] border-2 border-white shadow-sm" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs font-extrabold truncate">
+                    Agribank Đơn Sắc 3D
+                  </span>
+                  <span
+                    className={`block text-[10px] truncate ${
+                      (draft.uiTheme || 'agribank-mono') === 'agribank-mono'
+                        ? 'text-rose-100'
+                        : 'text-[#614C52]'
+                    }`}
+                  >
+                    Mặc định • Sứ trắng &amp; Đỏ đô
+                  </span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  const nextDraft = { ...draft, uiTheme: 'liquid-mono' as const };
+                  setDraft(nextDraft);
+                  document.documentElement.setAttribute('data-theme', 'liquid-mono');
+                  try {
+                    window.localStorage.setItem('ahihi_ui_theme', 'liquid-mono');
+                  } catch {
+                    // ignore
+                  }
+                  await onSaveSettings({ ...nextDraft, accessRole });
+                  setStatusMsg({ type: 'ok', text: 'Đã chuyển sang giao diện Kính chảy Đơn sắc.' });
+                }}
+                className={`p-3 rounded-2xl text-left flex items-center gap-3 ${
+                  draft.uiTheme === 'liquid-mono' ? 'glass-tab-active' : 'glass-tab'
+                }`}
+              >
+                <span className="flex items-center -space-x-1.5 shrink-0">
+                  <span className="w-5 h-5 rounded-full bg-[#C4254B]/90 border-2 border-white/90 shadow-sm" />
+                  <span className="w-5 h-5 rounded-full bg-[#AE1C3F]/85 border-2 border-white/90 shadow-sm" />
+                  <span className="w-5 h-5 rounded-full bg-[#5E0B20]/95 border-2 border-white/90 shadow-sm" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs font-extrabold truncate">
+                    Kính chảy Đơn sắc
+                  </span>
+                  <span
+                    className={`block text-[10px] truncate ${
+                      draft.uiTheme === 'liquid-mono' ? 'text-rose-100' : 'text-[#614C52]'
+                    }`}
+                  >
+                    Kính mờ 3D • Đỏ đô Agribank
+                  </span>
+                </span>
+              </button>
+            </div>
+            <p className="text-[11px] text-[#614C52]">
+              Chạm để đổi &amp; lưu ngay giao diện theo tông màu Agribank chuẩn.
+            </p>
+          </section>
 
           {/* 1. Bảo vệ & Sao lưu dữ liệu riêng trên máy (hiện cho SHARED & OWNER) */}
           {!isViewer && (
@@ -404,7 +499,7 @@ export function SettingsModal({
           {/* 3. Nhập file .XLS trực tiếp (CHỈ OWNER) */}
           {isOwner && (
             <section className="p-4 rounded-2xl border border-rose-200 bg-rose-50/50 space-y-2.5">
-              <div className="flex items-center gap-2 font-bold text-sm text-[#8B1D3B]">
+              <div className="flex items-center gap-2 font-bold text-sm text-[#AE1C3F]">
                 <Upload className="w-4 h-4" />
                 Nạp nhanh từ file .XLS trên máy
               </div>
@@ -424,7 +519,7 @@ export function SettingsModal({
                 type="button"
                 disabled={busy}
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#8B1D3B] text-white text-sm font-semibold active:bg-[#6E142D] disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-xl bg-[#AE1C3F] text-white text-sm font-semibold active:bg-[#8A1432] disabled:opacity-50"
               >
                 {busy ? 'Đang xử lý...' : 'Chọn file .XLS / .XLSX từ thiết bị'}
               </button>
@@ -454,7 +549,7 @@ export function SettingsModal({
                 type="checkbox"
                 checked={draft.aiAnonymizeDefault}
                 onChange={(e) => setDraft({ ...draft, aiAnonymizeDefault: e.target.checked })}
-                className="w-4 h-4 accent-[#8B1D3B]"
+                className="w-4 h-4 accent-[#AE1C3F]"
               />
               Mặc định ẩn danh tên khách hàng &amp; CIF khi hỏi AI
             </label>
@@ -471,7 +566,7 @@ export function SettingsModal({
                 type="checkbox"
                 checked={draft.pinEnabled}
                 onChange={(e) => setDraft({ ...draft, pinEnabled: e.target.checked })}
-                className="w-5 h-5 accent-[#8B1D3B]"
+                className="w-5 h-5 accent-[#AE1C3F]"
               />
             </div>
             {draft.pinEnabled && (
@@ -498,7 +593,7 @@ export function SettingsModal({
           {isOwner && (
             <section className="p-4 rounded-2xl border border-slate-200 space-y-3">
               <div className="flex items-center gap-2 font-bold text-sm text-slate-800">
-                <UserCheck className="w-4 h-4 text-[#8B1D3B]" />
+                <UserCheck className="w-4 h-4 text-[#AE1C3F]" />
                 Thông tin Cán bộ tín dụng (lọc chế độ &quot;Của tôi&quot;)
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -532,7 +627,7 @@ export function SettingsModal({
           {isShared ? (
             <details className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
               <summary className="cursor-pointer font-bold text-sm text-slate-800 flex items-center gap-2 select-none">
-                <Lock className="w-4 h-4 text-[#8B1D3B]" />
+                <Lock className="w-4 h-4 text-[#AE1C3F]" />
                 Tôi là Chủ sở hữu / Lãnh đạo PGD (Mở khóa Nút 4 &amp; 5)
               </summary>
               <div className="pt-3 space-y-3">
@@ -567,7 +662,7 @@ export function SettingsModal({
                   type="button"
                   disabled={busy || !draft.gasUrl || !draft.gasApiKey}
                   onClick={handlePingAndVerify}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold disabled:opacity-40"
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#AE1C3F] text-white text-xs font-bold disabled:opacity-40"
                 >
                   Xác thực &amp; Kích hoạt quyền
                 </button>
@@ -628,7 +723,7 @@ export function SettingsModal({
                 type="button"
                 disabled={busy}
                 onClick={handleSwitchSharedClick}
-                className="w-full mt-1 py-2 px-3 rounded-xl border border-rose-200 bg-rose-50 text-[#8B1D3B] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-rose-100 disabled:opacity-50"
+                className="w-full mt-1 py-2 px-3 rounded-xl border border-rose-200 bg-rose-50 text-[#AE1C3F] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-rose-100 disabled:opacity-50"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 Chuyển về chế độ Người dùng thường (Khóa Nút 4 &amp; 5)
@@ -638,11 +733,15 @@ export function SettingsModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+        <div className="px-5 py-3 border-t border-[#DECBD0] bg-[#FDF7F8] flex justify-end gap-2">
           <button
             type="button"
-            onClick={onClose}
-            className="px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700"
+            onClick={() => {
+              const saved = settings.uiTheme === 'liquid-mono' ? 'liquid-mono' : 'agribank-mono';
+              document.documentElement.setAttribute('data-theme', saved);
+              onClose();
+            }}
+            className="px-4 py-2.5 rounded-xl btn-3d-secondary text-sm font-semibold"
           >
             Đóng
           </button>
@@ -650,7 +749,7 @@ export function SettingsModal({
             type="button"
             disabled={busy}
             onClick={handleSave}
-            className="px-5 py-2.5 rounded-xl bg-[#8B1D3B] text-white text-sm font-semibold disabled:opacity-50"
+            className="px-5 py-2.5 rounded-xl btn-3d-primary text-sm font-semibold"
           >
             Lưu cài đặt
           </button>

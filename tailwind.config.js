@@ -5,10 +5,14 @@ export default {
     extend: {
       colors: {
         agribank: {
-          DEFAULT: '#8B1D3B',
-          dark: '#6E142D',
-          light: '#FDF2F4',
-          gold: '#D97706',
+          DEFAULT: '#AE1C3F',
+          dark: '#8A1432',
+          deep: '#6E0F27',
+          bright: '#C82A50',
+          light: '#FDF7F8',
+          tint: '#F8EAEE',
+          border: '#D8B8C1',
+          gold: '#D49A24',
         },
       },
     },

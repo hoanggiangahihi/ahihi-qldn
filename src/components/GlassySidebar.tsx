@@ -68,6 +68,7 @@ interface SidebarItemDef {
   shortLabel: string;
   group: 'PRIMARY' | 'LOOKUP';
   bgStyle: string;
+  monoBgStyle: string;
   isHome?: boolean;
   subKind?: 'PROMO' | 'POLICY';
 }
@@ -78,7 +79,8 @@ const SIDEBAR_ITEMS: SidebarItemDef[] = [
     label: 'Trang chủ AHihi',
     shortLabel: 'Trang chủ',
     group: 'PRIMARY',
-    bgStyle: 'linear-gradient(155deg, #9F1F42 0%, #631129 100%)',
+    bgStyle: 'linear-gradient(155deg, #C4254B 0%, #8A1432 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #C4254B 0%, #8A1432 100%)',
     isHome: true,
   },
   {
@@ -86,42 +88,48 @@ const SIDEBAR_ITEMS: SidebarItemDef[] = [
     label: '1. Dự kiến vay',
     shortLabel: 'Dự kiến vay',
     group: 'PRIMARY',
-    bgStyle: 'linear-gradient(155deg, #0EA5E9 0%, #0369A1 100%)',
+    bgStyle: 'linear-gradient(155deg, #AE1C3F 0%, #76112A 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #AE1C3F 0%, #76112A 100%)',
   },
   {
     route: 'BTN2',
     label: '2. Note khách hàng',
     shortLabel: 'Note KH',
     group: 'PRIMARY',
-    bgStyle: 'linear-gradient(155deg, #F59E0B 0%, #C2410C 100%)',
+    bgStyle: 'linear-gradient(155deg, #AE1C3F 0%, #76112A 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #AE1C3F 0%, #76112A 100%)',
   },
   {
     route: 'BTN3',
     label: '3. Tiến độ 9 bước',
     shortLabel: 'Tiến độ 9 bước',
     group: 'PRIMARY',
-    bgStyle: 'linear-gradient(155deg, #6366F1 0%, #1E40AF 100%)',
+    bgStyle: 'linear-gradient(155deg, #AE1C3F 0%, #76112A 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #AE1C3F 0%, #76112A 100%)',
   },
   {
     route: 'BTN4',
     label: '4. Quản lý khoản vay',
     shortLabel: 'Quản lý vay',
     group: 'PRIMARY',
-    bgStyle: 'linear-gradient(155deg, #A8244A 0%, #661029 100%)',
+    bgStyle: 'linear-gradient(155deg, #C4254B 0%, #8A1432 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #C4254B 0%, #8A1432 100%)',
   },
   {
     route: 'BTN5',
     label: '5. Việc sau cho vay',
     shortLabel: 'Sau cho vay',
     group: 'PRIMARY',
-    bgStyle: 'linear-gradient(155deg, #10B981 0%, #0F766E 100%)',
+    bgStyle: 'linear-gradient(155deg, #8A1432 0%, #580B1F 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #8A1432 0%, #580B1F 100%)',
   },
   {
     route: 'BTN6',
     label: '6. Gói vay ưu đãi & LS',
     shortLabel: 'Gói ưu đãi',
     group: 'LOOKUP',
-    bgStyle: 'linear-gradient(155deg, #A855F7 0%, #7E22CE 100%)',
+    bgStyle: 'linear-gradient(155deg, #8A1432 0%, #580B1F 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #8A1432 0%, #580B1F 100%)',
     subKind: 'PROMO',
   },
   {
@@ -129,14 +137,16 @@ const SIDEBAR_ITEMS: SidebarItemDef[] = [
     label: '7. Màn hình ít dùng',
     shortLabel: 'Ít dùng',
     group: 'LOOKUP',
-    bgStyle: 'linear-gradient(155deg, #14B8A6 0%, #0E7490 100%)',
+    bgStyle: 'linear-gradient(155deg, #8A1432 0%, #580B1F 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #8A1432 0%, #580B1F 100%)',
   },
   {
     route: 'BTN8',
     label: '8. Quy chế & TSBĐ',
     shortLabel: 'Quy chế',
     group: 'LOOKUP',
-    bgStyle: 'linear-gradient(155deg, #06B6D4 0%, #0E7490 100%)',
+    bgStyle: 'linear-gradient(155deg, #8A1432 0%, #580B1F 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #8A1432 0%, #580B1F 100%)',
     subKind: 'POLICY',
   },
   {
@@ -144,7 +154,8 @@ const SIDEBAR_ITEMS: SidebarItemDef[] = [
     label: '9. Khoán KPI & Lương',
     shortLabel: 'Khoán 2027',
     group: 'LOOKUP',
-    bgStyle: 'linear-gradient(155deg, #0284C7 0%, #102A43 100%)',
+    bgStyle: 'linear-gradient(155deg, #8A1432 0%, #580B1F 100%)',
+    monoBgStyle: 'linear-gradient(155deg, #8A1432 0%, #580B1F 100%)',
   },
 ];
 
@@ -536,9 +547,9 @@ export function GlassySidebar({
         type="button"
         aria-label="Mở lại thanh điều hướng Glassy SideBar"
         onClick={() => setMobileTucked(false)}
-        className="md:hidden fixed left-0 top-1/2 -translate-y-1/2 z-40 glassy-sidebar-edge-handle w-7 h-[72px] flex flex-col items-center justify-center gap-0.5 text-[#5B3F28]"
+        className="md:hidden fixed left-0 top-1/2 -translate-y-1/2 z-40 glassy-sidebar-edge-handle w-7 h-[72px] flex flex-col items-center justify-center gap-0.5 text-[#520A1C]"
       >
-        <span className="text-[10px] font-black text-[#8B1D3B] leading-none">AHi</span>
+        <span className="text-[10px] font-black text-[#AE1C3F] leading-none">AHi</span>
         <ChevronRight className="w-4 h-4" />
       </button>
     );
@@ -553,7 +564,7 @@ export function GlassySidebar({
         <div
           aria-hidden="true"
           onClick={closeExpanded}
-          className="fixed inset-0 z-40 bg-[#2b1d12]/20 backdrop-blur-[2px] transition-opacity duration-200"
+          className="fixed inset-0 z-40 bg-[#2A0912]/25 backdrop-blur-[2px] transition-opacity duration-200"
         />
       )}
 
@@ -562,7 +573,7 @@ export function GlassySidebar({
         <div
           aria-hidden="true"
           onClick={() => setMobileTucked(true)}
-          className="md:hidden fixed inset-0 z-40 bg-[#2b1d12]/25 backdrop-blur-[2px] transition-opacity duration-200"
+          className="md:hidden fixed inset-0 z-40 bg-[#2A0912]/25 backdrop-blur-[2px] transition-opacity duration-200"
         />
       )}
 
@@ -609,12 +620,12 @@ export function GlassySidebar({
                 aria-label="Tìm nhanh"
                 title="Tìm nhanh (⌘K)"
                 onClick={openAndFocusSearch}
-                className="w-[40px] h-[40px] md:w-[48px] md:h-[48px] shrink-0 rounded-full flex items-center justify-center text-[#5B3F28] bg-white/80 border border-white/95 shadow-sm hover:bg-white hover:scale-105 active:scale-95 transition-all"
+                className="w-[40px] h-[40px] md:w-[48px] md:h-[48px] shrink-0 rounded-full flex items-center justify-center text-[#520A1C] btn-3d-secondary"
               >
                 <Search className="w-4 h-4 md:w-5 md:h-5" />
               </button>
 
-              <div className="w-14 md:w-20 h-px bg-[#6f4f36]/20 shrink-0 my-0.5" />
+              <div className="w-14 md:w-20 h-px bg-[#AE1C3F]/20 shrink-0 my-0.5" />
 
               {/* Danh sách icon các mục nghiệp vụ */}
               {visibleItems.map((item) => {
@@ -636,14 +647,19 @@ export function GlassySidebar({
                       aria-label={ownerLocked ? `${item.label} (Chủ sở hữu)` : item.label}
                       aria-current={isActive ? 'page' : undefined}
                       onClick={() => handleSelectRoute(item.route)}
-                      className={`glassy-sidebar-icon w-[78px] h-[50px] md:w-[104px] md:h-[64px] flex flex-col items-center justify-center gap-0.5 md:gap-1 px-1.5 ${
+                      className={`glassy-sidebar-icon nav-item-bg w-[78px] h-[50px] md:w-[104px] md:h-[64px] flex flex-col items-center justify-center gap-0.5 md:gap-1 px-1.5 ${
                         isActive
                           ? 'glassy-sidebar-icon-active'
                           : ownerLocked
                             ? 'opacity-60 hover:opacity-85 active:scale-95'
                             : 'hover:scale-105 active:scale-95'
                       }`}
-                      style={{ background: item.bgStyle }}
+                      style={
+                        {
+                          '--item-bg-mono': item.monoBgStyle,
+                          '--item-bg-classic': item.bgStyle,
+                        } as CSSProperties
+                      }
                     >
                       {renderRailIcon(item.route)}
                       <span className="text-[8.5px] md:text-[10px] font-extrabold text-white/95 leading-none text-center line-clamp-1 drop-shadow-sm">
@@ -666,7 +682,7 @@ export function GlassySidebar({
                 );
               })}
 
-              <div className="w-14 md:w-20 h-px bg-[#6f4f36]/20 shrink-0 my-0.5" />
+              <div className="w-14 md:w-20 h-px bg-[#AE1C3F]/20 shrink-0 my-0.5" />
 
               {/* Tác vụ nhanh đáy rail */}
               <button
@@ -674,7 +690,7 @@ export function GlassySidebar({
                 aria-label="Hỏi AI"
                 title="Hỏi AI"
                 onClick={onOpenAi}
-                className="w-[40px] h-[40px] md:w-[48px] md:h-[48px] shrink-0 rounded-full flex items-center justify-center text-[#7c3f00] bg-gradient-to-br from-amber-200/95 to-amber-400/90 border border-white/90 shadow-sm hover:scale-105 active:scale-95 transition-all"
+                className="w-[40px] h-[40px] md:w-[48px] md:h-[48px] shrink-0 rounded-full flex items-center justify-center glass-header-btn-gold"
               >
                 <Sparkles className="w-4 h-4 md:w-5 md:h-5" />
               </button>
@@ -684,10 +700,8 @@ export function GlassySidebar({
                 aria-label={privacyMode ? 'Hiện số tiền' : 'Ẩn số tiền'}
                 title={privacyMode ? 'Hiện số tiền' : 'Ẩn số tiền'}
                 onClick={onTogglePrivacy}
-                className={`w-[40px] h-[40px] md:w-[48px] md:h-[48px] shrink-0 rounded-full flex items-center justify-center border shadow-sm transition-all hover:scale-105 active:scale-95 ${
-                  privacyMode
-                    ? 'bg-[#8B1D3B] text-white border-white/80'
-                    : 'bg-white/75 text-[#5B3F28] border-white/90'
+                className={`w-[40px] h-[40px] md:w-[48px] md:h-[48px] shrink-0 rounded-full flex items-center justify-center ${
+                  privacyMode ? 'btn-3d-primary' : 'btn-3d-secondary text-[#520A1C]'
                 }`}
               >
                 {privacyMode ? (
@@ -702,7 +716,7 @@ export function GlassySidebar({
                 aria-label="Cài đặt"
                 title="Cài đặt"
                 onClick={onOpenSettings}
-                className="w-[40px] h-[40px] md:w-[48px] md:h-[48px] shrink-0 rounded-full flex items-center justify-center text-[#5B3F28] bg-white/75 border border-white/90 shadow-sm hover:bg-white hover:scale-105 active:scale-95 transition-all"
+                className="w-[40px] h-[40px] md:w-[48px] md:h-[48px] shrink-0 rounded-full flex items-center justify-center text-[#520A1C] btn-3d-secondary"
               >
                 <Settings className="w-4 h-4 md:w-5 md:h-5" />
               </button>
@@ -712,7 +726,7 @@ export function GlassySidebar({
                 type="button"
                 aria-label="Thu thanh điều hướng vào mép trái"
                 onClick={() => setMobileTucked(true)}
-                className="md:hidden w-[52px] h-[28px] shrink-0 rounded-full flex items-center justify-center text-[#5B3F28]/85 bg-white/55 border border-white/80 active:scale-95 transition-all"
+                className="md:hidden w-[52px] h-[28px] shrink-0 rounded-full flex items-center justify-center text-[#520A1C] btn-3d-secondary"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -731,20 +745,20 @@ export function GlassySidebar({
                 >
                   <div
                     className="glassy-sidebar-icon-sm w-9 h-9 shrink-0 flex items-center justify-center"
-                    style={{ background: 'linear-gradient(155deg, #9F1F42 0%, #631129 100%)' }}
+                    style={{ background: 'linear-gradient(155deg, #C4254B 0%, #8A1432 100%)' }}
                   >
                     <span className="text-[12px] font-black text-white">AHi</span>
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[15px] font-extrabold text-[#362417] truncate">
+                      <span className="text-[15px] font-extrabold text-[#520A1C] truncate">
                         AHihi Mobile
                       </span>
-                      <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-wide bg-gradient-to-r from-[#A8244A] to-[#7A1734] text-white shrink-0">
+                      <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-wide bg-gradient-to-r from-[#C4254B] to-[#8A1432] text-white shrink-0">
                         {isViewer ? 'VIEWER' : isShared ? 'SHARED' : 'CBTD'}
                       </span>
                     </div>
-                    <p className="text-[11px] font-medium text-[#6f523a] truncate">
+                    <p className="text-[11px] font-medium text-[#614C52] truncate">
                       QLDN Agribank
                     </p>
                   </div>
@@ -764,11 +778,11 @@ export function GlassySidebar({
               <button
                 type="button"
                 onClick={openAndFocusSearch}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[13px] font-semibold text-[#7a5b42] bg-white/60 border border-white/85 shadow-inner hover:bg-white/85 hover:text-[#362417] transition-colors shrink-0"
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[13px] font-semibold text-[#614C52] bg-white/90 border-[1.5px] border-[#D8B8C1] shadow-sm hover:bg-white hover:border-[#AE1C3F] hover:text-[#520A1C] transition-colors shrink-0"
               >
-                <Search className="w-3.5 h-3.5 text-[#8B1D3B] shrink-0" />
+                <Search className="w-3.5 h-3.5 text-[#AE1C3F] shrink-0" />
                 <span className="flex-1 text-left truncate">Tìm KH, quy chế, gói vay...</span>
-                <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold text-[#7a5b42] bg-white/70 border border-white/80 shrink-0">
+                <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold text-[#614C52] bg-[#F8EAEE] border border-[#DEC2CA] shrink-0">
                   ⌘K
                 </span>
               </button>
@@ -777,11 +791,11 @@ export function GlassySidebar({
               <div className="glassy-sidebar-scroll flex-1 overflow-y-auto pr-0.5 space-y-3">
                 {normalizedQuery ? (
                   <div className="space-y-1">
-                    <div className="px-2 text-[10px] font-extrabold uppercase tracking-wider text-[#7a5b42]">
+                    <div className="px-2 text-[10px] font-extrabold uppercase tracking-wider text-[#614C52]">
                       Kết quả tìm kiếm ({searchResults.length})
                     </div>
                     {searchResults.length === 0 ? (
-                      <div className="px-3 py-4 text-center text-xs text-[#7a5b42]">
+                      <div className="px-3 py-4 text-center text-xs text-[#614C52]">
                         Không tìm thấy mục phù hợp.
                       </div>
                     ) : (
@@ -794,15 +808,15 @@ export function GlassySidebar({
                         >
                           <div
                             className="glassy-sidebar-icon-sm w-7 h-7 shrink-0 flex items-center justify-center"
-                            style={{ background: res.bgStyle }}
+                            style={{ background: 'linear-gradient(155deg, #AE1C3F 0%, #76112A 100%)' }}
                           >
                             {res.icon}
                           </div>
                           <div className="min-w-0">
-                            <div className="text-[13px] font-bold text-[#362417] truncate">
+                            <div className="text-[13px] font-bold text-[#231418] truncate">
                               {res.label}
                             </div>
-                            <div className="text-[10px] text-[#7a5b42] truncate">
+                            <div className="text-[10px] text-[#614C52] truncate">
                               {res.subtitle}
                             </div>
                           </div>
@@ -814,7 +828,7 @@ export function GlassySidebar({
                   <>
                     {/* Nhóm 1: Tác vụ chính */}
                     <div className="space-y-0.5">
-                      <div className="px-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-[#7a5b42]">
+                      <div className="px-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-[#614C52]">
                         Tác vụ chính
                       </div>
                       {primaryItems.map((item) => {
@@ -831,25 +845,30 @@ export function GlassySidebar({
                             } ${ownerLocked ? 'opacity-65' : ''}`}
                           >
                             <div
-                              className="glassy-sidebar-icon-sm w-7 h-7 shrink-0 flex items-center justify-center"
-                              style={{ background: item.bgStyle }}
+                              className="glassy-sidebar-icon-sm nav-item-bg w-7 h-7 shrink-0 flex items-center justify-center"
+                              style={
+                                {
+                                  '--item-bg-mono': item.monoBgStyle,
+                                  '--item-bg-classic': item.bgStyle,
+                                } as CSSProperties
+                              }
                             >
                               {renderSmallIcon(item.route)}
                             </div>
                             <span
                               className={`flex-1 text-[13px] truncate ${
                                 isActive
-                                  ? 'font-extrabold text-[#362417]'
-                                  : 'font-semibold text-[#4b3524]'
+                                  ? 'font-extrabold text-[#AE1C3F]'
+                                  : 'font-semibold text-[#231418]'
                               }`}
                             >
                               {item.label}
                             </span>
                             {ownerLocked && (
-                              <Lock className="w-3.5 h-3.5 text-[#7a5b42] shrink-0" />
+                              <Lock className="w-3.5 h-3.5 text-[#614C52] shrink-0" />
                             )}
                             {badge > 0 && (
-                              <span className="px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black leading-none tabular-nums shadow-sm">
+                              <span className="px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black leading-none tabular-nums shadow-sm">
                                 {badge > 99 ? '99+' : badge}
                               </span>
                             )}
@@ -860,7 +879,7 @@ export function GlassySidebar({
 
                     {/* Nhóm 2: Tra cứu & Nghiệp vụ */}
                     <div className="space-y-0.5">
-                      <div className="px-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-[#7a5b42]">
+                      <div className="px-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-[#614C52]">
                         Tra cứu &amp; Nghiệp vụ
                       </div>
                       {lookupItems.map((item) => {
@@ -880,16 +899,21 @@ export function GlassySidebar({
                                 className="flex-1 flex items-center gap-2.5 px-2.5 py-1.5 text-left min-w-0"
                               >
                                 <div
-                                  className="glassy-sidebar-icon-sm w-7 h-7 shrink-0 flex items-center justify-center"
-                                  style={{ background: item.bgStyle }}
+                                  className="glassy-sidebar-icon-sm nav-item-bg w-7 h-7 shrink-0 flex items-center justify-center"
+                                  style={
+                                    {
+                                      '--item-bg-mono': item.monoBgStyle,
+                                      '--item-bg-classic': item.bgStyle,
+                                    } as CSSProperties
+                                  }
                                 >
                                   {renderSmallIcon(item.route)}
                                 </div>
                                 <span
                                   className={`flex-1 text-[13px] truncate ${
                                     isActive
-                                      ? 'font-extrabold text-[#362417]'
-                                      : 'font-semibold text-[#4b3524]'
+                                      ? 'font-extrabold text-[#AE1C3F]'
+                                      : 'font-semibold text-[#231418]'
                                   }`}
                                 >
                                   {item.label}
@@ -905,7 +929,7 @@ export function GlassySidebar({
                                       [item.route]: !prev[item.route],
                                     }))
                                   }
-                                  className="p-2 text-[#6f523a] hover:text-[#362417] transition-transform"
+                                  className="p-2 text-[#614C52] hover:text-[#AE1C3F] transition-transform"
                                 >
                                   <ChevronDown
                                     className={`w-3.5 h-3.5 transition-transform duration-200 ${
@@ -917,13 +941,13 @@ export function GlassySidebar({
                             </div>
 
                             {subs.length > 0 && isSubOpen && (
-                              <div className="ml-9 pl-2.5 border-l border-[#8f6d52]/25 space-y-0.5 py-0.5">
+                              <div className="ml-9 pl-2.5 border-l border-[#AE1C3F]/25 space-y-0.5 py-0.5">
                                 {subs.map((sub) => (
                                   <button
                                     key={sub.id}
                                     type="button"
                                     onClick={() => handleSelectSubItem(sub)}
-                                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-[12px] font-semibold text-[#5b3f28] hover:bg-white/60 hover:text-[#8B1D3B] transition-colors"
+                                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-[12px] font-semibold text-[#520A1C] hover:bg-white hover:text-[#AE1C3F] transition-colors"
                                   >
                                     {sub.label}
                                   </button>
@@ -942,10 +966,10 @@ export function GlassySidebar({
               <div className="glassy-sidebar-widget p-2.5 space-y-2 shrink-0">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#7a5b42] truncate">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#614C52] truncate">
                       {isShared ? 'Dữ liệu riêng trên máy' : scopeLabel}
                     </div>
-                    <div className="text-[14px] font-extrabold text-[#362417] tabular-nums truncate">
+                    <div className="text-[14px] font-extrabold text-[#520A1C] tabular-nums truncate">
                       {isShared
                         ? `${sharedNotesCount} note • ${sharedCasesCount} hồ sơ`
                         : hasData
@@ -953,7 +977,7 @@ export function GlassySidebar({
                           : 'Chưa nạp dữ liệu'}
                     </div>
                     {!isShared && hasData && (
-                      <div className="text-[10px] font-semibold text-[#6f523a] tabular-nums">
+                      <div className="text-[10px] font-semibold text-[#614C52] tabular-nums">
                         {kpi.totalCustomers} KH
                         {overdueCount > 0 ? ` • ${overdueCount} quá hạn` : ' • Ổn định'}
                       </div>
@@ -968,7 +992,7 @@ export function GlassySidebar({
                       closeExpanded();
                       onOpenAi();
                     }}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl text-[11px] font-extrabold text-[#3b2100] bg-gradient-to-br from-amber-300 to-amber-400 border border-white/85 shadow-sm hover:brightness-105 active:scale-95 transition-all"
+                    className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl text-[11px] font-extrabold glass-header-btn-gold"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     Hỏi AI
@@ -980,7 +1004,7 @@ export function GlassySidebar({
                       onClick={() => {
                         void onSyncDrive();
                       }}
-                      className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl text-[11px] font-bold text-[#3b2819] bg-white/75 border border-white/95 shadow-sm hover:bg-white active:scale-95 disabled:opacity-60 transition-all"
+                      className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl text-[11px] font-bold btn-3d-secondary"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
                       Đồng bộ
@@ -991,11 +1015,11 @@ export function GlassySidebar({
 
               {/* Dòng công tắc Chế độ riêng tư */}
               <div className="flex items-center justify-between px-1.5 py-0.5 shrink-0">
-                <div className="flex items-center gap-2 text-[12px] font-bold text-[#4b3524]">
+                <div className="flex items-center gap-2 text-[12px] font-bold text-[#231418]">
                   {privacyMode ? (
-                    <EyeOff className="w-3.5 h-3.5 text-[#8B1D3B]" />
+                    <EyeOff className="w-3.5 h-3.5 text-[#AE1C3F]" />
                   ) : (
-                    <Eye className="w-3.5 h-3.5 text-[#6f523a]" />
+                    <Eye className="w-3.5 h-3.5 text-[#614C52]" />
                   )}
                   <span>Ẩn số tiền</span>
                 </div>
@@ -1007,8 +1031,8 @@ export function GlassySidebar({
                   onClick={onTogglePrivacy}
                   className={`relative w-10 h-5 rounded-full transition-colors duration-200 border ${
                     privacyMode
-                      ? 'bg-[#8B1D3B] border-[#8B1D3B]'
-                      : 'bg-[#cbb6a0]/70 border-white/80'
+                      ? 'bg-[#AE1C3F] border-[#6E0F27]'
+                      : 'bg-[#D8B8C1] border-[#C9A3AE]'
                   }`}
                 >
                   <span
@@ -1026,7 +1050,7 @@ export function GlassySidebar({
                     closeExpanded();
                     onHideSidebarShowTiles();
                   }}
-                  className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-[12px] font-bold text-[#4b3524] bg-white/70 border border-white/95 shadow-sm hover:bg-white hover:text-[#8B1D3B] active:scale-[0.98] transition-all shrink-0"
+                  className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-[12px] font-bold btn-3d-secondary shrink-0"
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
                   <span>Hiện 8 nút &amp; Ẩn Sidebar</span>
@@ -1034,16 +1058,16 @@ export function GlassySidebar({
               )}
 
               {/* Footer hồ sơ */}
-              <div className="pt-2 border-t border-[#8f6d52]/20 flex items-center justify-between gap-2 shrink-0">
+              <div className="pt-2 border-t border-[#AE1C3F]/20 flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#9F1F42] to-[#631129] border border-white/90 shadow-sm flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#C4254B] to-[#8A1432] border border-white/90 shadow-sm flex items-center justify-center shrink-0">
                     <User className="w-4 h-4 text-white" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[12px] font-extrabold text-[#362417] truncate">
+                    <div className="text-[12px] font-extrabold text-[#520A1C] truncate">
                       {isShared ? 'Người dùng' : scopeLabel}
                     </div>
-                    <div className="text-[10px] text-[#7a5b42] truncate">
+                    <div className="text-[10px] text-[#614C52] truncate">
                       {isViewer
                         ? 'Chế độ Chỉ xem'
                         : isShared
@@ -1062,7 +1086,7 @@ export function GlassySidebar({
                       closeExpanded();
                       onOpenSettings();
                     }}
-                    className="p-1.5 rounded-xl bg-white/65 border border-white/90 text-[#4b3524] hover:bg-white transition-colors"
+                    className="p-1.5 rounded-xl btn-3d-secondary"
                   >
                     <Settings className="w-3.5 h-3.5" />
                   </button>
@@ -1075,7 +1099,7 @@ export function GlassySidebar({
                         closeExpanded();
                         onLockNow();
                       }}
-                      className="p-1.5 rounded-xl bg-white/65 border border-white/90 text-[#4b3524] hover:bg-white transition-colors"
+                      className="p-1.5 rounded-xl btn-3d-secondary"
                     >
                       <Lock className="w-3.5 h-3.5" />
                     </button>
@@ -1109,7 +1133,7 @@ export function GlassySidebar({
                   } as CSSProperties
                 }
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-[#A8244A]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#AE1C3F]" />
                 <span>{sub.label}</span>
               </button>
             ))
@@ -1121,7 +1145,7 @@ export function GlassySidebar({
                   : hoveredItem.label}
               </span>
               {isItemOwnerLocked(hoveredItem.route) && (
-                <Lock className="w-3 h-3 text-[#7a5b42]" />
+                <Lock className="w-3 h-3 text-[#614C52]" />
               )}
               {getBadgeCount(hoveredItem.route) > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black leading-none tabular-nums">

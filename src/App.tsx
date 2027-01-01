@@ -267,6 +267,21 @@ export function App() {
     });
   }, [todayISO]);
 
+  // Đồng bộ theme giao diện lên <html>, localStorage và meta theme-color
+  useEffect(() => {
+    const activeTheme = settings.uiTheme === 'liquid-mono' ? 'liquid-mono' : 'agribank-mono';
+    document.documentElement.setAttribute('data-theme', activeTheme);
+    try {
+      window.localStorage.setItem('ahihi_ui_theme', activeTheme);
+    } catch {
+      // ignore storage errors
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', '#AE1C3F');
+    }
+  }, [settings.uiTheme]);
+
   // Kiểm tra bản cập nhật mới từ GitHub Pages khi mở app & khi quay lại tab
   useEffect(() => {
     let lastChecked = 0;
@@ -1414,7 +1429,7 @@ export function App() {
             className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 bg-[#8B1D3B] text-white font-bold text-base">
+            <div className="px-5 py-4 bg-gradient-to-r from-[#BA2045] to-[#8A1432] text-white font-bold text-base border-b border-[#6E0F27]">
               🔒 Chức năng dành riêng cho Chủ sở hữu
             </div>
             <div className="p-5 space-y-3 text-sm text-slate-700 leading-relaxed">
@@ -1434,7 +1449,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setLockedFeatureModal(null)}
-                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700"
+                className="px-4 py-2 rounded-xl btn-3d-secondary text-xs font-bold"
               >
                 Đóng
               </button>
@@ -1444,7 +1459,7 @@ export function App() {
                   setLockedFeatureModal(null);
                   setSettingsOpen(true);
                 }}
-                className="px-4 py-2 rounded-xl bg-[#8B1D3B] text-white text-xs font-bold"
+                className="px-4 py-2 rounded-xl btn-3d-primary text-xs font-bold"
               >
                 Tôi là Chủ sở hữu (Cài đặt)
               </button>

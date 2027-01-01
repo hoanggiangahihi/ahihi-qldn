@@ -252,7 +252,7 @@ export function HomeDashboard({
   const renderTileFooter = (route: ActiveRoute) => {
     if (isShared && (route === 'BTN4' || route === 'BTN5')) {
       return (
-        <div className="text-xs text-white/90 mt-1 line-clamp-2 flex items-center gap-1">
+        <div className="text-xs glass-tile-desc mt-1 line-clamp-2 flex items-center gap-1">
           <Lock className="w-3.5 h-3.5 shrink-0" />
           <span>Chức năng dành cho Chủ sở hữu</span>
         </div>
@@ -261,7 +261,7 @@ export function HomeDashboard({
     switch (route) {
       case 'BTN1':
         return (
-          <div className="text-xs text-sky-50/90 mt-1 line-clamp-2">
+          <div className="text-xs glass-tile-desc mt-1 line-clamp-2">
             {isViewer
               ? 'Tính nhanh gốc lãi, DSR & xuất Excel'
               : savedPlansCount > 0
@@ -271,7 +271,7 @@ export function HomeDashboard({
         );
       case 'BTN2':
         return (
-          <div className="text-xs text-amber-50/90 mt-1 line-clamp-2">
+          <div className="text-xs glass-tile-desc mt-1 line-clamp-2">
             {notesCount > 0
               ? `${notesCount} ghi chú nhanh • Điều khoản theo hồ sơ`
               : 'Ghi chú nhanh & chốt điều kiện làm hồ sơ'}
@@ -279,7 +279,7 @@ export function HomeDashboard({
         );
       case 'BTN3':
         return (
-          <div className="text-xs text-indigo-50/90 mt-1 line-clamp-2">
+          <div className="text-xs glass-tile-desc mt-1 line-clamp-2">
             {activeCasesCount > 0
               ? `${activeCasesCount} hồ sơ đang chạy • Bổ sung dần`
               : 'Checklist 9 bước & nhắc giấy tờ Zalo'}
@@ -288,18 +288,18 @@ export function HomeDashboard({
       case 'BTN4':
         return hasData ? (
           <div className="flex flex-wrap gap-1 mt-1.5 text-[11px] font-bold tabular-nums">
-            <span className="px-2 py-0.5 rounded-full bg-red-500/90 border border-white/30 shadow-sm">
+            <span className="px-2 py-0.5 rounded-full bg-red-600 text-white border border-white/40 shadow-sm">
               Quá hạn {kpi.overdueLdss}
             </span>
             <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 border border-white/50 shadow-sm">
               Tháng này {kpi.thisMonthLdss}
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-white/20 border border-white/25">
+            <span className="px-2 py-0.5 rounded-full glass-tile-pill-muted">
               LAV {kpi.expiringLavs}
             </span>
           </div>
         ) : (
-          <div className="text-xs text-rose-50/90 mt-1">
+          <div className="text-xs glass-tile-desc mt-1">
             LDS đến hạn, LAV hết hạn & Xuất Excel
           </div>
         );
@@ -307,12 +307,12 @@ export function HomeDashboard({
         return postLoanSummary.totalUrgent > 0 ? (
           <div className="flex flex-wrap gap-1 mt-1.5 text-[11px] font-bold tabular-nums">
             {postLoanSummary.check30Urgent > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 border border-white/50 shadow-sm">
+              <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 border border-amber-500/40 shadow-sm">
                 KT30d {postLoanSummary.check30Urgent}
               </span>
             )}
             {postLoanSummary.revalUrgent > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-red-500/90 border border-white/30 shadow-sm">
+              <span className="px-2 py-0.5 rounded-full bg-red-600 text-white border border-red-700/30 shadow-sm">
                 ĐGL {postLoanSummary.revalUrgent}
               </span>
             )}
@@ -320,7 +320,7 @@ export function HomeDashboard({
               postLoanSummary.periodicUrgent +
               postLoanSummary.pendingDocsUrgent >
               0 && (
-              <span className="px-2 py-0.5 rounded-full bg-white/20 border border-white/25">
+              <span className="px-2 py-0.5 rounded-full glass-tile-pill-muted">
                 Khác{' '}
                 {postLoanSummary.insuranceUrgent +
                   postLoanSummary.periodicUrgent +
@@ -329,13 +329,13 @@ export function HomeDashboard({
             )}
           </div>
         ) : (
-          <div className="text-xs text-emerald-50/90 mt-1 line-clamp-2">
+          <div className="text-xs glass-tile-desc mt-1 line-clamp-2">
             KT 30 ngày, ĐGL 12 tháng, BH TSBD & hồ sơ nợ
           </div>
         );
       case 'BTN6':
         return (
-          <div className="text-xs text-purple-50/90 mt-1 line-clamp-2">
+          <div className="text-xs glass-tile-desc mt-1 line-clamp-2">
             {isViewer
               ? `${promoCount} gói • LS huy động & Tính NIM`
               : `${promoCount} gói đang lưu • Đưa thẳng vào Nút 1`}
@@ -343,7 +343,7 @@ export function HomeDashboard({
         );
       case 'BTN7':
         return (
-          <div className="text-xs text-teal-50/90 mt-1 line-clamp-2">
+          <div className="text-xs glass-tile-desc mt-1 line-clamp-2">
             {bankScreensCount > 0
               ? `${bankScreensCount} màn hình • Mã DPCB20, DPTP06...`
               : 'Ghi chú mã màn hình phần mềm ngân hàng'}
@@ -351,10 +351,16 @@ export function HomeDashboard({
         );
       case 'BTN8':
         return (
-          <div className="text-xs text-cyan-50/90 mt-1 line-clamp-2">
+          <div className="text-xs glass-tile-desc mt-1 line-clamp-2">
             {policyCount > 0
               ? `${policyCount} văn bản/điều khoản • Sàng lọc & LTV`
               : 'Tra cứu quy chế cho vay, TSBĐ & sàng lọc gói'}
+          </div>
+        );
+      case 'BTN9':
+        return (
+          <div className="text-xs glass-tile-desc mt-1 line-clamp-2">
+            Tính điểm KPI, lương kỳ 1/2 & quyết toán 2027
           </div>
         );
       default:
@@ -517,7 +523,7 @@ export function HomeDashboard({
                   aria-label="Lọc theo CBTD"
                   value={selectedOfficer}
                   onChange={(e) => onChangeOfficer(e.target.value)}
-                  className="max-w-full min-w-0 px-3 py-1.5 rounded-full bg-white/15 border border-white/30 text-white text-base sm:text-xs font-bold focus:outline-none focus:bg-[#6E142D]"
+                  className="max-w-full min-w-0 px-3 py-1.5 rounded-full bg-white/15 border border-white/30 text-white text-base sm:text-xs font-bold focus:outline-none focus:bg-[#8A1432]"
                 >
                   <option value="" className="text-slate-900">
                     Tất cả CBTD ({officers.length})
@@ -570,14 +576,14 @@ export function HomeDashboard({
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="flex-1 sm:flex-none px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold"
+                className="flex-1 sm:flex-none px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold border-[1.5px] border-amber-800 shadow-[0_2px_0_#78350f] active:translate-y-0.5"
               >
                 Sao lưu ngay
               </button>
               <button
                 type="button"
                 onClick={dismissIosTip}
-                className="px-3 py-1.5 rounded-xl border border-amber-300 bg-white text-amber-900 text-xs font-bold"
+                className="px-3 py-1.5 rounded-xl btn-3d-secondary text-xs font-bold"
               >
                 Đã hiểu
               </button>
@@ -589,7 +595,7 @@ export function HomeDashboard({
         {!isShared && !hasData && (
           <div className="glass-surface-card rounded-[28px] p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <h2 className="font-extrabold text-base text-[#8B1D3B]">
+              <h2 className="font-extrabold text-base text-[#AE1C3F]">
                 Chưa có dữ liệu Sao kê dư nợ
               </h2>
               <p className="text-xs text-slate-600 mt-1">
@@ -646,7 +652,7 @@ export function HomeDashboard({
           <div className="glass-surface-card rounded-[28px] p-4 sm:p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="font-extrabold text-base sm:text-lg text-[#8B1D3B]">
+                <h2 className="font-extrabold text-base sm:text-lg text-[#AE1C3F]">
                   Chế độ Sidebar dọc
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600 mt-1">
@@ -687,7 +693,7 @@ export function HomeDashboard({
                 </div>
                 <div className="rounded-2xl bg-white/75 border border-white/95 p-3 shadow-sm">
                   <div className="text-[11px] font-bold text-slate-500">Ưu đãi &amp; Quy chế</div>
-                  <div className="text-sm sm:text-base font-extrabold text-[#8B1D3B] mt-0.5 tabular-nums">
+                  <div className="text-sm sm:text-base font-extrabold text-[#AE1C3F] mt-0.5 tabular-nums">
                     {promoCount} gói • {policyCount} VB
                   </div>
                 </div>
@@ -720,7 +726,7 @@ export function HomeDashboard({
                   <div className="text-[11px] font-bold text-slate-500">
                     {isViewer ? 'Gói ưu đãi' : 'Việc sau cho vay'}
                   </div>
-                  <div className="text-sm sm:text-base font-extrabold text-[#8B1D3B] mt-0.5 tabular-nums">
+                  <div className="text-sm sm:text-base font-extrabold text-[#AE1C3F] mt-0.5 tabular-nums">
                     {isViewer ? `${promoCount} gói` : `${postLoanSummary.totalUrgent} việc gấp`}
                   </div>
                 </div>
@@ -794,12 +800,14 @@ export function HomeDashboard({
                   onClick={() => handleTileSelect(tile.route)}
                   style={tileStyle}
                   className={`min-h-[150px] md:min-h-[172px] glass-tile-3d ${tile.themeClass} ${
+                    tile.route === 'BTN4' ? 'glass-tile-featured' : ''
+                  } ${
                     isLaunching ? 'is-launching' : ''
-                  } ${isTileLocked ? 'opacity-75' : ''} text-white p-4 text-left flex flex-col justify-between focus:outline-none`}
+                  } ${isTileLocked ? 'opacity-75' : ''} p-4 text-left flex flex-col justify-between focus:outline-none`}
                 >
                   <div className="relative z-[2] flex items-start justify-between gap-2">
                     <div
-                      className="w-12 h-12 glass-icon-3d text-amber-200 flex items-center justify-center"
+                      className="w-12 h-12 glass-icon-3d flex items-center justify-center"
                       style={{
                         transform: `translate3d(0, ${iconLift}px, 0) scale(${iconScale})`,
                       }}
@@ -807,8 +815,10 @@ export function HomeDashboard({
                       {isTileLocked ? <Lock className="w-5 h-5" /> : tile.icon}
                     </div>
                     <span
-                      className={`px-2.5 py-0.5 glass-badge-3d text-[11px] font-extrabold ${
-                        isTileLocked ? 'bg-slate-900/45 border-white/40' : ''
+                      className={`px-2.5 py-0.5 text-[11px] font-extrabold ${
+                        isTileLocked
+                          ? 'rounded-full bg-slate-800 text-white border border-white/60 shadow-sm'
+                          : 'glass-badge-3d'
                       }`}
                     >
                       {isTileLocked ? '🔒 Chủ sở hữu' : 'Sẵn sàng'}
@@ -816,7 +826,7 @@ export function HomeDashboard({
                   </div>
 
                   <div className="relative z-[2]">
-                    <div className="font-extrabold text-sm md:text-base leading-snug drop-shadow-sm">
+                    <div className="font-extrabold text-sm md:text-base leading-snug glass-tile-title">
                       {tile.title}
                     </div>
                     {renderTileFooter(tile.route)}

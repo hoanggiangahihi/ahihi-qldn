@@ -204,43 +204,43 @@ export function SalaryKpiView({
   ).length;
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-20">
+    <div className="min-h-screen liquid-canvas-subtle flex flex-col safe-bottom pb-28">
       {/* Header */}
-      <div className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3">
+      <header className="sticky top-0 z-30 glass-header-3d text-white px-4 py-3 safe-top">
         <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
               onClick={onBack}
-              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700"
+              className="p-2 glass-header-btn"
               aria-label="Quay lại"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div>
-              <h1 className="text-base sm:text-lg font-bold text-slate-900">
+              <h1 className="text-base sm:text-lg font-extrabold">
                 9. Khoán KPI &amp; Lương 2027
               </h1>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-rose-100/90">
                 Tự tính H_CV • Đồng bộ 2 chiều JSON với @AGRIBANK_WORKBENCH
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               type="month"
               value={month}
               onChange={(e) => setMonth(e.target.value || defaultYm)}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white"
+              className="px-2.5 py-1.5 rounded-xl border border-white/40 text-xs font-bold bg-white text-[#231418]"
             />
             <button
               onClick={() => setShowGlossary((v) => !v)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 glass-header-btn text-xs font-bold"
             >
               📖 Giải thích
             </button>
             <button
               onClick={() => fileRef.current?.click()}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-semibold hover:bg-sky-700"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 glass-header-btn-gold text-xs font-extrabold"
             >
               <Upload className="w-3.5 h-3.5" /> Nạp giao khoán
             </button>
@@ -257,7 +257,7 @@ export function SalaryKpiView({
             />
           </div>
         </div>
-      </div>
+      </header>
 
       <div className="max-w-5xl mx-auto px-4 pt-3 space-y-3">
         {toast && (
@@ -340,7 +340,7 @@ export function SalaryKpiView({
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1.5 bg-slate-200/70 p-1 rounded-xl">
+        <div className="flex gap-2">
           {[
             { id: 'KPI' as InnerTab, label: '1. KPI tháng' },
             { id: 'TASKS' as InnerTab, label: `2. Việc & Minh chứng (${monthState.tasks.length})` },
@@ -349,8 +349,8 @@ export function SalaryKpiView({
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`flex-1 py-2 px-2 rounded-lg text-xs font-bold transition ${
-                tab === t.id ? 'bg-white text-sky-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              className={`flex-1 py-2.5 px-2 text-xs font-bold ${
+                tab === t.id ? 'glass-tab-active' : 'glass-tab'
               }`}
             >
               {t.label}
@@ -505,7 +505,7 @@ export function SalaryKpiView({
                 </select>
                 <button
                   onClick={handleAddTask}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-semibold hover:bg-sky-700"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl btn-3d-primary text-xs font-semibold"
                 >
                   <Plus className="w-3.5 h-3.5" /> Thêm việc
                 </button>
@@ -635,13 +635,13 @@ export function SalaryKpiView({
               <div className="flex flex-wrap gap-2">
                 <button
                   onClick={handleExportSelfEval}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold hover:bg-sky-700"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl btn-3d-primary text-xs font-bold"
                 >
                   <Download className="w-3.5 h-3.5" /> Xuất JSON nộp Workbench
                 </button>
                 <button
                   onClick={() => void handleCopyZalo()}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold hover:bg-slate-900"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl btn-3d-secondary text-xs font-bold"
                 >
                   <ClipboardCopy className="w-3.5 h-3.5" /> Copy Zalo
                 </button>

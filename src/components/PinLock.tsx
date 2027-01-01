@@ -36,7 +36,7 @@ export function PinLock({ expectedPin, onUnlock }: PinLockProps) {
   const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
   return (
-    <div className="min-h-screen bg-[#8B1D3B] text-white flex flex-col items-center justify-center px-6 safe-top safe-bottom">
+    <div className="min-h-screen bg-gradient-to-br from-[#BA2045] via-[#9E1738] to-[#6E0F27] text-white flex flex-col items-center justify-center px-6 safe-top safe-bottom">
       <div className="w-16 h-16 rounded-2xl bg-white/15 flex items-center justify-center mb-4 border border-white/25">
         <Lock className="w-8 h-8 text-amber-300" />
       </div>
