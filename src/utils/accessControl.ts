@@ -9,6 +9,7 @@ export const SHARED_ALLOWED_ROUTES: ActiveRoute[] = [
   'BTN6',
   'BTN7',
   'BTN8',
+  'BTN9',
 ];
 
 export const OWNER_ONLY_ROUTES: ActiveRoute[] = ['BTN4', 'BTN5'];
@@ -20,6 +21,7 @@ export const VIEWER_ALLOWED_ROUTES: ActiveRoute[] = [
   'BTN6',
   'BTN7',
   'BTN8',
+  'BTN9',
 ];
 
 export function normalizeAccessRole(role?: string | null): AccessRole {

@@ -24,7 +24,7 @@ import type { PostLoanSummary } from '../utils/postLoanEngine';
 import { isIosSafariBrowserMode } from '../utils/localVault';
 import { formatBillionVN, formatDateVN, formatMillionOrBillion } from '../utils/vn';
 
-export type ActiveRoute = 'HOME' | 'BTN1' | 'BTN2' | 'BTN3' | 'BTN4' | 'BTN5' | 'BTN6' | 'BTN7' | 'BTN8';
+export type ActiveRoute = 'HOME' | 'BTN1' | 'BTN2' | 'BTN3' | 'BTN4' | 'BTN5' | 'BTN6' | 'BTN7' | 'BTN8' | 'BTN9';
 
 interface HomeDashboardProps {
   isViewer: boolean;
@@ -115,6 +115,12 @@ const HOME_TILES: HomeTileConfig[] = [
     themeClass: 'glass-tile-cyan',
     title: '8. Quy chế - Quy định & TSBĐ',
     icon: <BookOpen className="w-6 h-6" />,
+  },
+  {
+    route: 'BTN9',
+    themeClass: 'glass-tile-emerald',
+    title: '9. Khoán KPI & Lương 2027',
+    icon: <ListChecks className="w-6 h-6" />,
   },
 ];
 

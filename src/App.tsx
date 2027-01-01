@@ -15,6 +15,7 @@ import {
   loadAllLocalState,
   loadLoanNotesLocal,
   loadPostLoanLocal,
+  loadSalaryKpiLocal,
   loadSavedPlansLocal,
   loadWorkspaceLocal,
   restorePersonalBackup,
@@ -23,6 +24,7 @@ import {
   saveLoansLocal,
   savePostLoanStateLocal,
   saveRemindersLocal,
+  saveSalaryKpiLocal,
   saveSavedPlansLocal,
   saveSettingsLocal,
   saveWorkspaceLocal,
@@ -99,6 +101,9 @@ import { CustomerNotesView } from './components/CustomerNotesView';
 import { LoanPipelineView } from './components/LoanPipelineView';
 import { BankScreensView } from './components/BankScreensView';
 import { PolicyLibraryView } from './components/PolicyLibraryView';
+import { SalaryKpiView } from './components/SalaryKpiView';
+import { createDefaultSalaryKpiState } from './utils/salaryKpiEngine';
+import type { SalaryKpiState } from './types/salaryKpi';
 import { filterLoanNotesByOfficer, mergeLoanNotes } from './utils/loanNotesEngine';
 import { mergeLoansWithLnma, parseXlsBuffer } from './utils/xlsParser';
 import {
@@ -209,6 +214,9 @@ export function App() {
   );
   const [plannerCollateralType, setPlannerCollateralType] = useState<CollateralTypeKey>('BDS');
   const [customDocTypes, setCustomDocTypes] = useState<string[]>([]);
+  const [salaryKpi, setSalaryKpi] = useState<SalaryKpiState>(() =>
+    createDefaultSalaryKpiState(todayISO)
+  );
 
   useEffect(() => {
     Promise.all([
@@ -217,7 +225,9 @@ export function App() {
       loadPostLoanLocal(),
       loadWorkspaceLocal(todayISO),
       loadLoanNotesLocal(),
-    ]).then(([state, plansRes, postLoan, ws, notesRes]) => {
+      loadSalaryKpiLocal(),
+    ]).then(([state, plansRes, postLoan, ws, notesRes, salaryRes]) => {
+      if (salaryRes) setSalaryKpi(salaryRes);
       const role = normalizeAccessRole(state.settings.accessRole);
       setLoans(state.loans);
       setLnmaRecords(state.lnmaRecords);
@@ -836,6 +846,7 @@ export function App() {
     BTN6: '6. Thư viện gói vay ưu đãi & Lãi suất',
     BTN7: '7. Các màn hình ít dùng',
     BTN8: '8. Quy chế - Quy định & TSBĐ',
+    BTN9: '9. Khoán KPI & Lương 2027',
   };
 
   const activeCasesCount = loanCases.filter((c) => c.status === 'ACTIVE').length;
@@ -1167,6 +1178,22 @@ export function App() {
           todayISO={todayISO}
           onBack={() => setRoute('HOME')}
           onOpenAi={() => setAiOpen(true)}
+        />
+      )}
+
+      {route === 'BTN9' && (
+        <SalaryKpiView
+          state={salaryKpi}
+          onChangeState={(next) => {
+            setSalaryKpi(next);
+            void saveSalaryKpiLocal(next);
+          }}
+          loans={scoped.loans}
+          check30List={check30List}
+          revalList={revalList}
+          loanCases={loanCases}
+          todayISO={todayISO}
+          onBack={() => setRoute('HOME')}
         />
       )}
 

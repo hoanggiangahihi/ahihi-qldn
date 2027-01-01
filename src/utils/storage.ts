@@ -38,6 +38,8 @@ import {
   migratePromoPackages,
 } from './workflowEngine';
 import { createDefaultPolicyRules, migratePolicyRules } from './policyEngine';
+import type { SalaryKpiState } from '../types/salaryKpi';
+import { normalizeSalaryKpiState } from './salaryKpiEngine';
 
 const KEYS = {
   LOANS: 'ahihi_loans_v1',
@@ -50,14 +52,15 @@ const KEYS = {
   POST_LOAN: 'ahihi_post_loan_v1',
   WORKSPACE: 'ahihi_workspace_v1',
   LOAN_NOTES: 'ahihi_loan_notes_v1',
+  SALARY_KPI: 'ahihi_salary_kpi_v1',
   PROMO_SEED_VERSION: 'ahihi_promo_seed_v4',
   PROMO_GAS_SEED_VERSION: 'ahihi_promo_gas_seed_v4',
   FTP_SEED_VERSION: 'ahihi_ftp_seed_v2',
   FTP_GAS_SEED_VERSION: 'ahihi_ftp_gas_seed_v2',
   BANK_SCREENS_SEED_VERSION: 'ahihi_bank_screens_seed_v2',
   BANK_SCREENS_GAS_SEED_VERSION: 'ahihi_bank_screens_gas_seed_v2',
-  POLICY_SEED_VERSION: 'ahihi_policy_seed_v3',
-  POLICY_GAS_SEED_VERSION: 'ahihi_policy_gas_seed_v3',
+  POLICY_SEED_VERSION: 'ahihi_policy_seed_v4',
+  POLICY_GAS_SEED_VERSION: 'ahihi_policy_gas_seed_v4',
 };
 
 function hasPostLoanContent(state?: PostLoanState | null): boolean {
@@ -526,4 +529,13 @@ export async function restorePersonalBackup(
 
   await Promise.all(tasks);
   return next;
+}
+
+export async function loadSalaryKpiLocal(): Promise<SalaryKpiState | null> {
+  const stored = await get<SalaryKpiState>(KEYS.SALARY_KPI);
+  return stored ? normalizeSalaryKpiState(stored) : null;
+}
+
+export async function saveSalaryKpiLocal(state: SalaryKpiState): Promise<void> {
+  await set(KEYS.SALARY_KPI, state);
 }

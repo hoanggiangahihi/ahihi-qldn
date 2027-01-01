@@ -139,6 +139,13 @@ const SIDEBAR_ITEMS: SidebarItemDef[] = [
     bgStyle: 'linear-gradient(155deg, #06B6D4 0%, #0E7490 100%)',
     subKind: 'POLICY',
   },
+  {
+    route: 'BTN9',
+    label: '9. Khoán KPI & Lương',
+    shortLabel: 'Khoán 2027',
+    group: 'LOOKUP',
+    bgStyle: 'linear-gradient(155deg, #0284C7 0%, #102A43 100%)',
+  },
 ];
 
 function renderRailIcon(route: ActiveRoute): ReactNode {
@@ -166,6 +173,8 @@ function renderRailIcon(route: ActiveRoute): ReactNode {
       return <Monitor className={cls} />;
     case 'BTN8':
       return <BookOpen className={cls} />;
+    case 'BTN9':
+      return <ListChecks className={cls} />;
   }
 }
 
@@ -190,6 +199,8 @@ function renderSmallIcon(route: ActiveRoute): ReactNode {
       return <Monitor className={cls} />;
     case 'BTN8':
       return <BookOpen className={cls} />;
+    case 'BTN9':
+      return <ListChecks className={cls} />;
   }
 }
 

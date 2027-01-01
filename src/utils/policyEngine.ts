@@ -361,6 +361,32 @@ export function createDefaultPolicyRules(todayISO: string): PolicyRuleItem[] {
       collateralTypes: ['KHONG_TSBD'],
       updatedAt: now,
     },
+    {
+      id: 'policy_luong_2027_giaokhoan',
+      category: 'FTP_LAI_SUAT',
+      title: 'Quy chế Tiền lương mới 2027 & Cơ chế Giao khoán (07 nhóm KPIs)',
+      docRef: 'Dự thảo QC Tiền lương (28/12/2026) & HD Giao khoán Chi nhánh (Slide 28/12/2026)',
+      effectiveDate: '2027-01-01',
+      status: 'ACTIVE',
+      summary:
+        'Hiệu lực 01/01/2027 (chuyển tiếp tối đa 03 tháng đến 31/03/2027). Lương = A1 (thâm niên + phụ cấp) + A2 (vị trí × K_vt × H_CV) + A3 (thù lao hiệu quả, quyết toán năm không chặn trần 1,0).',
+      keyNumbers: [
+        '• 07 nhóm KPIs (tổng 100%): (1) Nguồn vốn; (2) Dư nợ (*); (3) Chất lượng TD (*); (4) Doanh thu phí DV; (5) Thu nợ đã XLRR; (6) Tài chính; (7) Phát triển KH, SPDV',
+        '• (*) Hạn mức tăng trưởng (VD Dư nợ): vượt giới hạn KHÔNG tính vượt KH, KHÔNG cộng H_C',
+        '• (*) Mức tối đa rủi ro (VD Nợ xấu, nhóm 2, nhóm 5): cao hơn mức giao sẽ bị giảm điểm',
+        '• Mốc đánh giá tháng: Trước ngày 05 chốt số liệu | Trước ngày 07 tự đánh giá | Trước ngày 10 trình HĐL',
+        '• Tạm ứng A2: Lần 1 = A1 + tối đa 50% A2; A2_K (phép/lễ, đi học KĐ ×0,5) KHÔNG nhân H_CV',
+        '• Thử việc: tối thiểu 85% (A1 + A2), K_vt = 1,0',
+      ].join('\n'),
+      conditions:
+        'Điểm tháng: D_CV = D_KPI × T_KPI + D_CM × T_CM − D_TR; H_CV = min(D_CV/100; 1,0). Quyết toán A2 02 vòng (vòng 1 tối đa 1,0). Quyết toán A3 năm theo A2 × H_CVN (không chặn 1,0; năm 2027 HĐL có thể chọn A1+A2).',
+      exclusions:
+        'Không trừ trùng giữa D_CL/D_TD với D_TR (Điều 12). Thu hồi/giảm chỉ tiêu do chậm tiến độ không phải yếu tố khách quan (K5 Đ10).',
+      internalNote:
+        'Tăng bậc A2: 2 năm XS liên tiếp / 3 năm (≥1 XS, còn lại ≥ Tốt) / 4 năm Tốt. Giảm 1 bậc A2 nếu năm trước Không hoàn thành nhiệm vụ. Theo dõi chi tiết & tự chấm điểm tại Nút 9.',
+      collateralTypes: ['KHONG_TSBD'],
+      updatedAt: now,
+    },
   ];
 }
 
