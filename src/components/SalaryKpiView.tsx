@@ -26,8 +26,10 @@ import {
   computeMonthlySalarySummary,
   createEmptyMonthState,
   DEFAULT_ROLE_WEIGHTS,
+  getKvtForProfile,
   getSalaryCalendarAlert,
   SALARY_GLOSSARY_ITEMS,
+  WORK_GROUP_OPTIONS,
 } from '../utils/salaryKpiEngine';
 import { formatVND } from '../utils/vn';
 
@@ -188,6 +190,8 @@ export function SalaryKpiView({
 
   const handleRoleChange = (rk: SalaryRoleKey) => {
     const w = DEFAULT_ROLE_WEIGHTS[rk];
+    const kvt = getKvtForProfile(rk, state.profile.workGroup, state.profile.cmnvLevel);
+    const mvt = state.profile.mvt || 10500000;
     onChangeState({
       ...state,
       profile: {
@@ -195,6 +199,23 @@ export function SalaryKpiView({
         roleKey: rk,
         tKpi: w.tKpi,
         tCm: w.tCm,
+        kvt,
+        a2: Math.round(mvt * kvt),
+      },
+    });
+  };
+
+  const handleGroupOrLevelChange = (nextGroup: 1 | 2 | 3, nextLevel: 1 | 2 | 3) => {
+    const kvt = getKvtForProfile(state.profile.roleKey, nextGroup, nextLevel);
+    const mvt = state.profile.mvt || 10500000;
+    onChangeState({
+      ...state,
+      profile: {
+        ...state.profile,
+        workGroup: nextGroup,
+        cmnvLevel: nextLevel,
+        kvt,
+        a2: Math.round(mvt * kvt),
       },
     });
   };
@@ -681,6 +702,47 @@ export function SalaryKpiView({
                     onChange={(e) => onChangeState({ ...state, profile: { ...state.profile, officerCode: e.target.value } })}
                     className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-300"
                   />
+                </label>
+                <label className="col-span-2">
+                  Nhóm lĩnh vực PGD (Đính chính 29/12/2026)
+                  <select
+                    value={state.profile.workGroup}
+                    onChange={(e) => {
+                      const g = Number(e.target.value) as 1 | 2 | 3;
+                      handleGroupOrLevelChange(g, state.profile.cmnvLevel);
+                    }}
+                    className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"
+                  >
+                    {WORK_GROUP_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="col-span-2">
+                  Cấp độ CMNV &amp; Hệ số Kvt
+                  <div className="mt-1 flex items-center gap-2">
+                    {state.profile.roleKey === 'LANH_DAO_PGD' ? (
+                      <span className="flex-1 text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                        Quản lý PGD: lấy nhóm cao nhất phụ trách (Slide 46)
+                      </span>
+                    ) : (
+                      <select
+                        value={state.profile.cmnvLevel}
+                        onChange={(e) => {
+                          const lv = Number(e.target.value) as 1 | 2 | 3;
+                          handleGroupOrLevelChange(state.profile.workGroup, lv);
+                        }}
+                        className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"
+                      >
+                        <option value={1}>Cấp độ 1 (dưới 7đ)</option>
+                        <option value={2}>Cấp độ 2 (7 đến &lt;10đ)</option>
+                        <option value={3}>Cấp độ 3 (≥10đ, trong trần %)</option>
+                      </select>
+                    )}
+                    <span className="px-2.5 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 text-xs font-bold whitespace-nowrap">
+                      Kvt = ×{Number(state.profile.kvt || 1).toFixed(2).replace('.', ',')}
+                    </span>
+                  </div>
                 </label>
                 <label>
                   Lương cơ bản A1 (đ)

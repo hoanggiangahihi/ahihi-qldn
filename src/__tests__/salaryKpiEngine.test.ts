@@ -8,6 +8,7 @@ import {
   createDefaultKpis,
   createDefaultSalaryKpiState,
   EXCHANGE_SCHEMA,
+  getKvtForProfile,
   normalizeSalaryKpiState,
 } from '../utils/salaryKpiEngine';
 import type { LoanRecord } from '../types/loan';
@@ -52,6 +53,18 @@ describe('salaryKpiEngine (Quy chế lương 2027 — 07 nhóm KPIs)', () => {
     expect(normal.score).toBe(100);
     expect(normal.excessPct).toBe(25);
     expect(normal.cappedOverLimit).toBe(false);
+  });
+
+  it('tính đúng hệ số K_vt theo Điều 19 & đính chính Nhóm 2 PGD (29/12/2026)', () => {
+    expect(getKvtForProfile('LANH_DAO_PGD', 1, 1)).toBe(1.1);
+    expect(getKvtForProfile('LANH_DAO_PGD', 2, 1)).toBe(1.05);
+    expect(getKvtForProfile('LANH_DAO_PGD', 3, 1)).toBe(1.0);
+    expect(getKvtForProfile('CBTD', 1, 1)).toBe(1.0);
+    expect(getKvtForProfile('CBTD', 1, 2)).toBe(1.15);
+    expect(getKvtForProfile('CBTD', 1, 3)).toBe(1.2);
+    expect(getKvtForProfile('GDV', 2, 2)).toBe(1.1);
+    expect(getKvtForProfile('KIEM_SOAT', 2, 3)).toBe(1.15);
+    expect(getKvtForProfile('GDV', 3, 3)).toBe(1.1);
   });
 
   it('tính đúng D_KPI không bù chéo vượt 100% và ước tính Kỳ 1/Kỳ 2', () => {

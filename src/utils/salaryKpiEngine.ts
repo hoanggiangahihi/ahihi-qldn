@@ -21,6 +21,34 @@ export const DEFAULT_ROLE_WEIGHTS: Record<SalaryRoleKey, { tKpi: number; tCm: nu
   LANH_DAO_PGD: { tKpi: 50, tCm: 50, label: 'Lãnh đạo PGD' },
 };
 
+// Hệ số Kvt theo Điều 19 (Slide 44 ngày 29/12/2026) & phân nhóm PGD (Slide 35 ngày 29/12/2026)
+export const KVT_MANAGER: Record<1 | 2 | 3, number> = { 1: 1.1, 2: 1.05, 3: 1.0 };
+
+export const KVT_CMNV: Record<1 | 2 | 3, Record<1 | 2 | 3, number>> = {
+  1: { 1: 1.0, 2: 1.0, 3: 1.0 },
+  2: { 1: 1.15, 2: 1.1, 3: 1.05 },
+  3: { 1: 1.2, 2: 1.15, 3: 1.1 },
+};
+
+export const WORK_GROUP_OPTIONS: Array<{ value: 1 | 2 | 3; label: string; cap3Ratio: number }> = [
+  { value: 1, label: 'Nhóm 1 — PGD KD trực tiếp (trần Cấp 3: 60%)', cap3Ratio: 0.6 },
+  { value: 2, label: 'Nhóm 2 — PGD CMNV còn lại (ĐC 29/12, trần 40%)', cap3Ratio: 0.4 },
+  { value: 3, label: 'Nhóm 3 — Phòng Tổng hợp khác (trần 20%)', cap3Ratio: 0.2 },
+];
+
+export function getKvtForProfile(
+  roleKey: SalaryRoleKey,
+  workGroup: 1 | 2 | 3,
+  cmnvLevel: 1 | 2 | 3
+): number {
+  const g: 1 | 2 | 3 = workGroup === 2 || workGroup === 3 ? workGroup : 1;
+  if (roleKey === 'LANH_DAO_PGD') {
+    return KVT_MANAGER[g];
+  }
+  const lv: 1 | 2 | 3 = cmnvLevel === 2 || cmnvLevel === 3 ? cmnvLevel : 1;
+  return KVT_CMNV[lv][g];
+}
+
 export const SALARY_GLOSSARY_ITEMS: Array<{ term: string; desc: string }> = [
   { term: 'A1 (Lương cơ bản)', desc: 'Lương theo thâm niên (Mtn) + phụ cấp (Vùng I: 2,0tr; Tổ trưởng PGD: 1,0tr; độc hại quầy loại II: 550k).' },
   { term: 'A2 (Lương vị trí)', desc: 'A2 = Mvt × K_A2 × K_vt. Gắn vị trí, nhóm phòng & cấp độ CMNV (Nhóm 1: 1,0 / 1,15 / 1,2).' },
@@ -32,6 +60,9 @@ export const SALARY_GLOSSARY_ITEMS: Array<{ term: string; desc: string }> = [
   { term: 'D_TR (Không trừ trùng)', desc: 'Trừ tuân thủ nội quy, quy trình, kỷ luật KH, kiểm tra NV. Mỗi lỗi chỉ trừ 1 lần, không trừ trùng D_CL/D_TD.' },
   { term: 'H_CV / H_C / H_CVN', desc: 'H_CV tháng tối đa 1,0. Cuối năm: H_CVN = TB(H_CV các tháng) + Hệ số cộng H_C.' },
   { term: 'Yếu tố khách quan', desc: 'Chính sách, điều chỉnh KH, thiên tai/dịch bệnh được HĐL xem xét. Chậm tiến độ bị thu hồi KH không phải khách quan.' },
+  { term: 'Phân nhóm PGD (Đính chính 29/12/2026)', desc: 'PGD tín dụng, QLN, KT cho vay, tư vấn/bán SPDV tại quầy thuộc Nhóm 1 (trần Cấp 3: 60%). Lĩnh vực CMNV còn lại tại PGD thuộc Nhóm 2 (trần 40%). Nhóm 3 chỉ còn Phòng Tổng hợp còn lại.' },
+  { term: 'K_vt đặc thù, 11 ngày & 70%', desc: 'QL nhiều lĩnh vực lấy nhóm cao nhất; NV ≥2 lĩnh vực lấy nhóm chính. Không tính nâng bậc: <11 ngày bỏ qua, ≥11 ngày tính 1 tháng. Đổi vị trí tăng >70% khoảng cách 2 bậc liền kề reset mốc xét A2; bảo lưu tối đa 12T (Đ15).' },
+  { term: 'Mốc triển khai 2027', desc: 'Chốt dữ liệu 31/12/2026 → Hiệu lực 01/01/2027 → Nộp CX-05 trước 31/01/2027 → CN I ban hành QC giao khoán chậm nhất 31/03/2027.' },
 ];
 
 export function createDefaultKpis(): KpiTargetItem[] {

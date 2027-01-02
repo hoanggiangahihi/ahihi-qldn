@@ -365,25 +365,27 @@ export function createDefaultPolicyRules(todayISO: string): PolicyRuleItem[] {
       id: 'policy_luong_2027_giaokhoan',
       category: 'FTP_LAI_SUAT',
       title: 'Quy chế Tiền lương mới 2027 & Cơ chế Giao khoán (07 nhóm KPIs)',
-      docRef: 'Dự thảo QC Tiền lương (28/12/2026) & HD Giao khoán Chi nhánh (Slide 28/12/2026)',
+      docRef: 'QC Tiền lương (28/12/2026), Slide Chuyển xếp (28/12 20h), Triển khai (29/12), Giao khoán (28/12 18h) & Công việc triển khai (22h15)',
       effectiveDate: '2027-01-01',
       status: 'ACTIVE',
       summary:
         'Hiệu lực 01/01/2027 (chuyển tiếp tối đa 03 tháng đến 31/03/2027). Lương = A1 (thâm niên + phụ cấp) + A2 (vị trí × K_vt × H_CV) + A3 (thù lao hiệu quả, quyết toán năm không chặn trần 1,0).',
       keyNumbers: [
         '• 07 nhóm KPIs (tổng 100%): (1) Nguồn vốn; (2) Dư nợ (*); (3) Chất lượng TD (*); (4) Doanh thu phí DV; (5) Thu nợ đã XLRR; (6) Tài chính; (7) Phát triển KH, SPDV',
+        '• Đính chính 29/12/2026: PGD (tín dụng, QLN, KT cho vay, tư vấn/bán SPDV tại quầy) thuộc Nhóm 1 (Kvt QL 1,10; CMNV 1,0/1,15/1,20; trần Cấp 3: 60%); PGD lĩnh vực CMNV còn lại thuộc Nhóm 2 (Kvt QL 1,05; CMNV 1,0/1,10/1,15; trần Cấp 3: 40%); Nhóm 3 chỉ còn Phòng Tổng hợp còn lại',
         '• (*) Hạn mức tăng trưởng (VD Dư nợ): vượt giới hạn KHÔNG tính vượt KH, KHÔNG cộng H_C',
         '• (*) Mức tối đa rủi ro (VD Nợ xấu, nhóm 2, nhóm 5): cao hơn mức giao sẽ bị giảm điểm',
+        '• Mốc triển khai: Chốt dữ liệu 31/12/2026 • Hiệu lực 01/01/2027 • Nộp CX-05 trước 31/01/2027 • CN I ban hành QC giao khoán chậm nhất 31/03/2027',
         '• Mốc đánh giá tháng: Trước ngày 05 chốt số liệu | Trước ngày 07 tự đánh giá | Trước ngày 10 trình HĐL',
         '• Tạm ứng A2: Lần 1 = A1 + tối đa 50% A2; A2_K (phép/lễ, đi học KĐ ×0,5) KHÔNG nhân H_CV',
-        '• Thử việc: tối thiểu 85% (A1 + A2), K_vt = 1,0',
+        '• Thử việc: tối thiểu 85% (A1 + A2); CMNV K_vt = 1,0, chức danh/chức vụ giữ K_vt theo nhóm',
       ].join('\n'),
       conditions:
         'Điểm tháng: D_CV = D_KPI × T_KPI + D_CM × T_CM − D_TR; H_CV = min(D_CV/100; 1,0). Quyết toán A2 02 vòng (vòng 1 tối đa 1,0). Quyết toán A3 năm theo A2 × H_CVN (không chặn 1,0; năm 2027 HĐL có thể chọn A1+A2).',
       exclusions:
-        'Không trừ trùng giữa D_CL/D_TD với D_TR (Điều 12). Thu hồi/giảm chỉ tiêu do chậm tiến độ không phải yếu tố khách quan (K5 Đ10).',
+        'Không trừ trùng giữa D_CL/D_TD với D_TR (Điều 12). Thu hồi/giảm chỉ tiêu do chậm tiến độ không phải yếu tố khách quan (K5 Đ10). Cấp độ 3 không áp dụng đại trà cho vị trí tác nghiệp/hỗ trợ (Slide 40).',
       internalNote:
-        'Tăng bậc A2: 2 năm XS liên tiếp / 3 năm (≥1 XS, còn lại ≥ Tốt) / 4 năm Tốt. Giảm 1 bậc A2 nếu năm trước Không hoàn thành nhiệm vụ. Theo dõi chi tiết & tự chấm điểm tại Nút 9.',
+        'Tăng bậc A2: 2 năm XS liên tiếp / 3 năm (≥1 XS, còn lại ≥ Tốt) / 4 năm Tốt. Giảm 1 bậc A2 nếu năm trước KHTNV. Làm tròn 11 ngày không tính nâng bậc (<11 ngày bỏ qua, ≥11 ngày tính 1 tháng). Đổi vị trí tăng >70% chênh lệch 2 bậc liền kề reset mốc xét A2. Bảo lưu tối đa 12 tháng theo yêu cầu tổ chức (Điều 15). Chuyển xếp 2.2.c: bậc cuối V1 đủ ≥36/24T lên bậc cuối A1 mới, D lấy bậc liền kề thấp hơn (C=0). Theo dõi chi tiết tại Nút 9.',
       collateralTypes: ['KHONG_TSBD'],
       updatedAt: now,
     },
@@ -397,10 +399,12 @@ export function migratePolicyRules(
   const defaults = createDefaultPolicyRules(todayISO);
   const noxhDefault = defaults.find((d) => d.id === 'policy_noxh_llvt_nq33');
   const thauChiDefault = defaults.find((d) => d.id === 'policy_thau_chi_4468');
+  const luong2027Default = defaults.find((d) => d.id === 'policy_luong_2027_giaokhoan');
   let changed = false;
 
-  // Nâng cấp khung mẫu NOXH cũ (nếu người dùng chưa tự chuyển sang ACTIVE) thành bản thật NQ 33
-  // và nâng cấp thẻ thấu chi 4468 cũ (còn đánh dấu thiếu bản gốc 1499) thành bản hợp nhất 1499 + 4468
+  // Nâng cấp khung mẫu NOXH cũ (nếu người dùng chưa tự chuyển sang ACTIVE) thành bản thật NQ 33,
+  // nâng cấp thẻ thấu chi 4468 cũ thành bản hợp nhất 1499 + 4468,
+  // và nâng cấp thẻ lương 2027 cũ (chưa có đính chính 29/12/2026) lên bản mới nhất
   const upgraded = existing.map((item) => {
     if (
       item.id === 'tpl_cho_vay_noxh' &&
@@ -418,6 +422,15 @@ export function migratePolicyRules(
     ) {
       changed = true;
       return thauChiDefault;
+    }
+    if (
+      item.id === 'policy_luong_2027_giaokhoan' &&
+      luong2027Default &&
+      !(item.keyNumbers || '').includes('29/12/2026') &&
+      !(item.docRef || '').includes('29/12')
+    ) {
+      changed = true;
+      return luong2027Default;
     }
     return item;
   });

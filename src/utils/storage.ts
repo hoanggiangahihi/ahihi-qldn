@@ -59,7 +59,7 @@ const KEYS = {
   FTP_GAS_SEED_VERSION: 'ahihi_ftp_gas_seed_v2',
   BANK_SCREENS_SEED_VERSION: 'ahihi_bank_screens_seed_v2',
   BANK_SCREENS_GAS_SEED_VERSION: 'ahihi_bank_screens_gas_seed_v2',
-  POLICY_SEED_VERSION: 'ahihi_policy_seed_v4',
+  POLICY_SEED_VERSION: 'ahihi_policy_seed_v5',
   POLICY_GAS_SEED_VERSION: 'ahihi_policy_gas_seed_v4',
 };
 
